@@ -496,7 +496,9 @@ export const SHIFTING = SHIFT_ROWS.flatMap(row =>
    once the leaping hook's man has started down (LEAP_MISS: the press made for him then). Under the jab (a legend's): the other man jabs
    from 1.24 m and the leaping hook is pressed as the jab's legs drive, as his head presses it (techniques.mjs leapHook answer).
    Each loop is a fresh bout (he ends somewhere else). A dirty grade's card starts from his guard, not a show-off's hand let
-   down. */
+   down. At every grade the rear foot kicks off the canvas in the drive, before the lead foot is down (the user's answer of
+   2026-11-28: a dirty one's is no longer dragged, a pro's no longer waits for the lead foot; skill.mjs leap, measured by
+   tools/leap.mjs, held by tests/leap.test.mjs): what the first two rows' cards show, side on. */
 export const LEAP_FROM = { 3: 1.2, '4m': 1.3, '4a': 1.31, '5m': 1.24, '5a': 1.23 };
 /* (the miss: the other man dashes straight back this long after the leaping hook's man has started down, the crouch read. As
    the chain fires, the plan's moment (docs/leaping-hook.md §6.3), it is too late: the hook is there two or three frames after

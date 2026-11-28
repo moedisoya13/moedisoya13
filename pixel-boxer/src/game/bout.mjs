@@ -86,7 +86,7 @@ import { timeline, evadeTime, progress, LOADED, pullWait, pullTo } from '../anim
 import { choose, THROWS, PAW, COLLAR, ELBOW } from '../anim/show.mjs';
 import { waveOf, waveTravel, waveTurn, waveBlocked, patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
 import { shiftOf } from '../anim/shift.mjs';
-import { leapOf, flies, speedAt, travelled, stopTime } from '../anim/leap.mjs';
+import { leapOf, speedAt, travelled, stopTime } from '../anim/leap.mjs';
 import { dice } from '../anim/stance.mjs';
 import { trunk, balls, where, aimed, aimFor, spray, ZONES } from './trunk.mjs';
 import { shown } from '../anim/body.mjs';
@@ -670,10 +670,11 @@ function leapWait(f, lv) {
   }
   return 0;
 }
-// (each foot's moments, after he starts down: when it leaves the canvas and comes down, how high it goes, whether it drags)
+// (each foot's moments, after he starts down: when it leaves the canvas and comes down, and how high it goes. The rear foot
+// kicks off in the drive at every grade, the lead foot down first: anim/leap.mjs)
 const leapFeet = lv => ({
-  L: { off: lv.off, down: lv.land, lift: lv.lift[0], drag: false },
-  R: flies(lv) ? { off: lv.rearOff, down: lv.land + lv.rearLag, lift: lv.lift[1], drag: lv.drag } : { off: lv.land, down: lv.land + lv.rearStep, lift: lv.lift[1], drag: false }
+  L: { off: lv.off, down: lv.land, lift: lv.lift[0] },
+  R: { off: lv.rearOff, down: lv.land + lv.rearLag, lift: lv.lift[1] }
 });
 function leapBegin(bout, f, other, lv, wait) {
   const dx = other.x - f.x,
@@ -733,14 +734,14 @@ function leapTravel(f) {
   return [L.fa[0] * v, L.fa[1] * v];
 }
 /* (how much of a body going forward his punch has riding on it as it lands, phys/chain.mjs carry: how fast his centre is
-   going the way the blow goes, of RIDE m/s, while the foot that pushed is off the canvas: the lead foot in the air, or a pro's
-   rear foot pushing as his lead foot steps, half of it; nothing outside a leap) */
+   going the way the blow goes, of RIDE m/s, while the lead foot is off the canvas: all of it with the rear foot off as well,
+   half while a pro's rear foot is still down pushing as his lead foot steps; nothing outside a leap) */
 const RIDE = 2.5;
 function rideOf(f, n, dt) {
   const L = f.leap;
   if (!L || L.t < L.lv.off - 1e-9 || L.t >= L.lv.land - 1e-9) return 0;
   const vn = ((f.x - f.px) * n[0] + (f.z - f.pz) * n[2]) / dt;
-  return Math.max(0, Math.min(1, vn / RIDE)) * (flies(L.lv) ? 1 : 0.5);
+  return Math.max(0, Math.min(1, vn / RIDE)) * (L.t >= L.lv.rearOff - 1e-9 ? 1 : 0.5);
 }
 // what his body is told of it (view.leap), in his own terms as he is this step (he has moved since he was last drawn)
 function leapView(bout, f) {

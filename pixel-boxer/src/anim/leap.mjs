@@ -1,9 +1,13 @@
 /* The leaping hook (도약 훅, docs/leaping-hook.md): down onto both knees, then out of them forward, the rear leg driving first
    and the lead leg last, and the lead hand's hook let go of by that last push: it lands just after the lead foot has left the
    canvas, on a body going forward with nothing under it to hold it back (phys/chain.mjs carry), and the feet come down again
-   under him in his own stance, the lead foot first. A pro's leaves the canvas with neither foot together (the lead foot steps,
-   the rear one follows it once it is down); a clean great one's and a clean legend's are off it together for six frames; a
-   dirty one's drives in low, the lead foot off it alone and the rear one dragged along it (skill.mjs leap).
+   under him in his own stance, the lead foot first. At every grade the rear foot kicks off the canvas in the drive, off the
+   ball of it, and is up in the air going in (the user's answer, 2026-11-28: "뛰어들어갈 때 뒷발이 지면에서 떨어져야"); how
+   high, how long and how long the two feet are off it together is the grade's (skill.mjs leap): a clean great one's and a
+   clean legend's are off it together for six frames, the rear foot first and 3 to 3.5 cm up; a dirty one's drives in low,
+   the rear foot first but 2 cm up and the two off together only as long as the lead foot's short flight; a pro's (who
+   steps rather than leaps) puts the lead foot out first and the rear foot kicks off as it is coming down, the least of all:
+   1.6 cm, and the two off together for a frame or two.
 
    What is whose. The bout (game/bout.mjs: f.leap) has it on the canvas: when he starts down (his grade's moment), where his
    centre goes and how fast (gathered evenly to `speed` by the time the lead foot leaves, kept as it is in the air, and shed
@@ -29,8 +33,8 @@
    the bottom, in `down` seconds (so no deeper than 4.14 t^2 can be asked of it); driven up and on out of it from `push`, at
    PUSH.a at the most, to his speed up as the lead foot leaves (a velocity that brings him back to that height as it comes
    down: the time in the air at 1 g); in the air exactly 1 g; landed, taken on the knees at LAND.a and then back up into his
-   guard by `back` seconds after the lead foot came down. A pro, who does not leave the canvas, comes up out of it as the lead
-   foot steps and stands. */
+   guard by `back` seconds after the lead foot came down. A pro, who steps (his lead foot out first and the rear one driving him
+   until it kicks off, a moment before the lead one is down), comes up out of it as the lead foot steps and stands. */
 import { MOVES } from './moves.mjs';
 
 const G = 9.81;
@@ -48,8 +52,9 @@ export const STOP = { a: 2.6 * G };
 // (seconds to bring feet that are out of place back under him once it is over: a blow in the middle of it)
 export const SETTLE = { time: 0.3, far: 0.05, lift: 0.04 };
 
-// does he leave the canvas? (a pro's does not: his rear foot is down until the lead one is)
-export const flies = lv => lv.rearOff !== null;
+/* does he leap off his lead foot (the rear foot off first, the lead foot the last to leave)? A pro does not: he steps, the lead
+   foot out first and the rear one driving him until it kicks off as the lead foot comes down. */
+export const flies = lv => lv.rearOff <= lv.off;
 
 const profiles = new WeakMap();
 export function profile(lv) {
@@ -61,8 +66,11 @@ export function profile(lv) {
     t1 = (2 * d) / (a1 * D);
   if (t1 > DOWN.share * D) (t1 = DOWN.share * D), (a1 = (2 * d) / (t1 * D));
   const a2 = (a1 * t1) / (D - t1);
-  // up and out of it, from `push` to the lead foot leaving (a pro's: to its coming down), to the speed up that the time in the
-  // air brings back to that height: velocity t/P of it, and as much again as a half sine on top, PUSH.a at the most at the start
+  /* up and out of it, from `push` to the lead foot leaving, to the speed up that the time in the air brings back to that height:
+     velocity t/P of it, and as much again as a half sine on top, PUSH.a at the most at the start. A pro's, who steps: up out of
+     it until his lead foot is down, the moment his rear foot is off before that (a frame or two) taken as the top of his rise,
+     not as a flight (made a flight, his hips came up 3 cm instead of 5 and his hook landed 2.7 cm lower, 1.046 of his hook's
+     impulse for 1.079) */
   const fly = flies(lv),
     end = fly ? lv.off : lv.land,
     P = Math.max(0.02, end - lv.push),
@@ -180,8 +188,9 @@ export function leapFoot(st, side, s) {
   if (!v || st.down[side]) return null;
   const f = v.feet[side];
   if (!f || f.off === null || v.t < f.off - 1e-9) return null;
-  // (it has left the canvas: from where it was drawn as it went)
-  if (!st.from[side]) st.from[side] = (s.drawn[side] || s.planted[side]).slice();
+  /* (it has left the canvas: from where it was planted, as the canvas has gone by under him this frame. Taken from where it was
+     drawn last frame, it went a frame of his travel forward along the canvas as it left, 3.5 to 4 cm, 1 cm up) */
+  if (!st.from[side]) st.from[side] = s.planted[side].slice();
   const u = clamp((v.t - f.off) / (f.down - f.off), 0, 1),
     e = ease(u),
     from = st.from[side],
@@ -194,10 +203,11 @@ export function leapFoot(st, side, s) {
     st.from[side] = null;
     return { at, lift: 0, pitch: 0 };
   }
-  /* (a dragged foot slides along the canvas a centimetre up at the most; a foot in the air goes up and down on its way, the
-     lead one's toes pointed down as it leaves and the ball first as it comes down) */
-  const lift = f.lift * Math.pow(Math.sin(Math.PI * u), f.drag ? 1 : 0.5),
-    pitch = f.drag ? 6 : side === 'L' ? 18 * (1 - u) + 6 : 12 * Math.sin(Math.PI * u) + 6;
+  /* (a foot in the air goes up and down on its way, kicked up off the ball as it leaves (the rear one already on it, its heel
+     up from the drive: leapBody), the lead one's toes pointed down as it leaves and the ball first as either comes down. No
+     foot is dragged along the canvas: the user's answer of 2026-11-28, a dirty man's rear foot as well) */
+  const lift = f.lift * Math.pow(Math.sin(Math.PI * u), 0.5),
+    pitch = side === 'L' ? 18 * (1 - u) + 6 : 12 * Math.sin(Math.PI * u) + 6;
   return { at, lift, pitch };
 }
 
@@ -223,7 +233,7 @@ export function leapBody(c, st, s) {
   c.hx += lv.hx * held;
   c.hp += lv.hp * held;
   // (the rear foot onto its ball as he goes down, and its heel up as it drives, until it leaves the canvas)
-  const drive = smooth((t - lv.push) / Math.max(0.03, (lv.rearOff ?? lv.land) - lv.push));
+  const drive = smooth((t - lv.push) / Math.max(0.03, lv.rearOff - lv.push));
   c.rfp += (14 * down + 18 * drive) * (1 - back);
   // (his grade's wind-up past a pro's: the waist, and the glove's way down; with the punch's own wind-up, as it goes)
   const punch = a && a.chain && MOVES[a.name] && MOVES[a.name].leap ? a.chain : null;

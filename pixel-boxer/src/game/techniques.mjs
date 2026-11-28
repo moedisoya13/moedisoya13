@@ -332,7 +332,8 @@ define('crossCounter', { name: '크로스 카운터', section: 'cross-counter-pl
 
 /* the leaping hook (docs/leaping-hook.md §3; anim/leap.mjs, game/bout.mjs f.leap, skill.mjs leap, moves.mjs leapHook): from
    outside his jab's reach, his grade's band of it (skill.mjs leap.from), down into the knees and out of them forward off the
-   canvas, the lead hook let go of by the last push. A pro's (he does not leave the canvas), the great ones' and the legends',
+   canvas, the lead hook let go of by the last push. A pro's (he steps in, his rear foot kicking off as his lead one comes
+   down), the great ones' and the legends',
    clean and dirty; in nobody's loadout unless asked for. His head picks it going in (enter), in place of walking in to start a
    combination: the other man backing straight off, near his ropes, just missed with a punch of his, holding his guard up out
    there, or rocked; weighed by his sense and his corner's plan, and by which of those it is (the most it is). A great one and a

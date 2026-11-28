@@ -145,7 +145,7 @@ const CLEAN_NOTE = {
 };
 /* (the leaping hook, docs/leaping-hook.md: what its cards measured, node tools/leap.mjs --miss; the hook's from the ladder) */
 const LEAP_NOTE = {
-  leapHook: '도약 훅: 두 무릎으로 내려앉았다가(골반 3 13.7 · 4명 9 · 4암 3.2 · 5명 4.7 · 5암 2.5 cm) 앞으로 튀어 나가며, 앞발이 캔버스를 떠나는 그 밀기로 앞손 훅을 칩니다. 뒷다리가 먼저 밀고 앞다리가 마지막에 밀며 앞발이 볼로 돌고(사슬의 다리), 골반과 허리가 같이 켜지고 가슴이 뒤따릅니다. 앞손은 허리 옆으로 내려갔다가 턱 높이로 올라오며 나갑니다. 3은 뛰지 않고(앞발이 디딘 뒤 닿음), 4명 · 5명은 두 발이 5프레임 뜨고(발 4~5 cm), 4암 · 5암은 앞발만 뜨고 뒷발은 끌립니다. 앞발이 떠난 직후(1~2프레임) 몸이 2.4~2.8 m/s로 가는 채 닿아 같은 등급 선 훅보다 세고(3 1.08 · 4명 1.23 · 4암 1.24 · 5명 1.21 · 5암 1.29배), 그 가운데 몸이 앞으로 실린 몫(미는 발이 공중일 때만)이 들어 있습니다. 착지는 앞발이 먼저, 스탠스는 그대로입니다. 고르는 기술이라 가진 선수만 쓰고(기본 로드아웃에는 없음), 머리는 잽 사거리 밖(그 등급의 띠)에서 상대가 물러나거나 로프에 몰렸거나 방금 헛쳤거나 가드를 굳혔거나 휘청일 때 고릅니다. 상대는 아마추어로 서서 맞기만 합니다. 카드 아래는 충격량, 내려앉기 시작한 뒤 닿기까지, 두 발이 뜬 프레임과 발 높이, 선 자리(상대와의 거리)입니다.',
+  leapHook: '도약 훅: 두 무릎으로 내려앉았다가(골반 3 13.7 · 4명 9 · 4암 3.2 · 5명 4.7 · 5암 2.5 cm) 앞으로 튀어 나가며, 앞발이 캔버스를 떠나는 그 밀기로 앞손 훅을 칩니다. 뒷다리가 먼저 밀고 앞다리가 마지막에 밀며 앞발이 볼로 돌고(사슬의 다리), 골반과 허리가 같이 켜지고 가슴이 뒤따릅니다. 앞손은 허리 옆으로 내려갔다가 턱 높이로 올라오며 나갑니다. 뛰어 들어가는 밀기에서 모든 등급의 뒷발이 볼로 캔버스를 차고 뜹니다(2026-11-28 사용자 답: 미끄러지거나 끌리지 않음). 4명 · 5명은 뒷발이 앞발보다 한 프레임 먼저 떠 3~3.5 cm 오르고 두 발이 6~7프레임 같이 뜨며(앞발 4~5 cm), 4암 · 5암은 뒷발이 먼저 뜨되 낮고(2 cm) 두 발이 같이 뜬 것은 4~5프레임, 3은 뛰지 않고 걸어 들어가며(앞발이 먼저 나가 디딘 뒤 닿음) 뒷발이 앞발이 닿기 직전에 차고 떠 가장 작습니다(1.4 cm, 두 발이 같이 뜬 것 2프레임). 앞발이 떠난 직후(1~2프레임) 몸이 2.4~2.8 m/s로 가는 채 닿아 같은 등급 선 훅보다 세고(3 1.08 · 4명 1.22 · 4암 1.24 · 5명 1.21 · 5암 1.29배), 그 가운데 몸이 앞으로 실린 몫(미는 발이 공중일 때만)이 들어 있습니다. 착지는 앞발이 먼저, 스탠스는 그대로입니다. 고르는 기술이라 가진 선수만 쓰고(기본 로드아웃에는 없음), 머리는 잽 사거리 밖(그 등급의 띠)에서 상대가 물러나거나 로프에 몰렸거나 방금 헛쳤거나 가드를 굳혔거나 휘청일 때 고릅니다. 상대는 아마추어로 서서 맞기만 합니다. 카드 아래는 충격량, 내려앉기 시작한 뒤 닿기까지, 두 발이 같이 뜬 프레임과 뒷발이 뜬 높이, 선 자리(상대와의 거리)입니다.',
   'leapHook-miss': '같은 도약 훅을, 그가 내려앉기 시작하고 0.05초에 상대가 뒤로 대시합니다(웅크림을 읽은 것). 사슬이 쏘기 전까지는 따라가지만(그 등급 속도의 1.3배까지), 발이 떠나면 방향도 거리도 바꾸지 못해 다섯 등급 모두 빗나가고(여유 29~64 cm) 가슴이 돌아간 채 내려섭니다. 기획의 "사슬이 쏠 때 대시"는 이 엔진에서 늦습니다: 훅이 쏜 뒤 2~3프레임에 닿아 그때 시작한 대시로는 2~5 cm밖에 못 갑니다(3 · 4암이 맞음). 카드 아래는 같은 숫자입니다.',
   'leapHook-jab': '전설(5명 · 5암)의 쓰임: 1.24 m에서 상대가 잽을 내면 그 다리가 켜질 때 누릅니다(머리는 슬립의 몫 가운데 20%로 고름). 0.10초에 머리가 7~13 cm 내려가지만 잽은 어깨가 끝까지 조준하는 주먹이라 내려간 머리를 따라와 먼저 닿고(45 · 46 N·s), 맞은 순간 도약은 끝납니다. 잽이 빗나가는 등급 · 거리는 아직 없습니다. 카드 아래는 같은 숫자입니다.'
 };
@@ -333,8 +333,16 @@ const DOWN_NOTE = '이펙트: 입자 대신 용암 덩이와 불티를 빠르게
    docs/combos-plan.md: each combination a technique of its own). The note says what changed. */
 const SINCE = {
   // new: the leaping hook (docs/leaping-hook.md, stage N2), three rows; what its cards measured (node tools/leap.mjs --miss)
-  leapHook: { since: 'new', stage: 'N2', at: '2026-11-28', note: '3 · 4명 · 4암 · 5명 · 5암: 94 · 133 · 123 · 142 · 147 N·s(선 훅의 1.08 · 1.23 · 1.24 · 1.21 · 1.29배), 내려앉기 시작한 뒤 0.35 · 0.25 · 0.25 · 0.18 · 0.18초에 닿음, 두 발이 뜬 프레임 0 · 5 · 0 · 5 · 0' },
-  'leapHook-miss': { since: 'new', stage: 'N2', at: '2026-11-28', note: '내려앉기 시작하고 0.05초에 뒤로 대시: 다섯 등급 모두 빗나감(여유 43 · 52 · 64 · 30 · 29 cm)' },
+  /* changed again (N2b, the user's answer of 2026-11-28: the rear foot leaves the canvas going in): node tools/leap.mjs --miss,
+     its rear columns; the hit and the miss rows' other numbers moved no further than the impulses below */
+  leapHook: [
+    { since: 'changed', stage: 'N2b', at: '2026-11-28', note: '뒷발이 밀기에서 캔버스를 차고 뜸(3 · 4명 · 4암 · 5명 · 5암: 앞발이 닿기 전 뒷발이 뜬 프레임 2 · 8 · 6 · 8 · 7, 높이 1.4 · 3.1 · 2.1 · 3.6 · 2.1 cm, 두 발이 같이 뜬 프레임 2 · 7 · 5 · 6 · 4). 암의 뒷발 끌림(0.8~0.9 cm 높이로 4.6~5.1 cm 미끄러짐)과 3의 "뛰지 않음"(뒷발이 앞발이 닿은 뒤에야 뜸)을 바꿈. 충격량 94 · 133 · 123 · 142 · 147 N·s 그대로(±0.4)' },
+    { since: 'new', stage: 'N2', at: '2026-11-28', note: '3 · 4명 · 4암 · 5명 · 5암: 94 · 133 · 123 · 142 · 147 N·s(선 훅의 1.08 · 1.23 · 1.24 · 1.21 · 1.29배), 내려앉기 시작한 뒤 0.35 · 0.25 · 0.25 · 0.18 · 0.18초에 닿음, 두 발이 뜬 프레임 0 · 5 · 0 · 5 · 0' }
+  ],
+  'leapHook-miss': [
+    { since: 'changed', stage: 'N2b', at: '2026-11-28', note: '같은 밀기: 뒷발이 캔버스를 차고 뜸(위 줄과 같음). 빗나간 여유는 그대로' },
+    { since: 'new', stage: 'N2', at: '2026-11-28', note: '내려앉기 시작하고 0.05초에 뒤로 대시: 다섯 등급 모두 빗나감(여유 43 · 52 · 64 · 30 · 29 cm)' }
+  ],
   'leapHook-jab': { since: 'new', stage: 'N2', at: '2026-11-28', note: '1.24 m의 잽: 5명 · 5암 모두 잽이 먼저 닿음(도약이 끊김)' },
   /* new: the combinations (docs/combos-plan.md §9.1, stage C0), each a row of its own; what its cards measured (node
      tools/combos.mjs --cards; 3 · 4명 · 5명) */
@@ -968,7 +976,8 @@ function gradeCard(e, item) {
     case 'bearing':
       stats = pair('칸 <b data-a>–</b>', '<b data-b>–</b>°') + pair('띠 <b data-c>–</b>');
       break;
-    // (the leaping hook: the blow, from his starting down to it, the frames both feet were off the canvas and how high, where he stood)
+    // (the leaping hook: the blow, from his starting down to it, the frames both feet were off the canvas and how high the rear
+    // one went, where he stood)
     case 'leap':
       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b>', '<b data-b>–</b> ms') + pair('공중 <b data-c>–</b>', '끝 <b data-d>–</b> m');
       break;
@@ -1339,14 +1348,15 @@ function start({ manifest, boxer, suits = {} }) {
         break;
       }
       case 'leap': {
-        // (his starting down; the frames both balls of his feet were 2 cm off the canvas, between the lead foot leaving and coming
-        // down, and how high a foot went; where he stood once it was over)
+        /* (his starting down; the frames both balls of his feet were off the canvas (half a centimetre: a planted ball is held
+           on it, tools/leap.mjs REAR_UP) between the lead foot leaving and coming down, and how high his rear foot went before
+           the lead foot was down: it kicks off in the drive, the user's answer of 2026-11-28; where he stood once it was over) */
         if (a.leap && a.leap.t >= 0 && m.leapFrom === undefined) m.leapFrom = cell.bout.t - a.leap.t;
         const up = S => a.pose.at[S + 'ToeBase'][1] - 0.03;
-        if (a.leap && m.leapOff !== undefined && m.leapDown === undefined && cell.bout.stop <= 0) {
-          m.lift = Math.max(m.lift || 0, up('Left'), up('Right'));
-          if (up('Left') > 0.02 && up('Right') > 0.02) m.both = (m.both || 0) + 1;
-          put(cell, 'c', `${m.both || 0} f · ${((m.lift || 0) * 100).toFixed(1)} cm`);
+        if (a.leap && a.leap.t >= 0 && m.leapDown === undefined && cell.bout.stop <= 0) {
+          m.rear = Math.max(m.rear || 0, up('Right'));
+          if (m.leapOff !== undefined && up('Left') > 0.005 && up('Right') > 0.005) m.both = (m.both || 0) + 1;
+          put(cell, 'c', `${m.both || 0} f · 뒷발 ${((m.rear || 0) * 100).toFixed(1)} cm`);
         }
         if (m.leapFrom !== undefined && !a.leap && !m.ended) (m.ended = true), put(cell, 'd', Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
         break;

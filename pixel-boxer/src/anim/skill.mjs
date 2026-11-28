@@ -499,7 +499,8 @@ const SHIFT_5M = Object.assign({}, SHIFT_4M, { with: 'shoulder', off: 0, step: 0
 
 /* The leaping hook (도약 훅: anim/leap.mjs; docs/leaping-hook.md §2.3; game/techniques.mjs leapHook, his head's to pick): down
    onto the knees, out of them forward off the ground with the lead hand's hook let go of by the last push, the feet down again
-   under him in his own stance. A pro's (the coach's: he does not leave the ground), a clean great one's and a dirty one's, and
+   under him in his own stance. A pro's (the coach's: he steps in rather than leaps, his rear foot kicking off only as the lead
+   one comes down), a clean great one's and a dirty one's, and
    both legends' (`leap` on their lines); a beginner and an amateur have none (a press named so is the hook). Times are seconds
    after he starts down (the wait for his moment, `with`, left out).
      with, wait     when he starts down: 'step' and 'beat' on his next foot coming down (half a beat at most, wait), 'off' at
@@ -511,9 +512,11 @@ const SHIFT_5M = Object.assign({}, SHIFT_4M, { with: 'shoulder', off: 0, step: 0
      hand           [x, y, z] metres the lead glove goes from the guard as he goes down (down by his hip: a dirty man's to his thigh)
      push           when the rear leg drives (the bottom of the crouch); fire: when the punch's chain fires (the lead leg's drive)
      rearOff, off   when the rear foot and the lead foot leave the canvas; land: when the lead foot comes down, rearLag after it
-                    the rear (a pro's: the lead foot steps, the rear foot stays down until it is, and follows: rearStep)
-     drag           the rear foot slides along the canvas, no more than a centimetre up, and carries no weight (a dirty man's)
-     lift           [lead, rear] metres each foot clears the canvas by, at most
+                    the rear. The rear foot kicks off the canvas in the drive at every grade (the user's answer, 2026-11-28):
+                    before the lead foot leaves for those who leap off it, and, a pro's, who steps, the lead foot out first,
+                    as the lead foot is coming down
+     lift           [lead, rear] metres each foot clears the canvas by, at most (the rear: a clean great one's and legend's
+                    3 to 3.5 cm, a dirty one's 2, a pro's 1.6)
      speed          metres a second his centre is going as the lead foot leaves the canvas (gathered evenly from the start)
      end            metres from the other man, centre to centre, that his centre stops at (the leap is set for it as the chain
                     fires, from where the other man is then and `read` of where he is going: the share of how fast he is
@@ -521,11 +524,11 @@ const SHIFT_5M = Object.assign({}, SHIFT_4M, { with: 'shoulder', off: 0, step: 0
      load           how much of the next power punch's wind-up the knees he lands on have done, pressed within 0.15 s of the
                     lead foot coming down
      back           seconds after the lead foot comes down that he is back up in his guard */
-const LEAP_3 = { with: 'step', wait: 0.32, down: 0.24, dip: 0.12, lean: 22, side: 4, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 6, 4], hand: [0.06, -0.2, -0.04], push: 0.24, fire: 0.3, rearOff: null, off: 0.24, land: 0.34, rearLag: 0, rearStep: 0.14, drag: false, lift: [0.02, 0.015], speed: 1.6, end: 0.84, from: [1.1, 1.25], read: 0, load: 0, back: 0.44 };
-const LEAP_4M = { with: 'beat', wait: 0.32, down: 0.15, dip: 0.085, lean: 20, side: 6, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 10, 4], hand: [0.06, -0.24, -0.1], push: 0.15, fire: 0.2, rearOff: 0.205, off: 0.225, land: 0.325, rearLag: 0.03, rearStep: 0, drag: false, lift: [0.04, 0.03], speed: 2.4, end: 0.7, from: [1.22, 1.45], read: 0.5, load: 0.5, back: 0.3 };
-const LEAP_4A = Object.assign({}, LEAP_4M, { with: 'roll', wait: 0.2, dip: 0.06, lean: 20, side: 8, hand: [0.08, -0.26, -0.12], fire: 0.195, rearOff: 0.2, off: 0.22, land: 0.29, keep: 0.325, rearLag: 0.04, drag: true, lift: [0.025, 0.008], speed: 2.7, end: 0.7, from: [1.23, 1.45], back: 0.34 });
+const LEAP_3 = { with: 'step', wait: 0.32, down: 0.24, dip: 0.12, lean: 22, side: 4, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 6, 4], hand: [0.06, -0.2, -0.04], push: 0.24, fire: 0.3, rearOff: 0.3, off: 0.24, land: 0.34, rearLag: 0.08, lift: [0.02, 0.016], speed: 1.6, end: 0.84, from: [1.1, 1.25], read: 0, load: 0, back: 0.44 };
+const LEAP_4M = { with: 'beat', wait: 0.32, down: 0.15, dip: 0.085, lean: 20, side: 6, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 10, 4], hand: [0.06, -0.24, -0.1], push: 0.15, fire: 0.2, rearOff: 0.205, off: 0.225, land: 0.325, rearLag: 0.03, lift: [0.04, 0.03], speed: 2.4, end: 0.7, from: [1.22, 1.45], read: 0.5, load: 0.5, back: 0.3 };
+const LEAP_4A = Object.assign({}, LEAP_4M, { with: 'roll', wait: 0.2, dip: 0.06, lean: 20, side: 8, hand: [0.08, -0.26, -0.12], fire: 0.195, rearOff: 0.2, off: 0.22, land: 0.29, keep: 0.325, rearLag: 0.04, lift: [0.025, 0.02], speed: 2.7, end: 0.7, from: [1.23, 1.45], back: 0.34 });
 const LEAP_5M = Object.assign({}, LEAP_4M, { with: 'off', wait: 0, down: 0.1, dip: 0.04, lean: 14, side: 6, hand: [0.05, -0.22, -0.1], push: 0.1, fire: 0.125, rearOff: 0.13, off: 0.15, land: 0.25, lift: [0.05, 0.035], speed: 2.6, end: 0.7, from: [1.18, 1.38], read: 1, load: 0.8, back: 0.26 });
-const LEAP_5A = Object.assign({}, LEAP_5M, { with: 'roll', wait: 0.2, dip: 0.035, lean: 14, side: 8, hand: [0.08, -0.26, -0.12], rearOff: 0.13, off: 0.15, land: 0.217, keep: 0.25, rearLag: 0.04, drag: true, lift: [0.025, 0.008], speed: 2.8, end: 0.7, from: [1.17, 1.37], back: 0.3 });
+const LEAP_5A = Object.assign({}, LEAP_5M, { with: 'roll', wait: 0.2, dip: 0.035, lean: 14, side: 8, hand: [0.08, -0.26, -0.12], rearOff: 0.13, off: 0.15, land: 0.217, keep: 0.25, rearLag: 0.04, lift: [0.025, 0.02], speed: 2.8, end: 0.7, from: [1.17, 1.37], back: 0.3 });
 
 export const LEVEL = {
   1: {

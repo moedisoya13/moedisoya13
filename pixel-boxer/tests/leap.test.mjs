@@ -70,20 +70,53 @@ test('leap: down into the crouch, the hips and the head as far as his grade goes
   for (const lv of GRADES) assert.ok(LEVEL[lv].leap.dip <= 4.14 * LEVEL[lv].leap.down ** 2 + 1e-9, lv);
 });
 
-test('leap: off the canvas, both feet together for a clean great one and legend (5-7 frames), the lead foot alone for a dirty one, neither for a pro', () => {
+test('leap: off the canvas, both feet together for a clean great one and legend (5-7 frames), lower and for less long for a dirty one, the least for a pro', () => {
   for (const lv of ['4m', '5m']) {
     const n = of(`leapHook@${lv}`);
     assert.ok(n.both >= 5 && n.both <= 7, `${lv}: both balls 2 cm up ${n.both} frames`);
     assert.ok(Math.max(...n.lift) >= 3 && Math.max(...n.lift) <= 6, `${lv}: feet up ${n.lift} cm`);
   }
-  assert.ok(of('leapHook@3').both <= 1, `3: ${of('leapHook@3').both}`);
+  /* (the user's answer of 2026-11-28 put an end to a dirty one's rear foot dragged along the canvas and to a pro's two feet
+     never off it together: both of theirs leave it now, but less than a clean one's, docs/leaping-hook.md §2.2) */
+  const clean = ['4m', '5m'].map(lv => of(`leapHook@${lv}`)),
+    least = k => Math.min(...clean.map(n => k(n)));
   for (const lv of ['4a', '5a']) {
     const n = of(`leapHook@${lv}`);
-    assert.equal(n.both, 0, lv);
-    // (the rear foot dragged along the canvas, a centimetre up at the most)
-    assert.ok(n.lift[1] <= 1.2, `${lv}: rear foot up ${n.lift[1]} cm`);
     assert.ok(n.lift[0] >= 2, `${lv}: lead foot up ${n.lift[0]} cm`);
+    assert.ok(n.both < least(n => n.both) && n.rear.both < least(n => n.rear.both), `${lv}: both up ${n.both} frames (2 cm), ${n.rear.both} (off)`);
+    assert.ok(n.rear.lift < least(n => n.rear.lift), `${lv}: rear foot ${n.rear.lift} cm up`);
   }
+  const p = of('leapHook@3'),
+    dirty = ['4a', '5a'].map(lv => of(`leapHook@${lv}`));
+  assert.ok(p.both <= 1, `3: ${p.both}`);
+  assert.ok(p.rear.both < Math.min(...dirty.map(n => n.rear.both)) && p.rear.lift < Math.min(...dirty.map(n => n.rear.lift)), `3: both off ${p.rear.both} frames, rear foot ${p.rear.lift} cm`);
+});
+
+/* The rear foot kicks off the canvas in the drive, at every grade (the user's answer of 2026-11-28: "뛰어들어갈 때 뒷발이 지면에서
+   떨어져야"), measured as tools/leap.mjs measures it on the cards and on the misses (the same drive, the other man gone): from
+   his rear leg's drive until his lead foot is down, the frames its ball is off the canvas (REAR_UP, 5 mm: a planted ball is held
+   on it to the millimetre) and how high. The least asked is under what it does by a margin and well clear of nothing:
+     a clean great one and legend, 6 frames and 2.5 cm (it does 7-8 and 3.1-3.6: off at 0.205 s / 0.13 s, 3 / 3.5 cm up)
+     a dirty one, 4 frames and 1.5 cm (5-7 and 2.1: off at 0.20 s / 0.13 s, 2 cm up)
+     a pro, 2 frames and 1.0 cm (2 and 1.4: off at 0.30 s, the lead foot down at 0.34, 1.6 cm up; 2.4 frames at 60 Hz, two at
+     any phase of the frames)
+   It is off the ball, not slid: its ball is where it was put, within half a centimetre, until it leaves, and in the frame it
+   leaves it goes no more than 2.5 cm along the canvas (it does 0 to 1.5, the start of its way forward; it went a frame of his
+   travel, 3.7 to 8 cm, when it was taken from where it was drawn the frame before, anim/leap.mjs leapFoot). A clean or dirty
+   one's leaves before the lead foot does (a frame at least: 0.02 s); a pro's, who steps, after it, before it is down. */
+test('leap: the rear foot kicks off the canvas in the drive, at every grade, before the lead foot is down', () => {
+  const least = { 3: [2, 1.0], '4m': [6, 2.5], '5m': [6, 2.5], '4a': [4, 1.5], '5a': [4, 1.5] };
+  for (const row of ['leapHook', 'leapHook-miss'])
+    for (const lv of GRADES) {
+      const n = of(`${row}@${lv}`),
+        [frames, cm] = least[lv],
+        r = n.rear;
+      assert.ok(r.frames >= frames && r.lift >= cm, `${row}@${lv}: rear foot off ${r.frames} frames, ${r.lift} cm up`);
+      assert.ok(r.slip !== null && r.slip <= 0.5, `${row}@${lv}: its ball went ${r.slip} cm over the canvas as it drove`);
+      assert.ok(r.skim <= 2.5, `${row}@${lv}: its ball went ${r.skim} cm along the canvas the frame it left it`);
+      if (lv === '3') assert.ok(r.first < 0, `${row}@3: left ${r.first} frames before the lead foot`);
+      else assert.ok(r.first >= 1, `${row}@${lv}: left ${r.first} frames before the lead foot`);
+    }
 });
 
 test('leap: his centre goes on at the same speed in the air, and is gathered and shed no harder than 3 g with a foot down', () => {
@@ -158,7 +191,7 @@ test('leap: down lead foot first, ahead of his centre of mass, stood within 0.12
       L = LEVEL[lv].leap;
     assert.ok(n.ahead >= 10, `${lv}: lead foot ${n.ahead} cm ahead`);
     assert.ok((n.frames.stood - n.frames.down) * DT <= 0.12 + 1e-9, `${lv}: ${JSON.stringify(n.frames)}`);
-    assert.ok(L.rearOff === null || L.land + L.rearLag > L.land, lv);
+    assert.ok(L.rearLag > 0 && L.rearOff < L.land, lv);
     assert.ok(n.topple <= 18, `${lv}: ${n.topple} frames out past his feet`);
     // (the lead foot ahead of the rear one, and the stance no wider than 115% of his guard's: measured off the card's end)
     const { frames } = leapRun(card(`leapHook@${lv}`)),

@@ -7,6 +7,10 @@
    and over the canvas with a foot down; at the contact, the distance centre to centre, how fast his centre was going, what of it
    rode on the glove (phys/chain.mjs carry) and the impulse against his grade's hook's (the ladder's: src/measure.mjs rung); the
    lead foot ahead of his centre of mass as it came down; frames he stood where he would topple (6 cm out); and where he ended.
+   And his rear foot kicking off in the drive (the user's answer of 2026-11-28: it leaves the canvas going in, at every grade):
+   from his rear leg's drive until the lead foot is down, the frames its ball was more than REAR_UP off the canvas and how high
+   it went; the frames it left before the lead foot did (a pro's, after it); how far its ball went over the canvas while it
+   was down driving (it kicks off, it does not slide); and the frames both balls were more than REAR_UP up.
      node tools/leap.mjs            the table
      node tools/leap.mjs --json     the same, as numbers
      node tools/leap.mjs --miss     the miss row too (and the jab row: under the jab) */
@@ -15,6 +19,7 @@ import { freshBout, drive } from '../src/footwork.mjs';
 import { LEAPING } from '../src/ladder.mjs';
 import { measure, outsideSupport } from '../src/audit.mjs';
 import { rung } from '../src/measure.mjs';
+import { LEVEL } from '../src/anim/skill.mjs';
 
 const DT = 1 / 60,
   G = 9.81;
@@ -34,6 +39,9 @@ export function leapRun(entry) {
   return { frames, bout };
 }
 const ball = (at, S) => at[S + 'ToeBase'][1] - 0.03;
+/* (a ball this far up is off the canvas: the rear foot's, in the drive. A foot planted in it is held on the canvas, 0.0 to the
+   millimetre; half a centimetre is clear of the solver's rounding) */
+export const REAR_UP = 0.005;
 const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 export function leapNumbers(entry) {
@@ -112,6 +120,39 @@ export function leapNumbers(entry) {
     run = o !== null && o > 0.06 ? run + 1 : 0;
     topple = Math.max(topple, run);
   }
+  // the rear foot in the drive: from the rear leg driving (his grade's push) until the lead foot is down
+  const lv = LEVEL[entry.level] && LEVEL[entry.level].leap,
+    push = lv ? idx(fr => fr.leap && fr.leap.t >= lv.push - 1e-9) : -1,
+    rear = { frames: 0, lift: 0, first: null, slip: null, skim: null, both: 0 };
+  if (push >= 0) {
+    const til = down >= 0 ? down : frames.length;
+    let up = -1;
+    for (let i = push; i < til; i++) {
+      const fr = frames[i];
+      if (fr.held && i > push && frames[i - 1].held) continue;
+      const r = ball(fr.at, 'Right');
+      if (r > REAR_UP) {
+        rear.frames++;
+        if (up < 0) up = i;
+      }
+      rear.lift = Math.max(rear.lift, r);
+      if (r > REAR_UP && ball(fr.at, 'Left') > REAR_UP) rear.both++;
+    }
+    if (up >= 0) {
+      // (the frames it left before the lead foot did, held frames not counted; how far its ball went over the canvas from the
+      // drive's start to the frame before it left, and in the frame it left)
+      const lead = off >= 0 ? off : til;
+      let n = 0;
+      for (let i = Math.min(up, lead); i < Math.max(up, lead); i++) if (!(frames[i].held && frames[i - 1].held)) n++;
+      rear.first = up <= lead ? n : -n;
+      const a = frames[push].at.RightToeBase,
+        b = frames[Math.max(push, up - 1)].at.RightToeBase,
+        c = frames[up].at.RightToeBase;
+      rear.slip = +(Math.hypot(b[0] - a[0], b[2] - a[2]) * 100).toFixed(1);
+      rear.skim = +(Math.hypot(c[0] - b[0], c[2] - b[2]) * 100).toFixed(1);
+    }
+    rear.lift = +(rear.lift * 100).toFixed(1);
+  }
   const end = frames[stood >= 0 ? stood : frames.length - 1],
     hook = blow && blow.J ? rung(`hook@${entry.level}`) : null;
   return {
@@ -125,6 +166,7 @@ export function leapNumbers(entry) {
     both: both.length,
     lift: [+(liftL * 100).toFixed(1), +(liftR * 100).toFixed(1)],
     hang: +(hang * 100).toFixed(1),
+    rear,
     air: { g: airAcc.length ? [+Math.min(...airAcc).toFixed(2), +Math.max(...airAcc).toFixed(2)] : null, dv: airV.length ? +(Math.max(...airV) - Math.min(...airV)).toFixed(3) : null },
     up: +up.toFixed(2),
     downG: +downG.toFixed(2),
@@ -145,7 +187,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     out = rows.map(leapNumbers);
   if (args.includes('--json')) console.log(JSON.stringify(out, null, 1));
   else {
-    console.log('card              hips head lead | frames: start fire off hit down stood | both-up lift L/R cm | air g      dv m/s | up g down g flat g | blow  J   hook  ratio ride  far  v    ms | ahead cm topple end went');
+    console.log('card              hips head lead | frames: start fire off hit down stood | both-up lift L/R cm | rear: up  cm first slip skim both | air g      dv m/s | up g down g flat g | blow  J   hook  ratio ride  far  v    ms | ahead cm topple end went');
     for (const r of out) {
       if (!r.pressed) {
         console.log(r.id.padEnd(18) + 'not pressed');
@@ -154,7 +196,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const F = r.frames,
         b = r.blow || {};
       console.log(
-        `${r.id.padEnd(18)}${String(r.hips).padStart(4)} ${String(r.head).padStart(4)} ${String(r.headLead).padStart(4)} |        ${[F.start, F.fire, F.off, F.contact, F.down, F.stood].map(x => String(x ?? '-').padStart(4)).join(' ')} | ${String(r.both).padStart(7)} ${r.lift.join('/').padStart(9)} | ${(r.air.g ? r.air.g.join('..') : '-').padStart(11)} ${String(r.air.dv ?? '-').padStart(5)} | ${String(r.up).padStart(4)} ${String(r.downG).padStart(6)} ${String(r.flat).padStart(6)} | ${(b.type || '-').padEnd(5)} ${String(b.J ?? b.margin ?? '-').padStart(5)} ${String(r.hook ?? '-').padStart(5)} ${String(r.ratio ?? '-').padStart(5)} ${String(b.ride ?? '-').padStart(5)} ${String(b.far ?? '-').padStart(5)} ${String(b.v ?? '-').padStart(4)} ${String(b.ms ?? '-').padStart(4)} | ${String(r.ahead).padStart(6)} ${String(r.topple).padStart(4)} ${String(r.end).padStart(5)} ${String(r.went).padStart(5)}`
+        `${r.id.padEnd(18)}${String(r.hips).padStart(4)} ${String(r.head).padStart(4)} ${String(r.headLead).padStart(4)} |        ${[F.start, F.fire, F.off, F.contact, F.down, F.stood].map(x => String(x ?? '-').padStart(4)).join(' ')} | ${String(r.both).padStart(7)} ${r.lift.join('/').padStart(9)} | ${String(r.rear.frames).padStart(7)} ${String(r.rear.lift).padStart(4)} ${String(r.rear.first ?? '-').padStart(5)} ${String(r.rear.slip ?? '-').padStart(4)} ${String(r.rear.skim ?? '-').padStart(4)} ${String(r.rear.both).padStart(4)} | ${(r.air.g ? r.air.g.join('..') : '-').padStart(11)} ${String(r.air.dv ?? '-').padStart(5)} | ${String(r.up).padStart(4)} ${String(r.downG).padStart(6)} ${String(r.flat).padStart(6)} | ${(b.type || '-').padEnd(5)} ${String(b.J ?? b.margin ?? '-').padStart(5)} ${String(r.hook ?? '-').padStart(5)} ${String(r.ratio ?? '-').padStart(5)} ${String(b.ride ?? '-').padStart(5)} ${String(b.far ?? '-').padStart(5)} ${String(b.v ?? '-').padStart(4)} ${String(b.ms ?? '-').padStart(4)} | ${String(r.ahead).padStart(6)} ${String(r.topple).padStart(4)} ${String(r.end).padStart(5)} ${String(r.went).padStart(5)}`
       );
     }
   }
