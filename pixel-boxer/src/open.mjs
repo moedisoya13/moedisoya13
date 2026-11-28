@@ -5,7 +5,11 @@
    ({ picks, notes, log, sent, at }); with no store, this browser only (and the page says so). 제출 sends the answers as text
    (answersText) to the session watching the page (a comment sent to Claude) or to a new session (the Claude Code Remote
    connector's create_session), one after the other, and copies them when neither can take them; each try is logged in
-   the document (sent). */
+   the document (sent).
+   Finding what is still open (l-open = open-p1): an answered card folds to its title on one line (pressed, it opens; 접기 in
+   its green band folds it again), but never the card being answered; “안 고른 것만” in the answer bar shows only the questions
+   with no answer (kept in this browser); “다음 안 고른 것”, by each group's title and at the foot of each card, goes to the
+   group's next open question and brings it under the bar. */
 import { GROUPS, CARDS, QUESTIONS, DECIDED_LIST, STORE, SEND, MODELS, EFFORTS, question, live, counts, starRest, answersText } from './open.data.mjs';
 import { GROUPS as CLIPS } from './open.clips.mjs';
 
@@ -64,15 +68,17 @@ function cardHtml(c) {
   const head = `<div class="head"><code class="num">${esc(c.id)}</code>${tag ? `<span class="tag">${tag}</span>` : ''}</div><h2>${fmt(c.title)}</h2>`,
     state = `<div class="state">${c.state ? `<p>${fmt(c.state)}</p>` : ''}${c.list ? `<ul>${c.list.map((x) => `<li>${fmt(x)}</li>`).join('')}</ul>` : ''}</div>`,
     links = c.links ? `<p class="links">${c.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${fmt(l.say)} ↗</a>`).join('')}</p>` : '';
-  if (c.kind === 'note') return `<section class="item note" id="i-${esc(c.id)}">${head}${state}${links}</section>`;
+  if (c.kind === 'note') return `<section class="item note" id="i-${esc(c.id)}" data-g="${esc(c.group)}">${head}${state}${links}</section>`;
   const q = question(c.id),
     why = q.opts.length ? `<p class="why">${q.star ? `<i>★</i> ${esc((q.opts.find((o) => o[0] === q.star) || [])[1] || q.star)}` : '★ 없음'}${c.why ? ` — ${fmt(c.why)}` : ''}</p>` : '';
-  return `<section class="item" id="i-${esc(c.id)}" data-card="${esc(c.id)}"><div class="band"><b>답</b><span></span></div>${head}${state}${links}${c.clips ? cmpHtml(c.clips) : ''}${c.old ? oldHtml(c.id) : ''}${moreHtml(c.more)}<div class="q">${optsHtml(q)}${why}${followHtml(c)}${q.memo ? memoHtml(q.id) : ''}</div></section>`;
+  // (folded once answered: its title on one line, pressed to open; 접기 in the band folds it again)
+  const fold = `<button type="button" class="fold" data-unfold="${esc(c.id)}" aria-expanded="false"><span class="fold-k" aria-hidden="true">✓</span><code>${esc(c.id)}</code><span class="fold-t">${fmt(c.title)}</span></button>`;
+  return `<section class="item" id="i-${esc(c.id)}" data-card="${esc(c.id)}" data-g="${esc(c.group)}" tabindex="-1">${fold}<div class="band"><b>답</b><span></span><button type="button" class="fold-up" data-fold="${esc(c.id)}">접기</button></div>${head}${state}${links}${c.clips ? cmpHtml(c.clips) : ''}${c.old ? oldHtml(c.id) : ''}${moreHtml(c.more)}<div class="q">${optsHtml(q)}${why}${followHtml(c)}${q.memo ? memoHtml(q.id) : ''}</div><div class="foot"><button type="button" class="next" data-next="${esc(c.group)}">다음 안 고른 것<span></span></button></div></section>`;
 }
 const hasStars = (g) => QUESTIONS.some((q) => q.star && CARDS.find((c) => c.id === q.card).group === g);
 $('#items').outerHTML = GROUPS.map((g, i) => {
   const cs = CARDS.filter((c) => c.group === g.id);
-  return `<div class="group" id="g-${g.id}"><h2><span class="no">${NO[i + 1]}</span>${esc(g.title)}</h2>${hasStars(g.id) ? `<button type="button" class="stars" data-stars="${g.id}">이 묶음의 남은 것을 모두 ★로</button>` : ''}</div>${g.note ? `<p class="groupnote">${g.note}</p>` : ''}${cs.map(cardHtml).join('')}`;
+  return `<div class="group" id="g-${g.id}" data-g="${g.id}"><h2><span class="no">${NO[i + 1]}</span>${esc(g.title)}</h2>${hasStars(g.id) ? `<button type="button" class="stars" data-stars="${g.id}">이 묶음의 남은 것을 모두 ★로</button>` : ''}<button type="button" class="next" data-next="${g.id}">다음 안 고른 것<span></span></button></div>${g.note ? `<p class="groupnote" data-g="${g.id}">${g.note}</p>` : ''}${cs.map(cardHtml).join('')}`;
 }).join('');
 // (what was decided, part by part: the pick as given, the memo as written, what came of it)
 const HOW = { page: '이 페이지에서', chat: '대화로', db: '옛 페이지에서' };
@@ -83,11 +89,11 @@ $('#decided').innerHTML = `<summary>정해진 것 (${DECIDED_LIST.length})</summ
     return `<h3>${esc(p)} <span>${ds.length}</span></h3><ul>${ds.map((d) => `<li id="d-${esc(d.id)}"><b>${fmt(d.title)}</b> — ${fmt(d.said)}${d.memo ? ` · 메모 “${esc(d.memo)}”` : ''} <span>· ${esc(d.at)} · ${HOW[d.how] || '권장대로 만듦'}</span>${d.done ? `<em>${fmt(d.done)}</em>` : ''}</li>`).join('')}</ul>`;
   })
   .join('')}`;
-function toc() {
+function toc(gone = new Set()) {
   const picks = state.picks;
   $('#toc').innerHTML = GROUPS.map((g) => {
     const top = QUESTIONS.filter((q) => !q.parent && q.opts.length && CARDS.find((c) => c.id === q.card).group === g.id);
-    return `<a href="#g-${g.id}">${esc(g.title)}<span>${top.length ? `${top.filter((q) => picks[q.id]).length}/${top.length}` : '메모'}</span></a>`;
+    return `<a href="#g-${g.id}"${gone.has(g.id) ? ' hidden' : ''}>${esc(g.title)}<span>${top.length ? `${top.filter((q) => picks[q.id]).length}/${top.length}` : '메모'}</span></a>`;
   }).join('');
 }
 
@@ -222,6 +228,17 @@ if (document.querySelector('[data-pending-cards]')) {
 
 /* ---- the answers: picks/open in this artifact's db; without a store, this browser only */
 const state = { picks: {}, notes: {}, log: [], sent: [] };
+/* (what is shown of the cards, this viewer's alone and not part of the answers: `held`, the cards being answered or opened
+   here, never folded or hidden under the finger, let go by 다음 안 고른 것 or by turning 안 고른 것만; `only`, that switch,
+   kept in this browser when it can be) */
+const held = new Set(),
+  ONLY = STORE.local + '.only';
+let only = false;
+try {
+  only = localStorage.getItem(ONLY) === '1';
+} catch (err) {
+  /* no storage */
+}
 let store = null,
   canWrite = true,
   saving = false,
@@ -252,20 +269,44 @@ function refresh() {
     t.disabled = ro;
     t.closest('.memo').classList.toggle('has', !!v);
   }
-  // (a card whose open questions with choices are all answered shows its answer in a green band)
+  /* (a card whose open questions with choices are all answered, or a memo-only card written in, shows its answer in a green
+     band and folds to its title, unless it is held; with 안 고른 것만 on, a folded card and the notes are not shown, nor a
+     group with nothing left to show) */
+  const left = {},
+    shown = {};
   for (const el of document.querySelectorAll('.item[data-card]')) {
-    const qs = QUESTIONS.filter((q) => q.card === el.dataset.card && q.opts.length && live(q.id, picks)),
-      done = qs.length && qs.every((q) => picks[q.id]);
-    el.classList.toggle('answered', !!done);
-    if (done) $('.band span', el).textContent = qs.map((q) => `${q.id} ${picks[q.id]}`).join(' · ');
+    const id = el.dataset.card,
+      qs = QUESTIONS.filter((q) => q.card === id && q.opts.length && live(q.id, picks)),
+      done = qs.length ? qs.every((q) => picks[q.id]) : !!notes[id],
+      fold = done && !held.has(id),
+      g = el.dataset.g;
+    el.classList.toggle('answered', done);
+    el.classList.toggle('folded', fold);
+    $('.fold', el).setAttribute('aria-expanded', String(!fold));
+    if (done) $('.band span', el).textContent = qs.length ? qs.map((q) => `${q.id} ${picks[q.id]}`).join(' · ') : '메모';
+    el.hidden = only && fold;
+    if (!done) left[g] = (left[g] || 0) + 1;
+    if (!el.hidden) shown[g] = (shown[g] || 0) + 1;
   }
+  for (const el of document.querySelectorAll('.item.note')) el.hidden = only;
+  const gone = new Set(GROUPS.filter((g) => only && !shown[g.id]).map((g) => g.id));
+  for (const el of document.querySelectorAll('.group[data-g], .groupnote[data-g]')) el.hidden = gone.has(el.dataset.g);
+  // (how many are left to go to: in the group, less the card the button is on)
+  for (const b of document.querySelectorAll('[data-next]')) {
+    const on = b.closest('.item[data-card]'),
+      n = (left[b.dataset.next] || 0) - (on && !on.classList.contains('answered') ? 1 : 0);
+    b.disabled = !n;
+    $('span', b).textContent = n ? ` · ${n}` : ' · 없음';
+  }
+  $('#only').setAttribute('aria-pressed', String(only));
+  $('#none').hidden = !(only && gone.size === GROUPS.length);
   for (const b of document.querySelectorAll('[data-stars]')) {
     const next = starRest(b.dataset.stars, picks);
     b.disabled = ro || Object.keys(next).length === Object.keys(picks).length;
   }
   const n = counts(picks, notes);
-  $('#sum').innerHTML = `고른 것 <b>${n.picked} / ${n.of}</b>${n.follow ? ` · 다음 질문 <b>${n.follow}</b>` : ''} · 메모 <b>${n.memos}</b>` + (n.picked || n.memos ? '' : ' — 누르거나 쓰면 저장됩니다');
-  toc();
+  $('#sum').innerHTML = `고른 것 <b>${n.picked} / ${n.of}</b>${n.follow ? ` · 다음 질문 <b>${n.follow}</b>` : ''} · 메모 <b>${n.memos}</b>` + (n.picked || n.memos ? '' : '<span class="hint"> — 누르거나 쓰면 저장됩니다</span>');
+  toc(gone);
 }
 async function persist() {
   if (!store) {
@@ -306,7 +347,9 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-k][data-v]');
   if (!b || b.disabled) return;
   const k = b.dataset.k,
-    v = b.dataset.v;
+    v = b.dataset.v,
+    card = b.closest('.item[data-card]');
+  if (card) held.add(card.dataset.card);
   if (b.dataset.multi) {
     const set = new Set(values(k));
     set.has(v) ? set.delete(v) : set.add(v);
@@ -333,6 +376,8 @@ function memoSet(t) {
 document.addEventListener('input', (e) => {
   const t = e.target.closest && e.target.closest('.memo textarea');
   if (!t) return;
+  const card = t.closest('.item[data-card]');
+  if (card) held.add(card.dataset.card);
   clearTimeout(memoTimer);
   saveState('메모 쓰는 중…');
   memoTimer = setTimeout(() => memoSet(t), 700);
@@ -340,6 +385,52 @@ document.addEventListener('input', (e) => {
 document.addEventListener('focusout', (e) => {
   const t = e.target.closest && e.target.closest('.memo textarea');
   if (t) clearTimeout(memoTimer), memoSet(t);
+});
+
+/* ---- finding what is open: a folded card opened, an open one folded (its band's 접기), the switch 안 고른 것만, and a group's
+   다음 안 고른 것 — by the group's title (its first open question) and at the foot of each of its cards (the next open one
+   after that card, from the first again after the last): the cards held are let go, then the question is brought to just
+   under the bar and given the focus */
+const smooth = () => !(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+function goNext(g, from) {
+  held.clear();
+  refresh();
+  const cards = [...document.querySelectorAll(`.item[data-card][data-g="${g}"]:not(.answered)`)].filter((el) => el !== from);
+  if (!cards.length) return;
+  const el = cards.find((c) => from.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) || cards[0],
+    bar = $('.bar'),
+    under = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + 8;
+  scrollTo({ top: Math.max(0, scrollY + el.getBoundingClientRect().top - under), behavior: smooth() ? 'smooth' : 'auto' });
+  el.focus({ preventScroll: true });
+}
+document.addEventListener('click', (e) => {
+  const u = e.target.closest('[data-unfold]'),
+    f = e.target.closest('[data-fold]'),
+    n = e.target.closest('[data-next]');
+  // (the button pressed goes as the card folds or opens: the focus goes to the card, or to its folded title)
+  if (u) {
+    held.add(u.dataset.unfold);
+    refresh();
+    document.getElementById('i-' + u.dataset.unfold).focus({ preventScroll: true });
+  } else if (f) {
+    held.delete(f.dataset.fold);
+    refresh();
+    const el = document.getElementById('i-' + f.dataset.fold),
+      foot = $('.bar').getBoundingClientRect().bottom;
+    if (el.hidden) return;
+    if (el.getBoundingClientRect().top < foot) scrollTo({ top: Math.max(0, scrollY + el.getBoundingClientRect().top - foot - 8) });
+    if (el.classList.contains('folded')) $('.fold', el).focus({ preventScroll: true });
+  } else if (n && !n.disabled) goNext(n.dataset.next, n.closest('.item[data-card]') || n.closest('.group'));
+});
+$('#only').addEventListener('click', () => {
+  only = !only;
+  held.clear();
+  try {
+    localStorage.setItem(ONLY, only ? '1' : '0');
+  } catch (err) {
+    /* no storage: for this visit only */
+  }
+  refresh();
 });
 
 /* ---- 제출: where it goes is chosen before the press, and whether it can take the answers is shown under the button (read at

@@ -2,8 +2,9 @@
    cards in five groups, and how an answer is read and sent. Nothing here knows the page: node reads it too
    (tests/open.test.mjs).
      GROUPS     the groups that still hold an open card, in order: { id, title, note } (round: what the fix rounds of 11-28
-                left to decide; look: the 11-26 look at each catalogue, one card a page with several picks); GROUP_LIST has
-                every group, the answered ones only heading their part of DECIDED_LIST
+                left to decide; stage: what a stage after them asked in the chat; look: the 11-26 look at each catalogue, one
+                card a page with several picks); GROUP_LIST has every group, the answered ones only heading their part of
+                DECIDED_LIST
      CARDS      the cards, in order. A card is one question (its id is the answer's key) or a note (kind: 'note', no question):
                 { id, group, title, state (what it is now; `code` and **strong** marks), more (the long text, folded), list
                 (lines), links ([{ href, say }]), clips (a group of src/open.clips.mjs: the builds side by side), old (true: the
@@ -12,8 +13,9 @@
                 (true: several values), follow ({ 'value[,value]': [question] }: opened on the same card by that answer; a
                 question { id, title, note, opts, star, multi, memo }) }. Carried items keep the old ids and option ids.
      QUESTIONS  every question, follow-ups with their parent: { id, card, parent, when, opts, star, multi, memo, title }
-     DECIDED_LIST  what was decided, shown at the bottom: the cards answered on 11-28 (ANSWERS_1128: the picks and memos as sent;
-                DONE: what the fix rounds did), the chat of 11-28, this page's earlier DECIDED_NEW, the old catalogue's DECIDED and its db
+     DECIDED_LIST  what was decided, shown at the bottom: the cards answered on 11-28 (two 제출: ANSWERS_1128 at 02:02 and
+                ANSWERS_1128B at 21:54, the picks and memos as sent; DONE: what the fix rounds did or are doing), the chat of
+                11-28, this page's earlier DECIDED_NEW, the old catalogue's DECIDED and its db
      STORE, SEND, MODELS, EFFORTS  where the answers are kept and where 제출 sends them
    The answers: picks { question id: value ('a,b' for several) }, notes { question id: text }. A question counts only once
    picked: ★ is the default the page recommends, never an answer. */
@@ -52,8 +54,9 @@ export function asLD(s) {
    A group whose cards were all answered stays here only to head its part of 정해진 것. */
 const GROUP_LIST = [
   { id: 'round', title: '수정 라운드에서 나온 것', note: '11-28 수정 라운드(고치는 사람마다 한 묶음, 패키지 A~L)에서 <b>고친 사람이 대신 고른 값</b>과 <b>고치지 못한 것</b>입니다. 11-28에 답하신 카드 131장은 고친 결과(재현 스크립트의 끝 줄 전 → 후)와 함께 맨 아래 <b>정해진 것</b>으로 옮겼습니다. 라운드의 요약은 <code>docs/pending.md</code> 끝.' },
+  { id: 'stage', title: '단계에서 나온 것', note: '수정 라운드 뒤의 단계(<code>a-screen-ai</code>: 게임 화면에 시합 엔진과 두 선수 AI)에서 채팅으로 여쭈었고 아직 답이 없는 것입니다.' },
   { id: 'audit', title: '점검에서 찾은 것', note: '11-25 자체 점검(에이전트 10회)에서 나온 것 가운데 <b>조정자가 본 저장소(37419ff)에서 직접 다시 돌려 재현한 것만</b>, 겹치는 것을 합쳐 심각도 순으로. 재현 스크립트는 <code>docs/audit-2026-11-25/</code>, 전체 목록은 <code>docs/audit-2026-11-25.md</code>. 아직 아무것도 고치지 않았습니다.' },
-  { id: 'look', title: '카탈로그 점검에서 찾은 것', note: '11-26 카탈로그별 점검(에이전트 4회, 페이지마다 하나): 결함 25건 · 개선 23건, <b>모두 조정자가 다시 돌려 확인</b>. 카탈로그마다 한 장 — <b>고칠 것을 여럿 고르세요</b>(고르지 않은 것은 그대로). 11-28에 아무것도 고르지 않으신 두 장이 남았습니다(고칠 것 없음으로 읽지 않고 다시 여쭙니다; 모션 카탈로그 · 스파링은 답하셔서 맨 아래로). 수치는 11-28에 지금 코드에서 다시 잰 값. 전체 목록 <code>docs/look-2026-11-26.md</code>, 재현 <code>docs/look-2026-11-26/</code>.' },
+  { id: 'look', title: '카탈로그 점검에서 찾은 것', note: '11-26 카탈로그별 점검(에이전트 4회, 페이지마다 하나): 결함 25건 · 개선 23건, <b>모두 조정자가 다시 돌려 확인</b>. 카탈로그마다 한 장 — <b>고칠 것을 여럿 고르세요</b>(고르지 않은 것은 그대로). 타격음 오디션 한 장이 남았습니다(11-28에 두 번 다 아무것도 고르지 않으셨지만 고칠 것 없음으로 읽지 않고 다시 여쭙니다; 모션 카탈로그 · 스파링은 02:02에, 이 페이지는 21:54에 답하셔서 맨 아래로). 수치는 11-28에 지금 코드에서 다시 잰 값. 전체 목록 <code>docs/look-2026-11-26.md</code>, 재현 <code>docs/look-2026-11-26/</code>.' },
   { id: 'now', title: '지금 정할 것', note: '11-25에 새로 생긴 것 가운데 소리의 전체 믹스만 남았습니다(나머지는 11-28에 답하셔서 맨 아래로).' },
   { id: 'plan', title: '기획의 기본값', note: '옛 미결 카탈로그에서 아직 답이 없는 것(옛 5부 · 1부 · 2부). 옛 카탈로그의 카드와 녹화는 그대로 돌아갑니다.' },
   { id: 'limits', title: '엔진 한계: 받아들일지', note: '대부분 “수용(README의 알려진 한계에 남김) / 다시 시도 / 목표를 고침”입니다.' },
@@ -772,10 +775,38 @@ const DISPOSE = [
   }
 ];
 
-// (the memo of 11-28 went with `free`; a new id, so the old memo kept in the db is not shown or sent again)
+// (a memo answered goes with its id: `free` at 02:02, `free-2` at 21:54; a new id each time, so the memo kept in the db is not
+// shown or sent again)
 const FREE = [
   { id: 'free', group: 'free', title: '그 밖에 하실 말씀', state: '위 카드에 없는 것 — 화면 · 조작 · 소리 · 링 · 이 페이지 무엇이든. 번호 목록으로 쓰시면 한 줄씩 지시로 읽습니다.', opts: [] },
-  { id: 'free-2', group: 'free', title: '그 밖에 하실 말씀', state: '위 카드에 없는 것 — 화면 · 조작 · 소리 · 링 · 이 페이지 무엇이든. 번호 목록으로 쓰시면 한 줄씩 지시로 읽습니다. (11-28의 메모 “밀착이 너무 깁니다”는 맨 아래 정해진 것에, 고친 결과와 함께.)', opts: [] }
+  { id: 'free-2', group: 'free', title: '그 밖에 하실 말씀', state: '위 카드에 없는 것 — 화면 · 조작 · 소리 · 링 · 이 페이지 무엇이든. 번호 목록으로 쓰시면 한 줄씩 지시로 읽습니다. (11-28의 메모 “밀착이 너무 깁니다”는 맨 아래 정해진 것에, 고친 결과와 함께.)', opts: [] },
+  { id: 'free-3', group: 'free', title: '그 밖에 하실 말씀', state: '위 카드에 없는 것 — 화면 · 조작 · 소리 · 링 · 이 페이지 무엇이든. 번호 목록으로 쓰시면 한 줄씩 지시로 읽습니다. (11-28의 메모 둘 — “밀착이 너무 깁니다”(02:02) · “도발 발동이 너무 잦습니다”(21:54) — 은 맨 아래 정해진 것에.)', opts: [] }
+];
+
+/* ---- what a stage after the fix rounds asked in the chat and was not answered: a-screen-ai (52d27fb) took five things off
+   the old game screen (README; the old page is in the history: git show 52d27fb^:pixel-boxer/src/main.mjs) */
+const STAGE = [
+  {
+    id: 'screen-cut',
+    group: 'stage',
+    title: '옛 게임 화면에서 뺀 것: 직접 조작 · `?spar` 모드 · COUNTER! 글자 · 진동 · 3단 사다리',
+    state: '단계 `a-screen-ai`(11-28, 52d27fb)에서 게임 화면을 시합 엔진과 두 선수 AI로 돌게 바꾸며, 옛 게임 화면에 있던 다섯 가지를 뺐습니다. 채팅으로 여쭈었고 답이 아직 없습니다. 파일은 지우지 않았고(`src/game/input.mjs` · `ai.mjs`), 옛 화면은 저장소의 기록에 있습니다.',
+    list: [
+      '**직접 조작**: 화면의 왼쪽을 끌어 움직이고 오른쪽 단추(잽 · 강타 · 가드)나 키로 홍코너를 조작(`input.mjs`). 청코너는 옛 상대 AI(`ai.mjs`)',
+      '**`?spar` 모드**: 주소에 `?spar`를 붙이면 상대가 서 있기만 하고 쓰러지지 않음 — 조작하며 동작을 살펴보던 것',
+      '**COUNTER! 글자**: 홍코너가 갓 올린 가드로 주먹을 쳐낸 뒤(패리) 0.95초 동안 화면에 깜빡이던 글자(그 틈에 친 주먹은 1.8배)',
+      '**진동**: 홍코너가 맞을 때 휴대폰이 짧게 떨림(세기에 따라 15~79 ms; 진동을 지원하는 기기만)',
+      '**3단 사다리**: 1회전 신예 → 2회전 도전자 → 3회전 챔피언(상대 AI가 차례로 셈). 이기면 다음 상대, 지면 같은 상대와 다시'
+    ],
+    opts: [
+      ['drop', '그대로 뺌', '게임 화면은 지금처럼 한 판의 시합만'],
+      ['back', '사다리 · COUNTER! · 진동은 다시 얹음', '시합 화면 위에. 직접 조작 · `?spar`는 뺀 채로. COUNTER! · 진동을 어느 코너에 줄지는 메모에(예전에는 조작하는 홍코너만)'],
+      ['other', '다른 것', '메모에']
+    ],
+    star: 'back',
+    why: '다섯 가운데 오토 배틀러와 맞지 않는 것은 직접 조작뿐입니다(`?spar`는 조작하며 동작을 보던 것). 사다리 · COUNTER! · 진동은 조작 없이도 시합을 보는 데 더해집니다.',
+    follow: { other: [{ id: 'screen-cut.how', title: '무엇을 어떻게?', note: '메모로 적어 주세요(예: 사다리만, COUNTER!는 두 코너 모두에).', opts: [] }] }
+  }
 ];
 
 /* ---- answered on this page: the 제출 of 2026-11-28 02:02 UTC (db picks/open, version 315; docs/answers-2026-11-28.md), the
@@ -820,13 +851,31 @@ const NOTES_1128 = {
   'twist-chin': '턱이 돌아가고 전신이 굳어진 뒤 통나무처럼 (현재와) 반대 방향으로 서서히 쓰러집니다.'
 };
 export const ANSWERS_1128 = { picks: PICKS_1128, notes: NOTES_1128 };
+/* ---- the second 제출 of that day, 2026-11-28 21:54 UTC (db picks/open, version 357 when read; docs/answers-2026-11-28b.md): the
+   13 cards the first left open or the fix rounds asked, the picks and memos as sent. l-sfx and sound-mix were left unanswered
+   again; the chat's question about the old game screen had no answer (asked here as screen-cut). */
+const PICKS_1128B = {
+  'pull-test-60': 'rate', 'hitstop-count': 'skip', 'late-rise': 'keep', 'late-rise-test': 'other', 'attack-values': 'more', 'body-count': 'dice',
+  'limit-cross-arm-hand': 'p', 'limit-shins': 'r', 'limit-fall-5d': 'accept', 'spar-shift-early': 'late', 'drag-speed': 'keep', 'l-open': 'open-p1'
+};
+const NOTES_1128B = {
+  'late-rise': '카운트다운에 대한 실제 복싱 룰을 먼저 확인해주세요.',
+  'late-rise-test': '8에 일어나도 자세만 서둘러 갖추면 인정합니다.',
+  'free-2': '도발 발동이 너무 잦습니다.'
+};
+export const ANSWERS_1128B = { picks: PICKS_1128B, notes: NOTES_1128B };
+// (each 제출 whose cards left their groups, the latest first: when it was sent, for 정해진 것)
+const SUBMITS = [
+  { picks: PICKS_1128B, notes: NOTES_1128B, at: '2026-11-28 21:54' },
+  { picks: PICKS_1128, notes: NOTES_1128, at: '2026-11-28' }
+];
 // (what came of each answer; a group's default where every card of it came to the same)
 const DONE = {
   'a-fall-edge': '**고침**(B): 쓰러진 몸의 관절을 벽 · 로프 · 기둥 패드 안쪽으로 옮김. 6-1 yes(누운 270프레임 중 255에서 벽돌 안) → no(0) · 6-2 yes(머리가 로프 밖 0.49 m) → no · 6-1-shot yes → no',
   'a-standoff': '**고침**(A): 쉼이 끝나면 거리와 상관없이 한 번 굴려, 치기로 하면 걸어 들어가 침. 2-1 yes(7/7라운드 주먹 0) → no · 1-3 yes → no(모든 라운드에 주먹)',
   'a-ropes-stuck': '**고침**(A; 메모의 로프어도프 기술은 아직, 순서의 끝): 로프를 등지면 상대를 돌아 넓은 쪽으로, 체력 30 이상이면 그 등급의 피벗으로 돌아 나옴. 6-5 yes(한 번에 최장 29.1초) → no(0.4초) · 3-2 yes(구석 16.4초) → no(0초)',
   'a-guard-flicker': '**고침**(A): 가드를 0.35~0.85초씩 들거나 내림. 1-1 yes(초당 18.5번, 패리 70%) → no(초당 1.9번, 패리 46% · 들고 있을 때 49%)',
-  'a-screen-ai': '**남음**: 수정 라운드 뒤 바로 할 첫 단계(`docs/handoff.md` §4의 순서 맨 앞). 지금도 어느 페이지도 시합 엔진을 그리지 않음',
+  'a-screen-ai': '**고침**(단계 `a-screen-ai`, 52d27fb, 수정 라운드 뒤 첫 단계): 게임 화면이 시합 엔진과 두 선수 AI로 돎(조작 없음; 라운드 · 휴식 · 카운트 · 판정, 대진은 같은 번호의 스파링과 같음). 3-1 yes(홍코너가 12.5초 동안 동작 0) → no. 그때 옛 화면에서 뺀 것은 위 `screen-cut`',
   'a-draw-winner': '**고침**(A): 판정 셋 가운데 둘이 같은 사람이어야 승, 아니면 무승부이고 승자 없음. 2-2 yes(4/4) → no',
   'a-count-ten': '**고침**(A, 그 뒤 I): 일어나기 시작하면 더 세지 않음; 10이 끝날 때까지 다 서지 못하는 늦은 기상은 비틀대다 다시 쓰러져 KO(11-28 채팅의 답). 2-3 yes(5번 중 1번 10까지 셈) → no(10까지 센 것 0). 고친 사람이 고른 값은 위 `late-rise`',
   'a-hurt-blind': '**고침**(A): 자기 체력 60% 아래부터 덜 덤비고 더 멀리 · 가드를 더. 3-3 yes(5,400걸음 모두 같음) → no(1,721걸음이 다름)',
@@ -896,7 +945,22 @@ const DONE = {
   'del-art-fxlab': '**지울 것 없음**: 읽으면 404이고 아티팩트 목록에 없음',
   'del-code-pending-old': '**지움**(E2): 이 페이지가 쓰던 것은 먼저 `src/open.old.mjs` · `src/open.old.data.mjs` · `tests/open-old.test.mjs`로 옮김',
   'del-ref-video': '**지움**(E2): `docs/ref/ground-shake-*` 12개와 그것을 부르던 옛 카드',
-  'free': '**고침**(A, 그 뒤 H): 콤비네이션 사이에는 상대 잽 바로 밖(1.22 m)에서 기다리고 들어가 침. 같은 능력치 24판에서 두 사람 중심이 0.9 m 안인 시간 8.2% → 4.0%(A) → 4.2%(H가 공격 흐름을 올린 뒤에도 늘리지 않음)'
+  'free': '**고침**(A, 그 뒤 H): 콤비네이션 사이에는 상대 잽 바로 밖(1.22 m)에서 기다리고 들어가 침. 같은 능력치 24판에서 두 사람 중심이 0.9 m 안인 시간 8.2% → 4.0%(A) → 4.2%(H가 공격 흐름을 올린 뒤에도 늘리지 않음)',
+  // (the 제출 of 21:54: fixes now under way in fix round 3 (packages O1: the match's rules, test 60, the audit; O2: the fighters'
+  // AI, taunts, the sparring's shift; O3: this page), the two put off to their stages, and the two left as they are)
+  'pull-test-60': '**수정 라운드 3에서 진행 중**(O1): 시험 60을 미리 정한 더 넓은 시드 범위의 비율 시험으로',
+  'hitstop-count': '**수정 라운드 3에서 진행 중**(O1): 물리 점검의 “넘어질 자세 0.3초”에서 멈춘 프레임을 뺌',
+  'late-rise': '**수정 라운드 3에서 진행 중**(O1): 고른 값은 그대로 두되, 메모대로 카운트다운의 실제 복싱 규칙을 먼저 확인',
+  'late-rise-test': '**수정 라운드 3에서 진행 중**(O1): 메모대로 — 8에 일어나도 자세를 서둘러 갖추면 인정',
+  'body-count': '**수정 라운드 3에서 진행 중**(O1): 몸통 다운도 머리 다운처럼 의지 주사위로(못 이기면 KO)',
+  'attack-values': '**수정 라운드 3에서 진행 중**(O2): 공격 흐름을 더 올림',
+  'spar-shift-early': '**수정 라운드 3에서 진행 중**(O2): 스파링의 시프트는 라운드 끝 무렵에만(가드 조건을 빼고 목표 시간의 90%부터)',
+  'free-2': '**수정 라운드 3에서 진행 중**(O2): 도발이 덜 자주 나오게',
+  'limit-cross-arm-hand': '**P 단계에서**: 크로스암 세우기 단계에서 손이 나오는 길을 다시 짬(아직 하지 않음)',
+  'limit-shins': '**R 단계에서**: 풋워크와 횡 이동 단계에서 발 자리와 함께(아직 하지 않음)',
+  'limit-fall-5d': '**받아들임**: 알려진 한계로 둠(시합 30판의 한 프레임 1.51 g)',
+  'drag-speed': '**그대로**: 끌어오는 조건 초속 0.5 m를 둠',
+  'l-open': '**고침**(수정 라운드 3, O3): 답한 카드는 제목 한 줄로 접힘(누르면 펼침, 펼친 카드의 초록 띠에 “접기”; 고르는 중인 카드는 접히지 않음), 위 막대의 “안 고른 것만”(켜면 답이 없는 질문만, 이 기기에 기억), “다음 안 고른 것”(묶음 제목 옆과 카드마다 아래: 그 묶음의 다음 열린 질문을 위 막대 바로 아래로). 제출 · 저장은 그대로. 390 × 844에서 21:54 전의 카드 15장에 ★를 묶음마다 누른 뒤 페이지 13,846 → 6,822 px(접힘), 안 고른 것만 5,845 px. 시험 `tests/open-page.test.mjs`'
 };
 const doneOf = (c) => DONE[c.id] || (c.group === 'plan' ? '**정함**: 그 단계에서 구현합니다(아직 하지 않음)' : c.group === 'limits' ? (PICKS_1128[c.id] === 'accept' ? '**받아들임**: 알려진 한계로 둠' : '**남음**: 다시 시도할 단계를 아직 열지 않음') : '');
 // (11-28, the chat after the 제출: the briefing's answers, as the user wrote them, and what came of them)
@@ -912,8 +976,9 @@ const CHAT_1128 = [
   { id: 'chat-6', title: '진행', said: '“6. 순차적 진행.”', done: '**정함**: 위 `stage-order`의 순서대로 한 번에 하나씩' }
 ];
 
-const order = (g) => [...ROUND, ...AUDIT, ...LOOK, ...NEW, ...CARRY, ...LIMITS, ...DISPOSE, ...FREE].filter((c) => c.group === g);
-const answered = (c) => c.id in PICKS_1128 || c.id in NOTES_1128 || c.id === 'a-about';
+const order = (g) => [...ROUND, ...STAGE, ...AUDIT, ...LOOK, ...NEW, ...CARRY, ...LIMITS, ...DISPOSE, ...FREE].filter((c) => c.group === g);
+const submitOf = (c) => SUBMITS.find((x) => c.id in x.picks || c.id in x.notes);
+const answered = (c) => !!submitOf(c) || c.id === 'a-about';
 export const CARDS = GROUP_LIST.flatMap((g) => order(g.id).filter((c) => !answered(c)));
 export const GROUPS = GROUP_LIST.filter((g) => CARDS.some((c) => c.group === g.id));
 
@@ -930,15 +995,17 @@ export const question = (id) => BY[id];
 
 /* What was decided: { id, title, said (the pick, by its labels; a follow-up after it), memo (as written), done (what came of
    it), part (the heading it is listed under), at, how ('page' this page, 'chat' the conversation, 'db' the old page) }:
-   this page's cards answered on 11-28, group by group; the chat of 11-28; then what was decided before (this page's own
+   this page's cards answered on 11-28 (either 제출, `at` saying which), group by group; the chat of 11-28; then what was
+   decided before (this page's own
    DECIDED_NEW, the old data's decided and the three answered in the old page's db). */
 const names = (opts, v) => String(v).split(',').filter(Boolean).map((x) => { const o = (opts || []).find((p) => p[0] === x); return o ? o[1] : x; }).join(' · ');
 function decidedOf(c) {
-  const pick = PICKS_1128[c.id],
-    follows = Object.values(c.follow || {}).flat().filter((f) => f.id in PICKS_1128 || f.id in NOTES_1128),
-    said = [pick ? names(c.opts, pick) : '(메모만)', ...follows.filter((f) => PICKS_1128[f.id]).map((f) => `${f.title.replace(/\?$/, '')}: ${names(f.opts, PICKS_1128[f.id])}`)].join(' · '),
-    memo = [NOTES_1128[c.id], ...follows.filter((f) => NOTES_1128[f.id]).map((f) => NOTES_1128[f.id])].filter(Boolean).join(' / ');
-  return { id: c.id, title: c.title, said, memo, done: doneOf(c), part: GROUP_LIST.find((g) => g.id === c.group).title, at: '2026-11-28', how: 'page' };
+  const { picks, notes, at } = submitOf(c),
+    pick = picks[c.id],
+    follows = Object.values(c.follow || {}).flat().filter((f) => f.id in picks || f.id in notes),
+    said = [pick ? names(c.opts, pick) : '(메모만)', ...follows.filter((f) => picks[f.id]).map((f) => `${f.title.replace(/\?$/, '')}: ${names(f.opts, picks[f.id])}`)].join(' · '),
+    memo = [notes[c.id], ...follows.filter((f) => notes[f.id]).map((f) => notes[f.id])].filter(Boolean).join(' / ');
+  return { id: c.id, title: c.title, said, memo, done: doneOf(c), part: GROUP_LIST.find((g) => g.id === c.group).title, at, how: 'page' };
 }
 export const DECIDED_LIST = [
   ...GROUP_LIST.flatMap((g) => order(g.id).filter((c) => answered(c) && c.kind !== 'note').map(decidedOf)),

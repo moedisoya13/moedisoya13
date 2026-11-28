@@ -11,6 +11,8 @@
      sends it), then the open decisions in five groups, each a card: where it stands, the builds side by side on one clock
      (src/open.clips.mjs videos, or the old catalogue's own cards played by src/open.old.mjs on the canvas behind the page),
      the choices (★ the default recommended, never read as picked), a follow-up opened on the same card by a choice, a memo.
+     An answered card folds to its title on one line; 안 고른 것만 shows only what has no answer; 다음 안 고른 것 by each group's
+     title and at the foot of each card goes to the group's next open question.
      Dark by default, light when the viewer asks for it. */
   :root {
     --bg: #0d0f19; --panel: #151826; --ink: #f1f2f7; --muted: #9aa1b8; --line: #2a2f45;
@@ -118,6 +120,25 @@
   .item.answered { border-color: var(--ok); }
   .item.answered .band { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; background: var(--okbg); color: var(--ok); border-radius: 6px; padding: 6px 9px; font-size: 13.5px; font-weight: 600; }
   .band span { color: var(--ink); font-weight: 400; font-family: var(--data); font-size: 12.5px; }
+  /* finding what is open: a folded card is its title on one line (a finger's height, pressed to open), 접기 in the band of an
+     open answered one, 안 고른 것만 in the bar, 다음 안 고른 것 by each group's title and at each card's foot */
+  .item:not(.folded) > .fold { display: none; }
+  .item.folded { padding: 0; gap: 0; }
+  .item.folded > :not(.fold) { display: none !important; }
+  .item:focus:not(:focus-visible) { outline: none; }
+  .fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; background: var(--bg); color: var(--ink); border: 0; border-radius: 9px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .fold .fold-k { flex: none; color: var(--ok); }
+  .fold code { flex: none; color: var(--brass); font-size: 11.5px; overflow-wrap: normal; }
+  .fold .fold-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .fold .fold-t code { flex: initial; color: inherit; }
+  .band .fold-up { margin-left: auto; min-height: 44px; min-width: 64px; padding: 6px 12px; font-size: 13px; color: var(--ink); background: var(--chip); }
+  .next { font-size: 13px; padding: 8px 12px; min-height: 44px; }
+  .item > .foot { display: flex; justify-content: flex-end; background: var(--bg); }
+  .next span { color: var(--muted); font: 500 11.5px/1 var(--data); }
+  #only { min-height: 44px; padding: 8px 10px; font-size: 13.5px; }
+  .bar .row .sum { flex-basis: 120px; }
+  @media (max-width: 420px) { .sum .hint { display: none; } } /* (on a phone the lede says it: the bar keeps its height with 안 고른 것만 in it) */
+  .none { color: var(--muted); font-size: 14px; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 14px 12px; }
 
   /* the recorded comparisons (src/open.clips.mjs): one group's clips side by side at one width, on one clock */
   .cmp { background: var(--stage); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
@@ -203,13 +224,15 @@
     <div class="eyebrow">Pixel Boxer · 미결 · 2026-11-28</div>
     <h1>미결 <em>카탈로그</em> · 프로 복서</h1>
     <p class="lede">아직 정하지 않은 것을 모두 모았습니다. 카드마다 <b>고르기 그리고/또는 메모</b> — 누르거나 쓰는 <b>즉시 저장</b>되고, 고른 답에 따라 <b>같은 카드 안에 다음 질문</b>이 열립니다. 다 되면 위 막대의 <b>‘제출’</b>: 받는 곳(이 페이지를 지켜보는 세션 / 새 세션)이 받을 수 있는지 누르기 전에 막대 아래에 나오고, 한 번 누르면 안 되는 곳은 건너뛰어 다른 곳으로, 둘 다 안 되면 답을 복사해 드립니다.</p>
-    <p class="lede"><b style="color:var(--star)">★</b>는 기본안일 뿐 — 고르지 않은 것을 ★로 읽지 않습니다. 묶음마다 ‘남은 것을 모두 ★로’ 단추가 있습니다(누를 때만 고름). 비교는 <b>같은 너비 · 같은 시계 · 같은 장면</b>으로 나란히, ◀ ▶ 한 프레임, ½× · ¼×, ‘크게’로 한 빌드만. 이미 정해진 것은 맨 아래 목록에만 있습니다 — 11-28에 답하신 131장도 거기로 옮겼고, 고른 것 · 메모와 함께 수정 라운드에서 고친 결과(재현의 끝 줄 전 → 후)를 적었습니다.</p>
+    <p class="lede"><b style="color:var(--star)">★</b>는 기본안일 뿐 — 고르지 않은 것을 ★로 읽지 않습니다. 묶음마다 ‘남은 것을 모두 ★로’ 단추가 있습니다(누를 때만 고름). 비교는 <b>같은 너비 · 같은 시계 · 같은 장면</b>으로 나란히, ◀ ▶ 한 프레임, ½× · ¼×, ‘크게’로 한 빌드만. 이미 정해진 것은 맨 아래 목록에만 있습니다 — 11-28 02:02에 답하신 131장과 21:54에 답하신 13장도 거기로 옮겼고, 고른 것 · 메모와 함께 고친 결과(재현의 끝 줄 전 → 후)나 지금 고치는 중인 곳을 적었습니다.</p>
+    <p class="lede">답한 카드는 <b>제목 한 줄로 접힙니다</b>(누르면 펼침, 펼친 카드의 초록 띠에 ‘접기’). 위 막대의 <b>‘안 고른 것만’</b>을 켜면 답이 없는 질문만 보이고, <b>‘다음 안 고른 것’</b>(묶음 제목 옆과 카드마다 아래)이 그 묶음의 다음 열린 질문으로 데려갑니다. 고르는 중인 카드는 접히지 않습니다.</p>
     <nav class="toc" id="toc" aria-label="차례"></nav>
   </header>
 
   <section class="bar" aria-label="내 답">
     <div class="row">
       <div class="sum" id="sum">고른 것 <b>0</b></div>
+      <button type="button" id="only" data-filter="only" aria-pressed="false" title="켜면 답이 없는 질문만 보입니다">안 고른 것만</button>
       <button type="button" id="play" aria-pressed="true">❚❚ 모두 멈춤</button>
     </div>
     <div class="save" id="save" role="status">저장소 확인 중…</div>
@@ -227,6 +250,7 @@
   </section>
 
   <div id="items"></div>
+  <p class="none" id="none" hidden>답이 없는 질문이 없습니다 — 위 막대의 ‘안 고른 것만’을 끄면 답한 카드도 모두 보입니다.</p>
 
   <details class="decided" id="decided"></details>
 
