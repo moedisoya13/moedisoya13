@@ -31,6 +31,8 @@
                       presses, each a set of controls, with next: seconds to the one after) }
      move             his feet while he waits: { when(s), chance(s) (rolled once a rest between combinations; 1 is always),
                       control(s) (each step) }
+     enter            going in from outside his jab's reach, in place of walking in to start a combination: { when(s),
+                      weight(s) (his chance, rolled once a rest), control(s) (the press) } (enterOf)
    s, the situation (situation()), is the state of the bout as his head reads it. Every choice rolls the bout's own dice
    (s.roll: bout.mjs random), and only when a technique he carries is in its situation: a bout whose boxers carry nothing
    ready rolls exactly as it did before there were techniques. */
@@ -110,6 +112,8 @@ export function situation(bout, who, mind, o) {
     rocked: bout.t - mind.mem.hurtAt <= ROCKED.last,
     ropes: ropes(me), // metres to the ropes behind him (the nearer side), and behind the other man
     hisRopes: ropes(him),
+    // (how fast the other man is going away from him, straight back, metres a second: what a leaping hook reads)
+    backing: (him.gx * (him.x - me.x) + him.gz * (him.z - me.z)) / (far || 1),
     resting: mind.rest > 0, // (between combinations, not yet ready to start the next)
     range: o.range, side: o.side || 1, iq: o.iq ?? 0.5, plan: o.plan || null, roll: o.roll
   };
@@ -158,6 +162,20 @@ export function comboOf(s) {
   for (const id of s.me.techniques || []) {
     const c = TECHNIQUES[id] && TECHNIQUES[id].combination;
     if (c && offered(s, id) && c.when(s) && s.roll() < c.weight(s)) return c.burst(s);
+  }
+  return null;
+}
+/* going in from outside (a leaping hook's): a technique's press and the presses after it, rolled once a rest between combinations
+   (mind.entered: the rest it was rolled in), only while one he carries is in its situation -> { id, control, after } or null */
+export function enterOf(s) {
+  const mind = s.mind;
+  for (const id of s.me.techniques || []) {
+    const e = TECHNIQUES[id] && TECHNIQUES[id].enter;
+    if (!e || !offered(s, id) || !e.when(s)) continue;
+    if (mind.entered === mind.rests) return null;
+    mind.entered = mind.rests;
+    if (s.roll() < e.weight(s)) return { id, control: e.control(s), after: e.after ? e.after(s) : [] };
+    return null;
   }
   return null;
 }
@@ -311,3 +329,39 @@ define('rollCounter', {
    Y2's, and until then nothing picks it (not ready). Opened from a pro up, in no default loadout (§0.3 (2): `open`, and no
    `standard`, is the user's answer to who carries it) */
 define('crossCounter', { name: '크로스 카운터', section: 'cross-counter-plan', open: ['3', '4m', '4a', '5m', '5a'], as: 'cross', cost: 1, ready: false });
+
+/* the leaping hook (docs/leaping-hook.md §3; anim/leap.mjs, game/bout.mjs f.leap, skill.mjs leap, moves.mjs leapHook): from
+   outside his jab's reach, his grade's band of it (skill.mjs leap.from), down into the knees and out of them forward off the
+   canvas, the lead hook let go of by the last push. A pro's (he does not leave the canvas), the great ones' and the legends',
+   clean and dirty; in nobody's loadout unless asked for. His head picks it going in (enter), in place of walking in to start a
+   combination: the other man backing straight off, near his ropes, just missed with a punch of his, holding his guard up out
+   there, or rocked; weighed by his sense and his corner's plan, and by which of those it is (the most it is). A great one and a
+   legend may throw a power punch after it, out of the knees he lands on (game/bout.mjs loadOf), iq x 0.6 of the time. A
+   legend also goes in under a jab coming at his head from out there, as its legs drive: a fifth of his slips. */
+const PLAN_K = { pressure: 1.5, allin: 1.5, steady: 1, jab: 0.6, counter: 0.6, defend: 0, breathe: 0 };
+const LEAPING = { backing: [0.5, 1.3], ropes: [1.0, 1.5], by: [0.4, 1.6], guarded: 1.0, rocked: 1.5, breath: 0.4, after: 0.6 };
+// (within so many seconds: not since he picked a technique, as `since` is)
+const within = (s, e, t) => !!e && s.t - e.at <= t;
+// (the distance his grade goes in from, centre to centre)
+const inBand = s => {
+  const lv = gradeOf(s.me.skills, 'leapHook').leap;
+  return !!lv && s.far >= lv.from[0] && s.far <= lv.from[1];
+};
+// (the most of what it is in: backing off, near his ropes, just missed, his guard up out there, rocked)
+const condition = s => Math.max(s.backing >= LEAPING.backing[0] ? LEAPING.backing[1] : 0, s.hisRopes < LEAPING.ropes[0] ? LEAPING.ropes[1] : 0, within(s, s.mem.by, LEAPING.by[0]) ? LEAPING.by[1] : 0, s.guarded ? LEAPING.guarded : 0, s.rocked ? LEAPING.rocked : 0);
+define('leapHook', {
+  name: '도약 훅', section: 'leaping-hook.md', open: ['3', '4m', '4a', '5m', '5a'], as: 'hook', ready: true,
+  enter: {
+    when: s => inBand(s) && s.breath >= LEAPING.breath && !s.coming && condition(s) > 0,
+    weight: s => Math.min(1, (0.08 + 0.22 * s.iq) * (s.plan ? PLAN_K[s.plan] ?? 1 : 1) * condition(s)),
+    control: () => ({ power: 'leapHook', tech: 'leapHook' }),
+    // (and out of the knees he lands on, a power punch: a great one's and a legend's, by his sense)
+    after: s => (gradeOf(s.me.skills, 'leapHook').grade >= 4 && s.roll() < s.iq * LEAPING.after ? ['power'] : [])
+  },
+  // (a legend's: under a jab coming at his head from out there, as its legs drive; a fifth of his slips)
+  answer: {
+    of: 'slip', share: 0.2, once: true,
+    when: s => gradeOf(s.me.skills, 'leapHook').grade === 5 && s.head && s.punch === 'jab' && s.far >= 1.15 && s.far <= 1.38 && s.breath >= LEAPING.breath,
+    control: s => (s.coming.chain.on[0] && !s.me.leap ? { power: 'leapHook', tech: 'leapHook' } : {})
+  }
+});

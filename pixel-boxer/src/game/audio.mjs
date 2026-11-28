@@ -140,6 +140,11 @@ export function cuesOf(e, c) {
     case 'hopCircle':
       cue('dash', { who: e.who, pit: !!c.pit });
       break;
+    // (the leaping hook, game/bout.mjs f.leap: the push off the canvas as a dash's, and the lead foot coming down as a hard step)
+    case 'leap':
+      if (e.phase === 'off') cue('dash', { who: e.who, pit: !!c.pit });
+      else cue('step', { who: e.who, v: 3, pit: !!c.pit });
+      break;
     case 'paw':
       cue('block', { who: e.on, J: 12, part: 'glove' });
       break;

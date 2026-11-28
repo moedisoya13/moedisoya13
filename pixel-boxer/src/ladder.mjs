@@ -489,6 +489,72 @@ export const SHIFTING = SHIFT_ROWS.flatMap(row =>
   }))
 );
 
+/* The leaping hook (anim/leap.mjs, docs/leaping-hook.md §6.3), a technique of the pro, the great ones and the legends, clean and
+   dirty (3, 4명, 4암, 5명, 5암), in three rows. He carries it and presses it by name once, as his head does (game/techniques.mjs
+   leapHook: { power: 'leapHook', tech: 'leapHook' }), at `at` of the loop, from the distance his grade goes from standing and
+   gets there (LEAP_FROM), at an amateur who stands there and takes it (f.stands). The miss: the other man dashes straight back
+   once the leaping hook's man has started down (LEAP_MISS: the press made for him then). Under the jab (a legend's): the other man jabs
+   from 1.24 m and the leaping hook is pressed as the jab's legs drive, as his head presses it (techniques.mjs leapHook answer).
+   Each loop is a fresh bout (he ends somewhere else). A dirty grade's card starts from his guard, not a show-off's hand let
+   down. */
+export const LEAP_FROM = { 3: 1.2, '4m': 1.3, '4a': 1.31, '5m': 1.24, '5a': 1.23 };
+/* (the miss: the other man dashes straight back this long after the leaping hook's man has started down, the crouch read. As
+   the chain fires, the plan's moment (docs/leaping-hook.md §6.3), it is too late: the hook is there two or three frames after
+   it fires, and a dash begun then has taken him 2 to 5 cm; a pro and a great dirty fighter were caught, 35 and 86 N·s) */
+export const LEAP_MISS = 0.05;
+export const LEAP_JAB = 1.24;
+export const LEAP_ROWS = [
+  { id: 'leapHook', name: '도약 훅', en: 'The leaping hook', at: 0.5, loop: 2.0, levels: ['3', '4m', '4a', '5m', '5a'] },
+  { id: 'leapHook-miss', name: '도약 훅 · 빗나감', en: 'The leaping hook, missed', miss: true, at: 0.5, loop: 2.2, levels: ['3', '4m', '4a', '5m', '5a'] },
+  { id: 'leapHook-jab', name: '도약 훅 · 잽 밑으로', en: 'The leaping hook, under the jab', jab: 0.5, loop: 2.0, levels: ['5m', '5a'] }
+];
+export const LEAP_LEVELS = ['3', '4m', '4a', '5m', '5a'];
+export const leapCue = row => (bout, t) => {
+  const [f, him] = bout.fighters,
+    own = (f.cues = f.cues || {});
+  if (own.pressed) return null;
+  if (row.jab !== undefined) {
+    // (as the jab coming at him drives off its legs)
+    const a = him.action;
+    if (!(a && a.name === 'jab' && a.chain && a.chain.on[0])) return null;
+  } else if (t < row.at - 1e-9) return null;
+  own.pressed = true;
+  return { power: 'leapHook', tech: 'leapHook' };
+};
+export const LEAPING = LEAP_ROWS.flatMap(row =>
+  row.levels.map(lv => ({
+    id: `${row.id}@${lv}`,
+    item: row.id,
+    level: lv,
+    // (what the audit's turning table names its rows by: src/audit.mjs)
+    turning: 'leapHook',
+    name: `${row.name} ${LEVEL[lv].label}`,
+    en: `${row.en} · ${LEVEL[lv].name}`,
+    group: '기술',
+    fresh: true,
+    loop: row.loop,
+    view: { yaw: 0.1, pitch: 0.25 },
+    me: t => (t === 0 ? HOME : null),
+    him: t => (t === 0 ? [HOME[0] + (row.jab !== undefined ? LEAP_JAB : LEAP_FROM[lv]), HOME[1]] : null),
+    against: row.jab !== undefined ? [[row.jab, 'jab']] : undefined,
+    setup: b => {
+      b.fighters[0].skills = { all: lv };
+      b.fighters[0].techniques = ['leapHook'];
+      b.fighters[1].skills = { all: '2' };
+      b.fighters[1].stands = true;
+    },
+    // (the miss: straight back LEAP_MISS seconds after he has started down)
+    keep: row.miss
+      ? b => {
+          const [f, him] = b.fighters,
+            a = f.action;
+          if (!him.dashed && a && a.name === 'leapHook' && f.leap && f.leap.t >= LEAP_MISS - 1e-9) (him.dashed = true), (him.want = ['dash', true]), (him.wantAge = 0), (him.wantAt = b.t);
+        }
+      : undefined,
+    cue: leapCue(row)
+  }))
+);
+
 /* Walking round him (docs/bearing-system-plan.md §2.1, §8.1), at every grade: no move of its own, only the stick pushed all
    the way, round the other man and no nearer or further from him, for WALK_HOLD of the loop, at walking speed (his sheet's,
    2.3 m/s at 50) or behind his guard (1.1 m/s). The other man, a pro, stands where he is and turns to keep him in front of

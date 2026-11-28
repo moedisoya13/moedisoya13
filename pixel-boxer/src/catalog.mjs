@@ -26,7 +26,7 @@ import { step } from './game/bout.mjs';
 
 import { ENTRIES, freshBout, drive } from './footwork.mjs';
 import { DEFENSE, ITEMS as GUARDS, PARRY_DOWN, CROSS_ARM, CROSS_BODY, CROSS_BODY_ROWS, ROLLING, CROSS_LEVELS, ROLL_LEVELS, PULL_WAYS, PULL_COUNTER, BLOCK_FIRE, FIRE_LEVELS, SHELL, SHELL_ROWS, SHELL_LEVELS, CROSS_COUNTER, OUT_COUNTER, OVER_LEVELS } from './defense.mjs';
-import { LADDER, STANCES, DIRTY, FOOTWORK, PUNCHES, TECHNIQUES, ENTRY, MOVING, TRICKS, SHOWOFF, TAUNT_ROWS, TAUNTING, BODY_PUNCHES, BODY_LADDER, REAR, REAR_LADDER, WAVE_ROWS, WAVING, SHIFT_ROWS, SHIFT_LEVELS, SHIFTING, WALKING, walkRound, waveCard } from './ladder.mjs';
+import { LADDER, STANCES, DIRTY, FOOTWORK, PUNCHES, TECHNIQUES, ENTRY, MOVING, TRICKS, SHOWOFF, TAUNT_ROWS, TAUNTING, BODY_PUNCHES, BODY_LADDER, REAR, REAR_LADDER, WAVE_ROWS, WAVING, SHIFT_ROWS, SHIFT_LEVELS, SHIFTING, WALKING, walkRound, waveCard, LEAP_ROWS, LEAPING } from './ladder.mjs';
 import { BODYSHOTS, LIVER_BLOCK } from './bodyshots.mjs';
 import { COMBO_ROWS, COMBINATIONS, comboCard, comboStep } from './combos.mjs';
 import { LEVELS, LEVEL, CROSS } from './anim/skill.mjs';
@@ -66,7 +66,7 @@ const FOOTWORK_STATS = ['pendulum', 'inout', 'stalk', 'side', 'circle', 'turn', 
 // (the dashes each way are dash cards)
 const STAT = { bounce: 'stance', dashIn: 'dash', dashSide: 'dash' };
 // (the liver block cards have no punch of the other man's to fight round: each loop is a fresh bout all the same)
-const byId = Object.fromEntries([...ENTRIES, ...DEFENSE, ...STANCES, ...LADDER, ...DIRTY, ...FOOTWORK, ...ENTRY, ...SHOWOFF, ...TAUNTING, ...BODY_LADDER, ...REAR_LADDER, ...BODYSHOTS, ...LIVER_BLOCK.map(e => Object.assign({}, e, { fresh: true })), ...WAVING, ...PARRY_DOWN, ...CROSS_ARM, ...CROSS_BODY.map(e => Object.assign({}, e, { fresh: true })), ...ROLLING, ...PULL_COUNTER, ...[...BLOCK_FIRE, ...SHELL].map(e => Object.assign({}, e, { fresh: true })), ...SHIFTING, ...WALKING, ...CROSS_COUNTER, OUT_COUNTER].map(e => [e.id, e]));
+const byId = Object.fromEntries([...ENTRIES, ...DEFENSE, ...STANCES, ...LADDER, ...DIRTY, ...FOOTWORK, ...ENTRY, ...SHOWOFF, ...TAUNTING, ...BODY_LADDER, ...REAR_LADDER, ...BODYSHOTS, ...LIVER_BLOCK.map(e => Object.assign({}, e, { fresh: true })), ...WAVING, ...PARRY_DOWN, ...CROSS_ARM, ...CROSS_BODY.map(e => Object.assign({}, e, { fresh: true })), ...ROLLING, ...PULL_COUNTER, ...[...BLOCK_FIRE, ...SHELL].map(e => Object.assign({}, e, { fresh: true })), ...SHIFTING, ...WALKING, ...LEAPING, ...CROSS_COUNTER, OUT_COUNTER].map(e => [e.id, e]));
 
 /* ---- what is in the catalogue: parts, and in each the techniques, each a row of seven grades (or, being hit, one card) */
 const FOOT_NOTE = {
@@ -142,6 +142,12 @@ const CLEAN_NOTE = {
   'shell-upper': '셸이 비워 두는 곳: 어퍼. 글러브는 광대뼈에, 아래팔은 세워져 있어 밑에서 올라오는 어퍼는 두 팔 사이로 턱에 닿습니다(명치로 오는 바디 스트레이트도 벌어진 두 팔꿈치 사이로 들어옵니다).',
   shift: '타이슨 시프트("THE TYSON SHIFT" 영상): 한 번 누르면 전부 나갑니다. 뒷손 스트레이트(맞든 막히든 빗나가든 다음으로), 그것이 닿으면(4명) 또는 그 어깨가 발사될 때(5명) 뒷발이 떠서 앞발 옆을 지나 앞발보다 앞·오른쪽에 내려앉고(스탠스가 뒤바뀜, 4명 0.17초, 5명 0.12초, 4 cm 넘게 뜨지 않음), 몸이 상대 앞발 바깥으로 0.7 m 남짓, 그가 처음 마주 본 선에서 20~28° 벗어난 자리로 들어가 무릎과 허리로 내려앉습니다(머리가 가드보다 15 cm 넘게 낮게). 거기서 왼손 바디 훅(왼쪽이 뒤가 되어 뒷손처럼 골반이 크게 돔)이 첫 주먹 뒤 4명 0.37초, 5명 0.30초에, 오른손 어퍼가 그 뒤 4명 0.25초, 5명 0.22초에 닿고, 앞발을 앞으로 돌려 내며 오소독스로 돌아옵니다. 상대는 아마추어로 가드를 들고 맞기만 합니다. 카드 아래는 세 주먹의 충격량, 첫 주먹이 닿은 뒤 바디 훅이 닿기까지, 끝난 자리(상대와의 거리, 처음 선에서 벗어난 각)입니다.',
   'shift-shell': '같은 시프트를 피커부 셸에서(셸도 가진 선수가 0.3초부터 웅크려 있다가). 이미 내려앉아 있어 내려앉는 동안을 건너뛰고, 첫 주먹이 닿은 뒤 바디 훅까지가 4명 0.30초, 5명 0.25초로 서서 시작한 것보다 50~70 ms 빠릅니다. 셸에서는 5명도 스트레이트가 닿은 뒤에 발이 뜹니다. 상대는 아마추어 자세에 프로의 가드입니다.'
+};
+/* (the leaping hook, docs/leaping-hook.md: what its cards measured, node tools/leap.mjs --miss; the hook's from the ladder) */
+const LEAP_NOTE = {
+  leapHook: '도약 훅: 두 무릎으로 내려앉았다가(골반 3 13.7 · 4명 9 · 4암 3.2 · 5명 4.7 · 5암 2.5 cm) 앞으로 튀어 나가며, 앞발이 캔버스를 떠나는 그 밀기로 앞손 훅을 칩니다. 뒷다리가 먼저 밀고 앞다리가 마지막에 밀며 앞발이 볼로 돌고(사슬의 다리), 골반과 허리가 같이 켜지고 가슴이 뒤따릅니다. 앞손은 허리 옆으로 내려갔다가 턱 높이로 올라오며 나갑니다. 3은 뛰지 않고(앞발이 디딘 뒤 닿음), 4명 · 5명은 두 발이 5프레임 뜨고(발 4~5 cm), 4암 · 5암은 앞발만 뜨고 뒷발은 끌립니다. 앞발이 떠난 직후(1~2프레임) 몸이 2.4~2.8 m/s로 가는 채 닿아 같은 등급 선 훅보다 세고(3 1.08 · 4명 1.23 · 4암 1.24 · 5명 1.21 · 5암 1.29배), 그 가운데 몸이 앞으로 실린 몫(미는 발이 공중일 때만)이 들어 있습니다. 착지는 앞발이 먼저, 스탠스는 그대로입니다. 고르는 기술이라 가진 선수만 쓰고(기본 로드아웃에는 없음), 머리는 잽 사거리 밖(그 등급의 띠)에서 상대가 물러나거나 로프에 몰렸거나 방금 헛쳤거나 가드를 굳혔거나 휘청일 때 고릅니다. 상대는 아마추어로 서서 맞기만 합니다. 카드 아래는 충격량, 내려앉기 시작한 뒤 닿기까지, 두 발이 뜬 프레임과 발 높이, 선 자리(상대와의 거리)입니다.',
+  'leapHook-miss': '같은 도약 훅을, 그가 내려앉기 시작하고 0.05초에 상대가 뒤로 대시합니다(웅크림을 읽은 것). 사슬이 쏘기 전까지는 따라가지만(그 등급 속도의 1.3배까지), 발이 떠나면 방향도 거리도 바꾸지 못해 다섯 등급 모두 빗나가고(여유 29~64 cm) 가슴이 돌아간 채 내려섭니다. 기획의 "사슬이 쏠 때 대시"는 이 엔진에서 늦습니다: 훅이 쏜 뒤 2~3프레임에 닿아 그때 시작한 대시로는 2~5 cm밖에 못 갑니다(3 · 4암이 맞음). 카드 아래는 같은 숫자입니다.',
+  'leapHook-jab': '전설(5명 · 5암)의 쓰임: 1.24 m에서 상대가 잽을 내면 그 다리가 켜질 때 누릅니다(머리는 슬립의 몫 가운데 20%로 고름). 0.10초에 머리가 7~13 cm 내려가지만 잽은 어깨가 끝까지 조준하는 주먹이라 내려간 머리를 따라와 먼저 닿고(45 · 46 N·s), 맞은 순간 도약은 끝납니다. 잽이 빗나가는 등급 · 거리는 아직 없습니다. 카드 아래는 같은 숫자입니다.'
 };
 const CROSS_NOTE = {
   crossArm: '고전형 크로스암 가드(아치 무어·켄 노턴·포먼). 가드를 올리면 뒷 글러브는 턱 앞에, 앞팔은 배 앞에 가로로 눕히고, 옆으로 서서 앞어깨를 올리고 턱을 당깁니다. 고르는 기술이라 가진 선수만 들고, 기본 로드아웃에서는 4암·5암이 갖습니다(이 줄은 3·4명·5명에게도 줌; 1·2는 가져도 안 나옴). 같은 프로의 스트레이트가 뒷 글러브에 막힙니다. 3은 4암의 모양에 앞팔이 2 cm 낮고 막기만 하며, 4명·5명은 자기 패리, 4암·5암은 해머링 패리입니다. 카드 아래는 블록 충격량과 막은 곳입니다.',
@@ -326,6 +332,10 @@ const DOWN_NOTE = '이펙트: 입자 대신 용암 덩이와 불티를 빠르게
    bearings' (stage O of docs/bearing-system-plan.md: marked where they are made, bearingRow) and the combinations' (stage C0 of
    docs/combos-plan.md: each combination a technique of its own). The note says what changed. */
 const SINCE = {
+  // new: the leaping hook (docs/leaping-hook.md, stage N2), three rows; what its cards measured (node tools/leap.mjs --miss)
+  leapHook: { since: 'new', stage: 'N2', at: '2026-11-28', note: '3 · 4명 · 4암 · 5명 · 5암: 94 · 133 · 123 · 142 · 147 N·s(선 훅의 1.08 · 1.23 · 1.24 · 1.21 · 1.29배), 내려앉기 시작한 뒤 0.35 · 0.25 · 0.25 · 0.18 · 0.18초에 닿음, 두 발이 뜬 프레임 0 · 5 · 0 · 5 · 0' },
+  'leapHook-miss': { since: 'new', stage: 'N2', at: '2026-11-28', note: '내려앉기 시작하고 0.05초에 뒤로 대시: 다섯 등급 모두 빗나감(여유 43 · 52 · 64 · 30 · 29 cm)' },
+  'leapHook-jab': { since: 'new', stage: 'N2', at: '2026-11-28', note: '1.24 m의 잽: 5명 · 5암 모두 잽이 먼저 닿음(도약이 끊김)' },
   /* new: the combinations (docs/combos-plan.md §9.1, stage C0), each a row of its own; what its cards measured (node
      tools/combos.mjs --cards; 3 · 4명 · 5명) */
   '1-2': { since: 'new', stage: 'C0', at: '2026-11-23', note: '닿음 사이 233 · 200 · 183 ms, 든 가드에 잽 6 · 49 · 44, 스트레이트 22 · 25 · 26 N·s' },
@@ -631,6 +641,12 @@ const PARTS = [
       ['피커부 셸', SHELL_ROWS.map(r => graded(r, CLEAN_NOTE[r.id], 'shell', SHELL_LEVELS))],
       ['타이슨 시프트', SHIFT_ROWS.map(r => graded(r, CLEAN_NOTE[r.id], 'shift', SHIFT_LEVELS))]
     ]
+  },
+  {
+    id: 'leap',
+    part: '기술',
+    note: '선수가 로드아웃에 갖고 머리가 고르는 기술 가운데 명 전용 · 암 전용이 아닌 것입니다. 카드는 기술을 이름으로 불러 머리의 주사위를 거치지 않고, 루프마다 새 시합에서 다시 칩니다. 등급 표기는 L/D입니다.',
+    groups: [['도약 훅', LEAP_ROWS.map(r => graded(r, LEAP_NOTE[r.id], 'leap', r.levels))]]
   },
   {
     id: 'cross',
@@ -952,6 +968,10 @@ function gradeCard(e, item) {
     case 'bearing':
       stats = pair('칸 <b data-a>–</b>', '<b data-b>–</b>°') + pair('띠 <b data-c>–</b>');
       break;
+    // (the leaping hook: the blow, from his starting down to it, the frames both feet were off the canvas and how high, where he stood)
+    case 'leap':
+      stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b>', '<b data-b>–</b> ms') + pair('공중 <b data-c>–</b>', '끝 <b data-d>–</b> m');
+      break;
     // (the Tyson shift: the three punches' impulses, the first to the body hook, and where he ends)
     case 'shift':
       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b> N·s', '바디 훅까지 <b data-b>–</b> ms') + pair('끝 <b data-c>–</b>');
@@ -1255,6 +1275,19 @@ function start({ manifest, boxer, suits = {} }) {
           if (m.got.length === 2) put(cell, 'b', String(Math.round((m.got[1].t - m.got[0].t) * 1000))), tell(cell, '바디 훅 ' + SAID[e.type] + (MET[e.part] && e.part !== 'glove' ? ` (${MET[e.part]})` : ''));
         }
         break;
+      case 'leap':
+        // (from his starting down, on the bout's clock, as tools/leap.mjs times it: the blow, or by how much it missed)
+        if (e.type === 'leap' && e.who === 0 && e.phase === 'off') m.leapOff = cell.bout.t;
+        if (e.type === 'leap' && e.who === 0 && e.phase === 'down') m.leapDown = cell.bout.t;
+        if (e.who === 0 && e.name === 'leapHook' && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && !m.said) {
+          m.said = true;
+          put(cell, 'a', e.type === 'whiff' ? `여유 ${e.margin === null ? '–' : (e.margin * 100).toFixed(1)} cm` : `${e.J === undefined ? '–' : Math.round(e.J)} N·s`);
+          put(cell, 'b', m.leapFrom === undefined ? '–' : String(Math.round((cell.bout.t - m.leapFrom) * 1000)));
+          tell(cell, SAID[e.type] + (e.air ? ' (공중)' : ''));
+        }
+        // (and the jab under which a legend goes, if it lands on him first)
+        if (e.who === 1 && e.type === 'hit' && !m.said) (m.said = true), put(cell, 'a', `잽 ${Math.round(e.J)} N·s`), tell(cell, '잽에 맞음');
+        break;
       case 'shell':
         // (crouched into it: where his head was then; and what became of the other man's punch)
         if (e.type === 'shell' && e.who === 0) (m.shellAt = cell.bout.t), (m.shellY = a.points.head[1]), (m.shellLow = a.points.head[1]), (m.shellLowAt = cell.bout.t);
@@ -1303,6 +1336,19 @@ function start({ manifest, boxer, suits = {} }) {
         const tr = (m.tr = m.tr || createTracker()),
           p = track(tr, cell.bout).men[item.mover];
         if (Math.round(cell.t / DT) % 6 === 0) put(cell, 'a', cellSaid(p.cell)), put(cell, 'b', `${Math.round(p.beta) < 0 ? '−' : '+'}${Math.abs(Math.round(p.beta))}`), put(cell, 'c', BANDS[p.band].name);
+        break;
+      }
+      case 'leap': {
+        // (his starting down; the frames both balls of his feet were 2 cm off the canvas, between the lead foot leaving and coming
+        // down, and how high a foot went; where he stood once it was over)
+        if (a.leap && a.leap.t >= 0 && m.leapFrom === undefined) m.leapFrom = cell.bout.t - a.leap.t;
+        const up = S => a.pose.at[S + 'ToeBase'][1] - 0.03;
+        if (a.leap && m.leapOff !== undefined && m.leapDown === undefined && cell.bout.stop <= 0) {
+          m.lift = Math.max(m.lift || 0, up('Left'), up('Right'));
+          if (up('Left') > 0.02 && up('Right') > 0.02) m.both = (m.both || 0) + 1;
+          put(cell, 'c', `${m.both || 0} f · ${((m.lift || 0) * 100).toFixed(1)} cm`);
+        }
+        if (m.leapFrom !== undefined && !a.leap && !m.ended) (m.ended = true), put(cell, 'd', Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
         break;
       }
       case 'shift':

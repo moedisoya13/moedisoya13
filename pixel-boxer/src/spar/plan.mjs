@@ -40,7 +40,7 @@
      for (a liver blow puts a man down whatever his health). The first knockdown ends the round, whoever's it is.
    - What the controls were is all the plan keeps of the choreographers: plan.inputs, and the lanes as the bout showed them. */
 import { createBout, step, incoming, RULES, arenaOf } from '../game/bout.mjs';
-import { TECHNIQUES, opens, has, memory, observe, situation, answerOf, counterOf, openingOf } from '../game/techniques.mjs';
+import { TECHNIQUES, opens, has, gradeOf, memory, observe, situation, answerOf, counterOf, openingOf } from '../game/techniques.mjs';
 import { loadout } from '../game/profile.mjs';
 import { LEVEL, LEVELS, levelOf } from '../anim/skill.mjs';
 import { MOVES, TO_BODY } from '../anim/moves.mjs';
@@ -112,6 +112,9 @@ export const hpOf = (favoured, other, target) =>
   Math.round(clamp(SPAR.hp.rate[favoured] * target * (1 + SPAR.hp.apart * Math.max(0, rank(favoured) - rank(other) - 1) + (rank(other) === 1 && rank(favoured) > 1 ? SPAR.hp.novice : 0)), ...SPAR.hp.span));
 
 
+// (the techniques added since the rounds were first drawn: the leaping hook, stage N2)
+const LATE = ['leapHook'];
+const frac = x => x - Math.floor(x);
 /* ---- the two men: drawn as a pair until they are no more than SPAR.gap grades apart (each draw passes 37 times in 49) */
 function menOf(rng) {
   for (;;) {
@@ -128,7 +131,11 @@ function manOf(rng) {
     standard = loadout(skills),
     // (the rest of his slots from what his grade opens, in an order the dice choose)
     more = Object.keys(TECHNIQUES).filter(id => !standard.includes(id) && opens(skills, id)),
-    order = more.map(id => [rng(), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]),
+    /* (a technique added after the rounds were drawn, LATE, takes its place among the others from what the dice drew for
+       them, not from a draw of its own: every seed draws the men it drew before, and only their loadouts take it in) */
+    drawn = more.filter(id => !LATE.includes(id)).map(id => [rng(), id]),
+    late = more.filter(id => LATE.includes(id)).map((id, j) => [frac(drawn.reduce((h, [k]) => h * 31 + k, 0.5 + j) * 7919.37), id]),
+    order = [...drawn, ...late].sort((a, b) => a[0] - b[0]).map(x => x[1]),
     asked = [...standard, ...order];
   /* (the shoulder roll only with the cross-arm guard, which goes in ahead of it: rolled by a man who does not hold that
      guard, the engine takes its shape on for the moment, and a lead hook coming as that moment ends throws in the
@@ -203,6 +210,9 @@ function attackOf(m, me, him, far, band, steer) {
     knows = KNOWS[m.grade].combos,
     known = (id, o) => (knows.includes(id) ? beatsAs(id, m.grade, o) : null),
     low = g >= 2 ? 0.16 : 0.08; // (how much of it goes to the body)
+  // (the leaping hook, from outside his jab, his grade's band of it: anim/leap.mjs, game/techniques.mjs leapHook)
+  const leap = has(me, 'leapHook') ? gradeOf(me.skills, 'leapHook').leap : null;
+  if (leap && far >= leap.from[0] && far <= leap.from[1] && me.stamina / me.k.staminaMax >= 0.4 && !me.leap) add(band === 3 ? 0.5 : 0.3, [{ press: { power: 'leapHook', tech: 'leapHook' } }]);
   if (band === 3) {
     // (a step out: the jab that walks in, the one-two behind it)
     add(1, one('jab'));

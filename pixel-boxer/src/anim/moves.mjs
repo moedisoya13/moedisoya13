@@ -180,6 +180,33 @@ const PUNCHES = {
        0.32 m. */
     foul: { name: 'stomp', lift: [0.06, 0.02], knee: 35, look: [8, 0], sink: 0.04, near: 0.12, reach: 0.32, mass: 12, pin: 0.45, off: [null, 0.05] }
   },
+  /* ---- the leaping hook (도약 훅, docs/leaping-hook.md §2.4; anim/leap.mjs): the lead hook thrown by the last push of a man
+     coming forward off the canvas out of his knees, from 1.2 to 1.45 m. A technique (game/techniques.mjs leapHook) pressed by
+     name, at the grade of his hook (`of`); the leap is his grade's (skill.mjs leap), and while it lasts his feet and his centre
+     are the leap's (`leap`: the bout's f.leap moves him, and he does not step in after it as a punch does, RULES.stepIn). The
+     crouch, the rear leg's drive and his height through it are the leap's (anim/leap.mjs leapBody: the knees here are not the
+     knees' channels, which over a foot that leaves the canvas would let the hips go up as it went); what is here is the
+     hook's: wound to his left, the lead glove down by his hip and locked to the chest (`tight`: raised only as the legs drive,
+     from his hip to the jaw, a hook coming up), the lead foot turned in on its ball and driving as the chain fires, the
+     hips, the waist (set off with them, quick, so that it peaks before the chest) and the chest round through it, the elbow
+     bent wider than a hook's (`bent`, 105 degrees). `carry`: the share of his trunk's weight that his body going forward puts
+     behind the glove as it lands, while the foot that pushed is off the canvas (phys/chain.mjs effectiveMass, ride: there
+     is nothing under him to hold it back). reach: the furthest it is thrown from (what the other man reads it from) */
+  leapHook: {
+    hand: 'L', arm: 'swing', kind: 'hook', of: 'hook', reach: 1.45, close: 0.95, land: 0.7, bent: 0.46, tight: true, leap: true,
+    chain: { coil: 0.3, rate: [41, 42, 52, 60, 0], skip: ['elbow'], turn: [41, 32], locked: true, waist: { rate: 68, from: 'drive' }, carry: 0.015 },
+    body: { turn: 1, off: 0.5, bend: 0, tuck: 1, sep: 1, dip: 0, lively: 0, over: 0.3 },
+    // (a pro's wind-up: his grade's turn of the waist and his glove's way down are the leap's, skill.mjs leap)
+    coil: { yaw: 10, waist: 6, twist: 4, lx: 0.06, ly: -0.2, lz: -0.1, le: 0.4, lc: 1 },
+    links: {
+      drive: { lfw: -38, lfp: 30, lkx: -26, le: 1, lc: 1 },
+      hips: { yaw: -26, hx: -0.03 },
+      trunk: { twist: -22, lean: -10, side: -8, rz: -0.02, ry: 0.03 },
+      shoulder: {},
+      elbow: {},
+      waist: { waist: -10 }
+    }
+  },
   upper: {
     hand: 'R', arm: 'lift', kind: 'upper', reach: 0.9, close: 0.8,
     /* (no waist of its own, docs/moves-plan-6.md §1.4: the uppercut that knocks a man out cold and limp is the card's own, and

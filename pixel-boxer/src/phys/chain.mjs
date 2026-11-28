@@ -255,7 +255,9 @@ export function stepChain(c, move, dt) {
                       waist, and that share of the trunk's weight is behind the glove for as long as the waist's turn is fresh
                       (the rest for as long as the chest's is): the same weight as without it, gone sooner (of the waist a man
                       turns on its own: c.own)
-     move.chain.locked: the arm is held bent and stiff (hook, uppercut), so it carries the body from the start */
+     move.chain.locked: the arm is held bent and stiff (hook, uppercut), so it carries the body from the start
+     move.chain.carry: the share of the trunk's weight a body going on forward off the canvas puts behind it (c.ride: how much
+                      of that is there this instant, 0..1, the bout's; the leaping hook's) */
 const MASS = { fist: 0.75, forearm: 1.2, upper: 2.0, trunk: 32, legs: 25 };
 const FRESH = 0.11; // seconds a joint's turn stays behind the punch after its peak
 export function effectiveMass(c, move, part) {
@@ -271,7 +273,12 @@ export function effectiveMass(c, move, part) {
   /* (an elbow, a show-off's (anim/show.mjs): no wrist or forearm to give, and the lever from the shoulder short: the upper arm
      and more of the body behind it than behind a fist) */
   if (part === 'elbow') return MASS.forearm * 0.5 + MASS.upper * 0.8 + MASS.trunk * 0.07 * (hips + trunk) + MASS.legs * 0.04 * legs;
-  return MASS.fist + MASS.forearm * (0.4 + 0.6 * stiff) + stiff * (MASS.upper * 0.5 + MASS.trunk * 0.05 * (hips + trunk) + MASS.legs * 0.03 * legs);
+  /* (and a body going on forward behind it with no foot on the canvas to hold it back, a leaping hook's: the share of his
+     trunk's weight the punch carries, move.chain.carry, times how much of it is riding on it, c.ride: set by the bout from how
+     fast his centre is going the way the blow goes and whether the foot that pushed is off the canvas, game/bout.mjs; none
+     anywhere else) */
+  const carried = spec.carry && c.ride > 0 ? MASS.trunk * spec.carry * c.ride : 0;
+  return MASS.fist + MASS.forearm * (0.4 + 0.6 * stiff) + stiff * (MASS.upper * 0.5 + MASS.trunk * 0.05 * (hips + trunk) + MASS.legs * 0.03 * legs + carried);
 }
 // where a joint comes in the order it is thrown in (0 first)
 function order(c, i) {

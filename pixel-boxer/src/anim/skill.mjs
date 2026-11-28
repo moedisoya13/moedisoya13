@@ -497,6 +497,36 @@ const SHELL_5M = Object.assign({}, SHELL_4M, { down: 0.14, knees: [14, 17], load
 const SHIFT_4M = { with: 'arrived', off: 0, step: 0.17, lift: 0.025, go: [0, 0.22], at: [0.71, 23], most: 0.55, long: 0.55, foot: [0.09, 0.17], rear: 0.32, draw: 0.15, down: [0, 0.2], knees: [24, 28], sink: 0.05, seat: 0.07, waist: 14, square: 26, hand: [-0.04, -0.08, -0.06], pivot: [-35, 40], hook: 0.37, hookGo: 0.19, upper: 0.23, upperGo: 0.14, load: 0.6, shell: 0.07, back: 0.25, backAt: 0.02, end: [0.72, 0.8], turn: 0, read: false };
 const SHIFT_5M = Object.assign({}, SHIFT_4M, { with: 'shoulder', off: 0, step: 0.12, go: [0, 0.16], at: [0.7, 28], foot: [0.09, 0.18], down: [0, 0.16], hook: 0.3, hookGo: 0.13, upper: 0.2, upperGo: 0.12, load: 0.8, shell: 0.06, back: 0.18, backAt: 0, turn: 8, read: true });
 
+/* The leaping hook (도약 훅: anim/leap.mjs; docs/leaping-hook.md §2.3; game/techniques.mjs leapHook, his head's to pick): down
+   onto the knees, out of them forward off the ground with the lead hand's hook let go of by the last push, the feet down again
+   under him in his own stance. A pro's (the coach's: he does not leave the ground), a clean great one's and a dirty one's, and
+   both legends' (`leap` on their lines); a beginner and an amateur have none (a press named so is the hook). Times are seconds
+   after he starts down (the wait for his moment, `with`, left out).
+     with, wait     when he starts down: 'step' and 'beat' on his next foot coming down (half a beat at most, wait), 'off' at
+                    once, between his beats, 'roll' with his rolling head at its low on his lead side (wait at most)
+     down, dip      seconds down into the crouch, and metres his hips go down (no more than 4.14 t^2: 1.3 g down, 2.4 to stop)
+     lean, side     degrees he curls forward and bends to the lead side, down in it; hz, hx: metres his hips go ahead and to
+                    his left (over the lead foot); hp: the eyes kept up on the other man
+     coil           degrees the hips, the waist and the chest are wound to his left down in it (the hook's wind-up)
+     hand           [x, y, z] metres the lead glove goes from the guard as he goes down (down by his hip: a dirty man's to his thigh)
+     push           when the rear leg drives (the bottom of the crouch); fire: when the punch's chain fires (the lead leg's drive)
+     rearOff, off   when the rear foot and the lead foot leave the canvas; land: when the lead foot comes down, rearLag after it
+                    the rear (a pro's: the lead foot steps, the rear foot stays down until it is, and follows: rearStep)
+     drag           the rear foot slides along the canvas, no more than a centimetre up, and carries no weight (a dirty man's)
+     lift           [lead, rear] metres each foot clears the canvas by, at most
+     speed          metres a second his centre is going as the lead foot leaves the canvas (gathered evenly from the start)
+     end            metres from the other man, centre to centre, that his centre stops at (the leap is set for it as the chain
+                    fires, from where the other man is then and `read` of where he is going: the share of how fast he is
+                    backing off, times 0.06 s); from: [nearest, furthest] metres he goes from (his head's band)
+     load           how much of the next power punch's wind-up the knees he lands on have done, pressed within 0.15 s of the
+                    lead foot coming down
+     back           seconds after the lead foot comes down that he is back up in his guard */
+const LEAP_3 = { with: 'step', wait: 0.32, down: 0.24, dip: 0.12, lean: 22, side: 4, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 6, 4], hand: [0.06, -0.2, -0.04], push: 0.24, fire: 0.3, rearOff: null, off: 0.24, land: 0.34, rearLag: 0, rearStep: 0.14, drag: false, lift: [0.02, 0.015], speed: 1.6, end: 0.84, from: [1.1, 1.25], read: 0, load: 0, back: 0.44 };
+const LEAP_4M = { with: 'beat', wait: 0.32, down: 0.15, dip: 0.085, lean: 20, side: 6, hz: 0.05, hx: 0.03, hp: -6, coil: [10, 10, 4], hand: [0.06, -0.24, -0.1], push: 0.15, fire: 0.2, rearOff: 0.205, off: 0.225, land: 0.325, rearLag: 0.03, rearStep: 0, drag: false, lift: [0.04, 0.03], speed: 2.4, end: 0.7, from: [1.22, 1.45], read: 0.5, load: 0.5, back: 0.3 };
+const LEAP_4A = Object.assign({}, LEAP_4M, { with: 'roll', wait: 0.2, dip: 0.06, lean: 20, side: 8, hand: [0.08, -0.26, -0.12], fire: 0.195, rearOff: 0.2, off: 0.22, land: 0.29, keep: 0.325, rearLag: 0.04, drag: true, lift: [0.025, 0.008], speed: 2.7, end: 0.7, from: [1.23, 1.45], back: 0.34 });
+const LEAP_5M = Object.assign({}, LEAP_4M, { with: 'off', wait: 0, down: 0.1, dip: 0.04, lean: 14, side: 6, hand: [0.05, -0.22, -0.1], push: 0.1, fire: 0.125, rearOff: 0.13, off: 0.15, land: 0.25, lift: [0.05, 0.035], speed: 2.6, end: 0.7, from: [1.18, 1.38], read: 1, load: 0.8, back: 0.26 });
+const LEAP_5A = Object.assign({}, LEAP_5M, { with: 'roll', wait: 0.2, dip: 0.035, lean: 14, side: 8, hand: [0.08, -0.26, -0.12], rearOff: 0.13, off: 0.15, land: 0.217, keep: 0.25, rearLag: 0.04, drag: true, lift: [0.025, 0.008], speed: 2.8, end: 0.7, from: [1.17, 1.37], back: 0.3 });
+
 export const LEVEL = {
   1: {
     grade: 1, side: null, name: '입문', label: '1',
@@ -527,7 +557,7 @@ export const LEVEL = {
     away: away({ hop: 0.5, drop: 0, pivot: 45 })
   },
   3: {
-    grade: 3, side: null, name: '프로', label: '3',
+    grade: 3, side: null, name: '프로', label: '3', leap: LEAP_3,
     chain: {},
     form: form({}),
     // the textbook's bounce, and the head starting to move: off the line and back, in its own time
@@ -539,7 +569,7 @@ export const LEVEL = {
     away: TEXTBOOK_AWAY
   },
   '4m': {
-    grade: 4, side: 'm', name: '일류 · 명', label: '4명', wave: WAVE_4M, pat: PAT_4M, fire: FIRE_4M, shell: SHELL_4M, shift: SHIFT_4M,
+    grade: 4, side: 'm', name: '일류 · 명', label: '4명', wave: WAVE_4M, pat: PAT_4M, fire: FIRE_4M, shell: SHELL_4M, shift: SHIFT_4M, leap: LEAP_4M,
     /* (his waist turns as far as it is written to and no further, the sixth of amp: what a great one turns further than a pro
        is his chest. Given his chest's too, the rear hook out of his roll (docs/moves-plan-6.md §3.3 N15) wound its waist far
        enough to knock his own lead glove out of its way faster than the audit allows, 3.7 m/s in a frame at rollCounter@4명) */
@@ -555,7 +585,7 @@ export const LEVEL = {
     away: away({ accent: true, drop: 1.3 })
   },
   '4a': {
-    grade: 4, side: 'a', name: '일류 · 암', label: '4암', vary: VARY_4A,
+    grade: 4, side: 'a', name: '일류 · 암', label: '4암', vary: VARY_4A, leap: LEAP_4A,
     /* (his legs taken up 0.3 of the way driven out, at the most, after an inside hook stopped by what it met: spent; from
        rest, his long hook out of it landed a frame later and lighter than it did, in 40 of 224 moments; taken up as the hook
        left them, its elbow flipped round under the arm, 56 degrees in a frame, in 5 of 162 moments of the inside chain; and
@@ -572,7 +602,7 @@ export const LEVEL = {
     away: away({ jitter: 0.25, drop: 1.2 })
   },
   '5m': {
-    grade: 5, side: 'm', name: '전설 · 명', label: '5명', wave: WAVE_5M, pat: PAT_5M, fire: FIRE_5M, shell: SHELL_5M, shift: SHIFT_5M,
+    grade: 5, side: 'm', name: '전설 · 명', label: '5명', wave: WAVE_5M, pat: PAT_5M, fire: FIRE_5M, shell: SHELL_5M, shift: SHIFT_5M, leap: LEAP_5M,
     chain: { early: [0.4, 0.4, 0, 0, 0], damp: [0.6, 0.6, 0.5, 0.6, 0.6], amp: [1.15, 1.25, 1.18, 1, 1], coil: 0.2, shown: 0.55, back: 1.15, backLag: 1, firm: 1.2, spring: { down: 0.4 } },
     form: form({ guard: -0.4, chin: -0.6, lively: 0.7, dip: -0.04, drop: true, sep: 11, off: 0.1, with: 'legs', tuck: 6, look: 1, bend: 6, exit: 'angle', beat: 'off', level: DOWN_5M }),
     // the lightest feet: a swung beat, a phrase that quickens, stops dead and breaks out into something
@@ -587,7 +617,7 @@ export const LEVEL = {
     away: away({ shuffle: true, drop: 1.2 })
   },
   '5a': {
-    grade: 5, side: 'a', name: '전설 · 암', label: '5암', vary: VARY_5A,
+    grade: 5, side: 'a', name: '전설 · 암', label: '5암', vary: VARY_5A, leap: LEAP_5A,
     chain: { early: [0.4, 0.4, 0, 0, 0], damp: [0.6, 0.6, 0.5, 0.6, 0.6], amp: [1.15, 1.25, 1.18, 1, 1], coil: 0.25, shown: 0.55, back: 1.12, backLag: 1, firm: 1.2, hold: 0.08, spring: { down: 0.4 } },
     form: form({ guard: -0.3, chin: -0.5, over: 0.1, dirty: 2, lively: 0.7, dip: -0.04, drop: true, sep: 11, off: 0.1, with: 'legs', tuck: 6, look: 1, bend: 6, exit: 'angle', level: DOWN_5A }),
     // lower still and always rolling, the lead shoulder up and the lead hand in his eyes, the beat nowhere

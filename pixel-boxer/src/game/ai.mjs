@@ -7,9 +7,9 @@
      think(rival, bout, dt) -> controls          for boxer 1 */
 import { MOVES } from '../anim/moves.mjs';
 import { random, incoming } from './bout.mjs';
-import { TECHNIQUES, memory, observe, situation, answerOf, counterOf, openingOf, comboOf, goingOf, bodyOf } from './techniques.mjs';
+import { TECHNIQUES, memory, observe, situation, answerOf, counterOf, openingOf, comboOf, goingOf, bodyOf, enterOf } from './techniques.mjs';
 // (his feet, his health and the ropes, the way a boxer's head has them: brain.mjs)
-import { SPACE, HURT, hurtOf, hurtEager, footwork, finishing } from './brain.mjs';
+import { SPACE, HURT, hurtOf, hurtEager, footwork, finishing, leapTied } from './brain.mjs';
 
 export const LEVELS = {
   novice: { guard: 0.25, parry: 0.1, slip: 0.1, eager: 0.45, counter: 0.5, iq: 0.25, rest: [0.9, 1.7], bursts: [['jab'], ['jab', 'jab'], ['power'], ['jab', 'power']] },
@@ -90,7 +90,7 @@ export function think(rival, bout, dt) {
     }
   }
   // in the middle of a burst: throw the next one as soon as the last allows
-  if (rival.burst.length && rival.next <= 0 && far < MOVES.jab.reach + 0.1) {
+  if (rival.burst.length && rival.next <= 0 && far < MOVES.jab.reach + 0.1 && !leapTied(me)) {
     const what = rival.burst.shift();
     if (typeof what === 'string') {
       input[what] = true;
@@ -103,6 +103,18 @@ export function think(rival, bout, dt) {
     }
     if (!rival.burst.length) (rival.rest = L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])), rival.rests++;
     return input;
+  }
+  // (going in from outside, a technique's, as a boxer's head does it: brain.mjs, techniques.mjs enter)
+  if (!rival.burst.length && rival.rest <= 0 && !me.action && me.stun <= 0 && !coming) {
+    const go = enterOf(s);
+    if (go) {
+      Object.assign(input, go.control);
+      rival.inFor = 0;
+      rival.burst = go.after.slice();
+      rival.next = 0;
+      if (!rival.burst.length) (rival.rest = L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])), rival.rests++;
+      return input;
+    }
   }
   // ready for his next burst: whether he goes for it (once each time he is ready; less when he is hurt), and then in to start it
   const health = hurtOf(me);

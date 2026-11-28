@@ -14,10 +14,10 @@
    an opening, the start of a combination, his feet; and he turns a punch of a combination to the body by his sense. Each
    adds to his controls (tech, body, away: 'wave'), and each rolls the bout's dice only when it is in its situation. */
 import { MOVES } from '../anim/moves.mjs';
-import { random, incoming, RULES } from './bout.mjs';
+import { random, incoming, RULES, LEAP } from './bout.mjs';
 import { levelOf } from '../anim/skill.mjs';
 import { body, fatigue } from './profile.mjs';
-import { TECHNIQUES, memory, observe, situation, answerOf, counterOf, openingOf, comboOf, goingOf, bodyOf } from './techniques.mjs';
+import { TECHNIQUES, memory, observe, situation, answerOf, counterOf, openingOf, comboOf, goingOf, bodyOf, enterOf } from './techniques.mjs';
 
 /* The corner's instructions. range: metres, centre to centre, he wants to be at. eager: how often, given a chance, he
    starts throwing. rest: seconds he waits between his combinations. mix: how he likes to start them (jab, or power).
@@ -163,6 +163,8 @@ function combination(brain, bout, s) {
 /* (for the techniques, techniques.mjs: mem, what his head keeps of what has happened; used, the technique he answered the last
    punch with ({ id, of, at, hold }); holding, the one he keeps at after the punch has gone by; tried, the last opening he
    rolled for; rests, the rests between combinations he has had; going, how he goes round in this one) */
+// (in a leaping hook he may not go on with anything until his lead foot has been down a moment: game/bout.mjs LEAP)
+export const leapTied = f => !!f.leap && f.leap.t < f.leap.lv.land + LEAP.uncut;
 export function createBrain(sheet, plan, o) {
   return { sheet, k: body(sheet), plan: plan || PLANS.steady, rest: 1, burst: [], next: 0, circle: 1, circleFor: 1.5, answer: null, seen: null, hold: 0, mem: memory(), used: null, holding: null, tried: null, rests: 0, going: null, inFor: 0, guardUp: false, guardFor: 0, ropeSide: 0, pivotAt: 0, rehearse: !!(o && o.rehearse) };
 }
@@ -254,7 +256,8 @@ export function think(brain, bout, who, dt) {
     }
   }
   // ---- in the middle of a combination: the next punch as soon as the last allows (to the body, by his sense)
-  if (brain.burst.length && brain.next <= 0 && far < MOVES.jab.reach + 0.1) {
+  // (out of a leaping hook, once he is down and may: game/bout.mjs LEAP.uncut)
+  if (brain.burst.length && brain.next <= 0 && far < MOVES.jab.reach + 0.1 && !leapTied(me)) {
     const what = brain.burst.shift();
     if (typeof what === 'string') {
       input[what] = true;
@@ -268,6 +271,20 @@ export function think(brain, bout, who, dt) {
     }
     if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * (1 + (1 - fresh) * sense)), brain.rests++;
     return input;
+  }
+  /* ---- going in from outside, a technique's (techniques.mjs enter: the leaping hook), in place of walking in to start a
+     combination: rolled once a rest, in its situation; what it presses counts as a combination thrown, and what it is followed
+     with (a power punch out of the knees he lands on) is the rest of it */
+  if (!brain.burst.length && brain.rest <= 0 && !me.action && me.stun <= 0 && !coming) {
+    const go = enterOf(s);
+    if (go) {
+      Object.assign(input, go.control);
+      brain.inFor = 0;
+      brain.burst = go.after.slice();
+      brain.next = 0;
+      if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * (1 + (1 - fresh) * sense)), brain.rests++;
+      return input;
+    }
   }
   // ---- ready for his next combination: whether he goes for it (once each time he is ready), and then in to start it
   if (!brain.burst.length && brain.rest <= 0 && brain.inFor <= 0 && !me.action && me.stun <= 0) {

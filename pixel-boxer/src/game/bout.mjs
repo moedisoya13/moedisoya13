@@ -86,6 +86,7 @@ import { timeline, evadeTime, progress, LOADED, pullWait, pullTo } from '../anim
 import { choose, THROWS, PAW, COLLAR, ELBOW } from '../anim/show.mjs';
 import { waveOf, waveTravel, waveTurn, waveBlocked, patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
 import { shiftOf } from '../anim/shift.mjs';
+import { leapOf, flies, speedAt, travelled, stopTime } from '../anim/leap.mjs';
 import { dice } from '../anim/stance.mjs';
 import { trunk, balls, where, aimed, aimFor, spray, ZONES } from './trunk.mjs';
 import { shown } from '../anim/body.mjs';
@@ -255,6 +256,9 @@ function loadOf(f, bout, move, more) {
   if (more && more.crossed) return { load: more.crossed.load, from: 'cross' };
   // (the Tyson shift: the crouch is the wind-up of the uppercut out of it, anim/shift.mjs)
   if (more && more.shifted && move.name === 'upperIn' && f.shift) return { load: f.shift.sv.load, from: 'shift' };
+  /* (down out of a leaping hook: the knees he lands on are the wind-up of a power punch pressed within LEAP.wound of the lead
+     foot coming down, as far as his grade's `load`, anim/leap.mjs; not of a jab) */
+  if (f.lastLeap && move.name !== 'jab' && !move.leap && bout.t - f.lastLeap.at <= LEAP.wound + 1e-9 && f.lastLeap.lv.load > 0) return { load: f.lastLeap.lv.load, from: 'leap' };
   // (block and fire: the crunch of the elbow block is the wind-up of the punch the blocking arm fires, anim/clean.mjs)
   if (more && more.fired) return { load: more.fired.fire.load, from: 'block', fired: more.fired, wait: more.fired.fire.wait };
   // (and out of the peek-a-boo shell: the crouch is the wind-up of the lead hook, and of the body uppercut after it)
@@ -318,7 +322,8 @@ function begin(f, name, more, bout) {
     chain.v[0] = chain.q[5] = chain.v[5] = 0;
   }
   // out of the end of an evasion or a parry: wound up already
-  let loaded = chain && bout ? loadOf(f, bout, move, more) : null;
+  // (but not the leaping hook: its wind-up is the leap's crouch, his grade's, anim/leap.mjs)
+  let loaded = chain && bout && !move.leap ? loadOf(f, bout, move, more) : null;
   // (but not by a legend's going: a punch to the body has to go down to it first, anim/body.mjs)
   if (loaded && loaded.from === 'legend' && move.level) loaded = null;
   if (loaded) preload(chain, move, loaded.load, loaded.shoulder);
@@ -333,6 +338,9 @@ function begin(f, name, more, bout) {
     const r = f.animator.rhythm;
     chain.wait = Math.max(0, Math.min(r.left, r.half));
   }
+  /* (the leaping hook: its wind-up is the crouch, as long as his grade's, from the moment he starts down, which may wait for
+     his moment: anim/leap.mjs, leapWait) */
+  if (chain && more && more.leaping) (chain.coilTime = more.leaping.lv.fire * chain.quick), (chain.pause = 0), (chain.wait = more.leaping.wait);
   // (the counter out of a down parry waits for the pressing hand to have kept the glove down: anim/clean.mjs)
   if (chain && loaded && loaded.wait > 0) chain.wait = loaded.wait;
   // (out of a sway back he comes back in first, a punch all wound up waiting wound up: anim/evade.mjs PULLED)
@@ -620,6 +628,129 @@ function shiftView(bout, f) {
     R0: mineXZ(s.R0), R1: mineXZ(s.R1), L0: mineXZ(s.L0), Rb: mineXZ(s.Rb)
   };
 }
+/* ---- The leaping hook (anim/leap.mjs, docs/leaping-hook.md): a power press that names it (game/techniques.mjs leapHook: his
+   head's, or a script's, { power: 'leapHook', tech: 'leapHook' }) by a man who carries it at a grade that has one (skill.mjs
+   leap: 3, 4명, 4암, 5명, 5암) is the hook thrown out of a leap, kept as f.leap until he is back up in his guard; anyone
+   else's press of it is the hook. The bout has all of it on the canvas and tells his body in his own terms (viewOf: view.leap):
+     when             he starts down at his grade's moment (leapWait: on his next foot coming down, at once, or with his
+                      rolling head), and everything after is timed from then (the leap's t)
+     where he goes    straight at the other man, his centre gathering speed evenly to his grade's `speed` by the time the lead
+                      foot leaves the canvas, keeping it in the air, and shedding it once the lead foot is down (anim/leap.mjs
+                      speedAt), the whole of it set, until the chain fires, for his centre to stop `end` metres from where
+                      the other man is (no faster than LEAP.most times his grade's speed: from further off, or at a man
+                      backing off faster than that makes up, it falls short); as
+                      the chain fires, it is set for good, for where the other man is then and `read` of where he is going
+                      (how fast he is backing off, times LEAP.look), and so are the spots each foot comes down on (where his
+                      own stance puts them, there): in the air nothing can change it
+     the feet         each leaves the canvas and comes down at its grade's moments (the bout's events: { type: 'leap', who,
+                      phase: 'off' | 'down', at }, as the lead foot does each)
+   Nothing else he is told is done until the lead foot has been down LEAP.uncut seconds (no guard, no evasion, no walking: but
+   his walking while he waits to start down); a power punch pressed within LEAP.wound of it coming down is wound up by the
+   knees he lands on (loadOf). A blow puts an end to it (strike), and so does anything that is not its hook before then (a
+   parry's reel); his feet are put back under him then (anim/leap.mjs). Closer than LEAP.least it is not set up: the press is
+   the leaping hook thrown where he stands, nothing of his body going on behind it. The punch's own step in (RULES.stepIn) is
+   never his: he goes where the leap takes him. */
+const leapsAt = f => (has(f, 'leapHook') ? leapOf(gradeOf(f.skills, 'leapHook')) : null);
+export const LEAP = { least: 0.95, most: 1.3, look: 0.06, uncut: 0.06, wound: 0.15 };
+// (where the ball of his lead foot is in his own stance, as BALL_R is the rear's)
+const BALL_L = (() => {
+  const b = M.app(M.ry(GUARD.feet.L.yaw), FOOT.ball);
+  return [GUARD.feet.L.at[0] + b[0], 0, GUARD.feet.L.at[2] + b[2]];
+})();
+// (how long he waits to start down, his grade's moment: his next foot down, or his next lead foot down, or his rolling head
+// low on his lead side; no longer than his grade waits, or he goes at once)
+function leapWait(f, lv) {
+  const a = f.animator,
+    r = a.rhythm;
+  if (lv.with === 'beat') return Math.max(0, Math.min(r.left, r.half, lv.wait));
+  if (lv.with === 'step') return Math.max(0, Math.min(r.stepping === 'L' ? r.left : r.left + r.half, lv.wait));
+  if (lv.with === 'roll') {
+    const h = a.roll;
+    return h && h.until <= lv.wait ? h.until : 0;
+  }
+  return 0;
+}
+// (each foot's moments, after he starts down: when it leaves the canvas and comes down, how high it goes, whether it drags)
+const leapFeet = lv => ({
+  L: { off: lv.off, down: lv.land, lift: lv.lift[0], drag: false },
+  R: flies(lv) ? { off: lv.rearOff, down: lv.land + lv.rearLag, lift: lv.lift[1], drag: lv.drag } : { off: lv.land, down: lv.land + lv.rearStep, lift: lv.lift[1], drag: false }
+});
+function leapBegin(bout, f, other, lv, wait) {
+  const dx = other.x - f.x,
+    dz = other.z - f.z,
+    d = Math.hypot(dx, dz) || 1;
+  return { id: 'leap' + ++f.serial, lv, at: bout.t, t0: bout.t + wait, fa: [dx / d, dz / d], k: 0, fired: false, offAt: null, landAt: null, to: null, end: null, feet: leapFeet(lv), t: -wait, done: Math.max(lv.land + lv.back, (lv.keep ?? lv.land) + stopTime(lv), leapFeet(lv).R.down) + 0.02 };
+}
+/* Each step, before he moves: set for where the other man is (until the chain fires), and then for good; the feet's moments;
+   and the end of it. */
+function leapStep(bout, f, who) {
+  const L = f.leap,
+    lv = L.lv,
+    a = f.action,
+    other = bout.fighters[1 - who],
+    t = bout.t - L.t0;
+  L.t = t;
+  // (over: down, stopped, doing something that is not its hook before he is down and may, or done)
+  const own = !!a && !!MOVES[a.name].leap;
+  if (f.down || f.stun > 0 || (!own && t < lv.land + LEAP.uncut) || t >= L.done) return void (f.leap = null);
+  if (t < 0) return;
+  const dx = other.x - f.x,
+    dz = other.z - f.z,
+    far = Math.hypot(dx, dz) || 1,
+    whole = travelled(lv, Infinity),
+    left = whole - travelled(lv, t);
+  if (!L.fired) {
+    // (straight at him, and for his centre to stop `end` from him, as fast as that takes, no faster than LEAP.most)
+    L.fa = [dx / far, dz / far];
+    const fire = !own || !a.chain || a.chain.phase !== 'coil' || t >= lv.fire - 1e-9,
+      // (and as the chain fires, `read` of how fast he is backing off, the way it goes)
+      back = fire ? Math.max(0, other.gx * L.fa[0] + other.gz * L.fa[1]) * lv.read * LEAP.look : 0;
+    L.k = left > 1e-6 ? Math.max(0, Math.min(LEAP.most * lv.speed, (far - lv.end + back) / left)) : 0;
+    if (fire) {
+      L.fired = true;
+      // (where his centre stops, and where each foot comes down: where his own stance puts them there, facing him)
+      const E = [f.x + L.fa[0] * L.k * left, f.z + L.fa[1] * L.k * left],
+        R = M.ry((Math.atan2(L.fa[0], L.fa[1]) * 180) / Math.PI),
+        spot = b => {
+          const g = M.app(R, b);
+          return [E[0] + g[0], E[1] + g[2]];
+        };
+      L.end = E;
+      L.to = { L: spot(BALL_L), R: spot(BALL_R) };
+    }
+  }
+  if (L.offAt === null && t >= lv.off - 1e-9) (L.offAt = bout.t), bout.events.push({ type: 'leap', who, phase: 'off', at: bout.t });
+  if (L.landAt === null && t >= lv.land - 1e-9) {
+    L.landAt = bout.t;
+    f.lastLeap = { at: bout.t, lv };
+    bout.events.push({ type: 'leap', who, phase: 'down', at: bout.t });
+  }
+}
+// how fast the leap is taking his centre over the canvas this step: [x, z] metres a second
+function leapTravel(f) {
+  const L = f.leap,
+    v = L.t > 0 ? L.k * speedAt(L.lv, L.t) : 0;
+  return [L.fa[0] * v, L.fa[1] * v];
+}
+/* (how much of a body going forward his punch has riding on it as it lands, phys/chain.mjs carry: how fast his centre is
+   going the way the blow goes, of RIDE m/s, while the foot that pushed is off the canvas: the lead foot in the air, or a pro's
+   rear foot pushing as his lead foot steps, half of it; nothing outside a leap) */
+const RIDE = 2.5;
+function rideOf(f, n, dt) {
+  const L = f.leap;
+  if (!L || L.t < L.lv.off - 1e-9 || L.t >= L.lv.land - 1e-9) return 0;
+  const vn = ((f.x - f.px) * n[0] + (f.z - f.pz) * n[2]) / dt;
+  return Math.max(0, Math.min(1, vn / RIDE)) * (flies(L.lv) ? 1 : 0.5);
+}
+// what his body is told of it (view.leap), in his own terms as he is this step (he has moved since he was last drawn)
+function leapView(bout, f) {
+  const L = f.leap,
+    now = { place: { R: M.ry((f.yaw * 180) / Math.PI), p: [f.x, 0, f.z] }, pose: f.pose },
+    here = p => (p ? mine(now, [p[0], 0, p[1]]) : null),
+    feet = {};
+  for (const side of ['L', 'R']) feet[side] = Object.assign({}, L.feet[side], { to: L.to ? here(L.to[side]) : null });
+  return { id: L.id, t: bout.t - L.t0, lv: L.lv, landed: L.landAt, feet };
+}
 /* The cross-arm guard (anim/show.mjs, docs/moves-plan-5.md §4A): a man who carries it (game/techniques.mjs: crossArm, by default
    the dirty great ones) holds his grade's whenever his guard is up (skill.mjs: CROSS, his grade at it being his guard's
    unless his skills name it). The one place it is decided. -> the shape, or null */
@@ -814,6 +945,9 @@ function decide(bout, f, input, dt, who) {
   // (in the Tyson shift, nothing else he is told is done: its own punches are the bout's to press, anim/shift.mjs)
   if (f.shift) shiftStep(bout, f, who);
   if (f.shift) input = {};
+  // (and in the leaping hook, until his lead foot has been down LEAP.uncut: but his walking while he waits to start down)
+  if (f.leap) leapStep(bout, f, who);
+  if (f.leap) input = f.leap.t < 0 ? { move: input.move } : f.leap.t < f.leap.lv.land + LEAP.uncut ? {} : input;
   // (a legend's cross after the jab out of his down parry, pressed on its own when its moment comes: anim/clean.mjs)
   if (f.patFollow !== undefined && f.patFollow !== null && bout.t >= f.patFollow - 1e-9) {
     f.patFollow = null;
@@ -962,6 +1096,13 @@ function decide(bout, f, input, dt, who) {
           low = !named && !shifted && !!sign && !!sign.body && !!TO_BODY[name];
         if (named) name = named;
         else if (low) name = TO_BODY[name];
+        // (the leaping hook by name: a leap, carried at a grade that has one; anyone else's is the hook, anim/leap.mjs)
+        let leaping = null;
+        if (name === 'leapHook') {
+          const lv = leapsAt(f);
+          if (lv && !f.leap) leaping = { lv, wait: leapWait(f, lv) };
+          else name = 'hook';
+        }
         const again = !named && !low && what === 'jab' && f.flicks && f.flicks.n < FLICK.most && f.wantAt - f.flicks.at <= FLICK.again + 1e-9,
           trick = again ? 'flicker' : named || low || crossing ? null : trickOf(f, other, what, name, dir);
         if (trick && THROWS[trick]) name = trick === 'pawUp' && inside ? 'upperIn' : THROWS[trick];
@@ -971,7 +1112,9 @@ function decide(bout, f, input, dt, who) {
         const fromWave = !!f.wave && what === 'jab' && !!f.action && f.action.name === 'wave';
         if (f.wave && !fromWave) f.wave = null;
         if (shifted && !f.shift) f.shift = shiftBegin(bout, f, other, shifted);
-        begin(f, name, { counter: f.counter > 0 || !!fired || !!rollOut || (!!crossing && CROSSING.counter !== 'never'), variant: trick, wave: fromWave || undefined, pulled: pulled || undefined, fired: fired || undefined, shelled: shelled || undefined, shifted: shifted ? true : undefined, rollOut: rollOut ? { t: rollOut.t, roll: rollOut.roll, at: bout.t } : undefined, crossed: crossed || undefined, crossing: crossing ? { of: crossing.id, at: bout.t, go: 0 } : undefined }, bout);
+        begin(f, name, { counter: f.counter > 0 || !!fired || !!rollOut || (!!crossing && CROSSING.counter !== 'never'), variant: trick, wave: fromWave || undefined, pulled: pulled || undefined, fired: fired || undefined, shelled: shelled || undefined, shifted: shifted ? true : undefined, rollOut: rollOut ? { t: rollOut.t, roll: rollOut.roll, at: bout.t } : undefined, crossed: crossed || undefined, crossing: crossing ? { of: crossing.id, at: bout.t, go: 0 } : undefined, leaping: leaping || undefined }, bout);
+        // (set up from LEAP.least or further: nearer, it is thrown where he stands)
+        if (leaping) f.leap = far >= LEAP.least ? leapBegin(bout, f, other, leaping.lv, leaping.wait) : null;
         if (crossed) f.crossed = null;
         if (crossing) {
           /* (a grade that waits for the jab's aim, pressed before it is set: nothing moves until it is, CROSSING; and what he got
@@ -1009,7 +1152,9 @@ function decide(bout, f, input, dt, who) {
 
 function travel(f, input, dt, other) {
   // (in the Tyson shift, he goes where it takes him and nowhere else: anim/shift.mjs)
-  const m = (!f.shift && input.move) || [0, 0],
+  // (and in a leaping hook once he has started down, anim/leap.mjs)
+  const leaping = !!f.leap && f.leap.t >= 0,
+    m = (!f.shift && !leaping && input.move) || [0, 0],
     l = Math.hypot(m[0], m[1]),
     k = l > 1 ? 1 / l : 1,
     fresh = 0.78 + 0.22 * fatigue(f),
@@ -1086,6 +1231,9 @@ function travel(f, input, dt, other) {
   } else if (f.shift) {
     [sx, sz] = shiftTravel(f, dt);
     f.vx = f.vz = 0;
+  } else if (leaping) {
+    [sx, sz] = leapTravel(f);
+    f.vx = f.vz = 0;
   } else if (f.wave && other && f.stun <= 0 && (!f.action || f.action.name === 'wave' || f.action.wave)) {
     // (the wave: round him at the pace of the wave his feet are in, kept in its band, anim/clean.mjs)
     [sx, sz] = waveTravel(f, other, dt, !!incoming(other));
@@ -1093,7 +1241,8 @@ function travel(f, input, dt, other) {
   let ix = 0,
     iz = 0;
   // (not a cross counter waiting for the jab's aim: nothing of him moves until it goes, CROSSING)
-  if (incoming(f) && other && !other.down && !f.shift && !waiting(f.action)) {
+  // (nor a leaping hook: he goes where the leap takes him, anim/leap.mjs)
+  if (incoming(f) && other && !other.down && !f.shift && !MOVES[f.action.name].leap && !waiting(f.action)) {
     /* A punch is stepped into: he closes on a head that is just out of range, so a combination follows its target back
        and a counter reaches a man who has been thrown onto his heels. (It is the head he measures to, not the feet.) */
     // (a punch to the body measures to his trunk: moves.mjs zone)
@@ -1283,6 +1432,8 @@ function viewOf(bout, i) {
       // at him
       // the Tyson shift he is in, if he is (anim/shift.mjs)
       shift: f.shift ? shiftView(bout, f) : null,
+      // the leaping hook he is in, if he is (anim/leap.mjs)
+      leap: f.leap ? leapView(bout, f) : null,
       shell: f.shell ? { sh: f.shell.sh, t: bout.t - f.shell.at, from: incoming(other) && incoming(other).chain.on[1] && MOVES[incoming(other).name].arm === 'straight' ? MOVES[incoming(other).name].hand : null } : null,
       // the wave he is in, if he is (anim/clean.mjs): which way round, whether it is still held, his grade's
       wave: f.wave ? { side: f.wave.side, held: f.wave.held, blocked: f.wave.blocked, level: wavesAt(f) } : null,
@@ -1354,6 +1505,9 @@ function viewOf(bout, i) {
            not at a head that has gone down under it (that is what the uppercut is for) */
         low = move.arm === 'swing' ? Math.max(h[1] - RULES.jaw, f.points.head[1] - RULES.hookDrop) : h[1];
       view.aim = move.arm === 'swing' ? [side + from * 0.05, low, front - 0.1] : move.arm === 'lift' ? [side, h[1] - 0.1, front - 0.07] : [side, h[1], front - 0.075];
+      /* (a leaping hook's is aimed short of the head by as far as the leap will have taken him on by the time it gets there: the
+         path of a hook is set as its hips go, and his body goes on 10 cm and more after that, anim/leap.mjs) */
+      if (move.leap && f.leap && f.leap.t >= 0) view.aim[2] -= f.leap.k * (travelled(f.leap.lv, f.leap.t + arrival(f.action.chain, move)) - travelled(f.leap.lv, f.leap.t));
       // (a show-off's elbow: the cross thrown past the side of his head, anim/show.mjs)
       if (f.action.variant === 'elbow') view.aim = [side + ELBOW.wide, h[1] + 0.16, front - 0.075];
       /* Once the joint that steers it has fired the punch is committed: it goes where the head was then, and a head that has
@@ -1794,7 +1948,9 @@ function strike(bout, f, other, who, dt) {
     n = M.scale(line, 1 / ll),
     closing = M.scale(M.sub(M.sub(g1, g0), M.sub(first.c1, first.c0)), 1 / dt),
     speed = Math.max(0, closing[0] * n[0] + closing[1] * n[1] + closing[2] * n[2]),
-    mass = effectiveMass(action.chain, move, elbow ? 'elbow' : 'glove'),
+    // (a leaping hook's body going on forward behind it, off the canvas: phys/chain.mjs carry)
+    ride = move.leap ? rideOf(f, n, dt) : 0,
+    mass = ((action.chain.ride = ride), effectiveMass(action.chain, move, elbow ? 'elbow' : 'glove')),
     // (his power is how much of his body he gets behind it; a tired man gets less)
     J = mass * speed * (1 + RULES.bounce) * f.k.power * (0.85 + 0.15 * fatigue(f)),
     flat = Math.hypot(n[0], n[2]) || 1,
@@ -1925,6 +2081,8 @@ function strike(bout, f, other, who, dt) {
   if (!(CROSSING.through > 0 && !!other.action && !!other.action.crossing && !!other.action.chain && other.action.chain.q[4] >= CROSSING.through)) other.action = null;
   // (hit in the middle of the Tyson shift: it is over, and his feet are put back under him, anim/shift.mjs)
   other.shift = null;
+  // (and in the middle of a leaping hook: anim/leap.mjs)
+  other.leap = null;
   other.cover = false;
   other.want = null;
   other.counter = 0;
@@ -1936,7 +2094,8 @@ function strike(bout, f, other, who, dt) {
     // body uppercut to follow: anim/clean.mjs)
     chase = !!(action.loaded && action.loaded.fired && action.loaded.fired.fire.follow !== null),
     // (but not a show-off with the other man's neck in his lead hand, sat back against it: anim/show.mjs COLLAR)
-    after = move.close >= RULES.inside && !action.collared ? (dirty || chase ? 0.75 : action.shellOut ? action.shellOut.chase : 0) : 0,
+    // (nor a man in the air in a leaping hook: he goes where the leap takes him, anim/leap.mjs)
+    after = move.close >= RULES.inside && !action.collared && !move.leap ? (dirty || chase ? 0.75 : action.shellOut ? action.shellOut.chase : 0) : 0,
     // (and a man whose foot is stood on can hardly be moved off it)
     push = (worth / RULES.mass) * RULES.shove * (other.pinned > 0 ? 0.3 : 1) * (spot ? RULES.body.shove : 1);
   other.kx += dir[0] * push;
@@ -1961,7 +2120,7 @@ function strike(bout, f, other, who, dt) {
        from a jab or a cross, a log with his neck wrenched round from a hook, lifted and let go of slowly from an uppercut:
        docs/moves-plan-5.md §1; never from a blow to the body) */
     out = down && !spot && (damage - had >= RULES.out || caught) ? { straight: 'outStiff', hook: 'outTwist', upper: 'outLift' }[move.kind] || 'out' : null;
-  bout.events.push(Object.assign({ type: 'hit', damage: +damage.toFixed(1), counter, down }, blow, spot ? { breath: +(winded / other.k.staminaMax).toFixed(3), liver: liver || undefined } : null, out ? { out } : null));
+  bout.events.push(Object.assign({ type: 'hit', damage: +damage.toFixed(1), counter, down }, blow, spot ? { breath: +(winded / other.k.staminaMax).toFixed(3), liver: liver || undefined } : null, out ? { out } : null, move.leap ? { air: !!f.leap && f.leap.t >= f.leap.lv.off - 1e-9 && f.leap.t < f.leap.lv.land - 1e-9, ride: +ride.toFixed(3) } : null));
   /* (and the roll & counter's rear hook comes away off his jaw as it lands, the body that swung it stopped with it, unless it
      puts him down: run on round, it goes through the lead glove he holds up beside his jaw, which nothing here stops; as the
      pull counter's, above) */
