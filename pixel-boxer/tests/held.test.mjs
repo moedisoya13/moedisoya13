@@ -15,10 +15,13 @@
                     (anim/animator.mjs: outOfReach; seeded repros docs/audit-2026-11-25/4-3.mjs, 4-5.mjs); and the foot he
                     stands on so at every grade (the second fix round of 2026-11-28)
      a-single-frames (the two men inside each other) a straight punch thrown from right up close keeps its elbow out of the
-                    other man's trunk, shoulders and elbows, as far round as the shoulder lets it go (rig/solve.mjs: HIM) */
+                    other man's trunk, shoulders and elbows, as far round as the shoulder lets it go (rig/solve.mjs: HIM)
+     hitstop-count  the frames held at a blow are no time: they are not counted in the 0.3 s a man may stand where he would
+                    topple (the user's answer of 2026-11-28: skip; src/audit.mjs TOPPLE) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditor } from '../src/audit.mjs';
+import { auditor, measure, outsideSupport, SCRIPTS, TOPPLE as TOPPLED, TOPPLE_FRAMES } from '../src/audit.mjs';
+import { MOVES } from '../src/anim/moves.mjs';
 import { step } from '../src/game/bout.mjs';
 import { freshBout, drive, HOME } from '../src/footwork.mjs';
 import { RANGE, THROW } from '../src/defense.mjs';
@@ -189,4 +192,38 @@ test('a-single-frames: a straight punch thrown from right up close as the other 
             arms = c ? c.cases.filter(k => /Arm/.test(k.who)) : [];
           assert.deepEqual(arms, [], e.id);
         }
+});
+
+/* hitstop-count: a man caught in a stride with his weight out past the foot he stands on (the pendulum's, src/footwork.mjs:
+   its first such frame), the bout stopped there and that frame drawn 30 times over, as the audit is shown it (no blow in it).
+   Every frame of time going on adds to how long he has stood so; a frame held at a blow (bout.stop) neither adds to it nor
+   ends it. So with 8 of the 30 held before the 0.3 s are up, 8 fewer frames break the check; held after, the same as none,
+   for he has stood there past it already. */
+test('hitstop-count: the frames held at a blow are not counted in the 0.3 s a man may stand where he would topple', () => {
+  const entry = SCRIPTS.find(e => e.id === 'pendulum'),
+    bout = freshBout(entry),
+    f = bout.fighters[0],
+    out = () => outsideSupport(measure(f).at, measure(f).com, measure(bout.fighters[1]).at);
+  let tick = 0;
+  for (; tick < 60 && !(out() > 0.06 && !f.down && !(f.action && MOVES[f.action.name].floor)); tick++) step(bout, drive(entry, bout, tick * DT, DT), DT);
+  assert.ok(out() > 0.06, `found no frame of him out past his feet (${tick})`);
+  const broken = held => {
+    const a = auditor();
+    a.begin({ id: 'held' });
+    bout.events.length = 0;
+    for (let k = 0; k < 30; k++) {
+      bout.stop = held(k) ? DT : 0;
+      a.frame(bout, k);
+    }
+    bout.stop = 0;
+    const c = a.result().found[TOPPLED];
+    return c ? c.cases.filter(x => x.who === 0).map(x => Math.round(x.t / DT)) : [];
+  };
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  // (time going on all the way: broken from the 19th frame on, past the 18)
+  assert.deepEqual(broken(() => false), range(TOPPLE_FRAMES, 29));
+  // (8 held, frames 5 to 12: the 0.3 s are up 8 frames later)
+  assert.deepEqual(broken(k => k >= 5 && k <= 12), range(TOPPLE_FRAMES + 8, 29));
+  // (8 held once they are up, frames 20 to 23 and 25 to 28: broken all the same, as standing there is)
+  assert.deepEqual(broken(k => (k >= 20 && k <= 23) || (k >= 25 && k <= 28)), range(TOPPLE_FRAMES, 29));
 });

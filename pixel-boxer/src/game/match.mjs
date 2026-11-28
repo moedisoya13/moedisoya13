@@ -9,8 +9,11 @@
      stepMatch(match, dt, inputs?)     advance; inputs[i] (controls) replaces boxer i's brain for this step
      match.phase                       'fight' | 'count' | 'break' (waiting for the corners) | 'over'
      nextRound(match, plans?)          after a break: the plans the corners chose (each may be left as it was)
-     match.events                      what happened this step: the bout's, and the match's own (round, down, count, up,
+     match.events                      what happened this step: the bout's, and the match's own (round, down, count, up
+                                       (hurry: how much faster than his own he plays the last of his way up, if he hurries it),
                                        stagger, collapse, result)
+     hurryOf(rise, n, will)            how fast a way up begun on count n is played (from where in it), and whether he is
+                                       up too late even so
      match.result                      { winner, how: 'KO' | 'TKO' | 'decision' | 'draw', round, time, cards }
    Fight to the end without a screen: finish(match). */
 import { createBout, step, settle, random, getUp, legsGo, collapse, RULES } from './bout.mjs';
@@ -28,8 +31,36 @@ export const MATCH = {
   /* a man who gets up too late, not on his feet by the time ten would have counted him out (the user's answer of 2026-11-28,
      a-count-ten: he staggers, goes down again, and that is the knockout): `reel` seconds on his feet, his legs going, as
      he goes where they take him at `pace` of a walk; then down onto a knee, and the fight waved off `settle` seconds after */
-  late: { reel: 0.8, pace: 0.3, settle: 0.9, reach: 0.6, room: 0.5 } // (reach: about how far that takes him, metres; room: kept off the ropes by)
+  late: { reel: 0.8, pace: 0.3, settle: 0.9, reach: 0.6, room: 0.5 }, // (reach: about how far that takes him, metres; room: kept off the ropes by)
+  /* a man who starts up late hurries (the user's answer of 2026-11-28b, late-rise-test: "8에 일어나도 자세만 서둘러 갖추면
+     인정합니다"; the real rule, docs/count-rules.md: up and ready to box before ten, and the fight goes on). Off his back he
+     takes his way up at his own pace as far as `from` into it (sat up, the rear knee drawn in under him), and from there up
+     off the canvas into his guard as much faster as it must be to be in it by the time ten would have counted him out, and
+     no faster. How much faster: `most`, within what the physics audit holds (measured clean from 1.1 to 2 times on the
+     knockdown card and in a match, tests/late.test.mjs holding it; the part before `from` is where his body comes out of how
+     he lay and where the rise swings its rear knee round, and the whole rise hurried alike broke falling faster than gravity
+     from 1.25 times, 2.6 g), and all of that only with `will` or more in him (what decided he would
+     beat the count: game/profile.mjs will, less each time down, less as he tires), less in proportion. Too late a start, or
+     too little left in him, and he is up too late all the same (late, above). Other ways up are not hurried: off his front,
+     begun on eight, the last 1.25 s of it (from on all fours, a foot brought up) would have to be 1.67 times as fast, and the
+     knockdown cards left him standing where he would topple, just up, from 1.667 times (1.2 to 1.66 clean: no margin); off
+     his side, no card to measure it on; off a knee, never needed (1.15 s). */
+  hurry: { rise: { from: 1.1, most: 1.75 }, will: 0.6 }
 };
+
+/* How fast boxer f's way up (`rise`, its name), begun on count n, is played: { pace (of its hurried part; 1 his own), from
+   (where in it that part starts), late (even so, he is not on his feet by the time ten would have counted him out) }.
+   `will`: what is in him (stepMatch: decided at the knockdown). */
+export function hurryOf(rise, n, will) {
+  const left = 10 * MATCH.count - (n - 1) * MATCH.count,
+    dur = MOVES[rise].dur,
+    H = MATCH.hurry[rise];
+  if (!H || dur <= left + 1e-9) return { pace: 1, from: 0, late: dur > left + 1e-9 };
+  const need = left > H.from + 1e-9 ? (dur - H.from) / (left - H.from) : Infinity,
+    can = 1 + (H.most - 1) * Math.min(1, Math.max(0, will || 0) / MATCH.hurry.will),
+    pace = Math.max(1, Math.min(need, can));
+  return { pace, from: H.from, late: H.from + (dur - H.from) / pace > left + 1e-9 };
+}
 
 const DT = 1 / 60;
 const tally = () => ({ thrown: 0, landed: 0, power: 0, J: 0, blocked: 0, downs: 0 });
@@ -46,9 +77,9 @@ export function createMatch(o) {
     round: 1,
     clock: 0, // seconds into the round
     phase: 'fight',
-    count: null, // { who, n, up (the count he will rise at, or none), t, rising (he has beaten it and is getting up), late (he
-    //               gets up too late: he will not be on his feet by ten), reel (his legs going: { t, go }), fell (seconds since
-    //               he went down again) }
+    count: null, // { who, n, up (the count he will rise at, or none), will (what is in him), t, rising (he has beaten it and
+    //               is getting up), late (he gets up too late, hurried or not: he will not be on his feet by ten), reel (his
+    //               legs going: { t, go }), fell (seconds since he went down again) }
     stats: [[tally(), tally()]], // a tally a round, a boxer
     cards: [], // [round][judge] = [points for 0, points for 1]
     result: null,
@@ -135,12 +166,16 @@ export function stepMatch(match, dt, inputs) {
       // up, at the count he had in him (a man doubled up by a body shot keeps what health he still had)
       f.hp = Math.max(f.hp, c.health);
       const rise = getUp(bout, f);
+      let pace = 1;
       if (rise) {
         c.rising = true;
-        // (too late if the rise, begun on this number, would end after the moment ten counts out a man still lying there)
-        c.late = (n - 1) * MATCH.count + MOVES[rise.name].dur > 10 * MATCH.count + 1e-9;
+        /* (begun on this number, his way up would end after the moment ten counts out a man still lying there: he hurries it,
+           as much as he must and can, MATCH.hurry; too late if even so it ends after) */
+        const h = hurryOf(rise.name, n, c.will);
+        if (h.pace > 1) (rise.pace = pace = h.pace), (rise.slow = [0, h.from]);
+        c.late = h.late;
       }
-      match.events.push({ type: 'up', who: c.who, n });
+      match.events.push(pace > 1 ? { type: 'up', who: c.who, n, hurry: +pace.toFixed(3) } : { type: 'up', who: c.who, n });
     }
     const L = MATCH.late,
       standing = !f.down && (!f.action || !MOVES[f.action.name].floor);
@@ -186,12 +221,14 @@ export function stepMatch(match, dt, inputs) {
         t = match.stats[match.round - 1];
       t[who].downs++;
       if (t[who].downs >= MATCH.tko) return end(match, 1 - who, 'TKO'), match;
-      // whether he beats the count is settled now, by how much he has in him: less each time he has been down
-      // (and a man knocked out cold does not: the count goes to ten; one doubled up by a body shot is awake, and does, by eight)
+      /* whether he beats the count is settled now, by how much he has in him: less each time he has been down (and a man
+         knocked out cold does not: the count goes to ten). A body shot's knockdown the same (the user's answer of
+         2026-11-28b, body-count: dice; before, a man doubled up by one always got up, by eight): he is awake, but may not
+         have it in him to get up in time, as a man laid out by a liver shot is counted out in a real ring */
       const will = f.k.will * Math.pow(0.8, (f.downs || 1) - 1) * (0.6 + 0.4 * fatigue(f)),
         rises = random(bout) < will ? 4 + Math.floor(random(bout) * 5) : null,
-        up = e.out ? null : e.part === 'body' ? rises || 8 : rises;
-      match.count = { who, n: 0, t: 0, up, health: MATCH.rise.health[0] + (MATCH.rise.health[1] - MATCH.rise.health[0]) * will };
+        up = e.out ? null : rises;
+      match.count = { who, n: 0, t: 0, up, will, health: MATCH.rise.health[0] + (MATCH.rise.health[1] - MATCH.rise.health[0]) * will };
       match.phase = 'count';
       match.events.push({ type: 'down', who, round: match.round });
       return match;

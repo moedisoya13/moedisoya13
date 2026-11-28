@@ -3,7 +3,7 @@
    Each is the audit's repro, made small: fixed seeds, chosen before the fix and not after. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, stepMatch } from '../src/game/match.mjs';
+import { createMatch, stepMatch, MATCH, hurryOf } from '../src/game/match.mjs';
 import { PLANS, SPACE, HURT, hurtOf, hurtEager } from '../src/game/brain.mjs';
 import { forBody } from '../src/game/techniques.mjs';
 import { settle, RULES } from '../src/game/bout.mjs';
@@ -37,28 +37,36 @@ test('match: a draw has no winner (a majority draw too), and nobody cheers', () 
 });
 
 test('match: a man who beats the count is not counted on while he gets up, and never to ten', () => {
-  // seed 1000, pros: boxer 1 left on 1 health, so the first clean blow puts him down (onto his back); he is made to rise at
-  // seven, the latest he can start up off his back and still be on his feet by ten (at eight he is up too late: he staggers
-  // and goes down again, the user's answer of 2026-11-28: tests/late.test.mjs)
+  /* seed 1000, pros: boxer 1 left on 1 health, so the first clean blow puts him down; he is made to rise at eight, the latest
+     the dice ever have a man rise at, with the will to hurry his way up if he must (the user's answer of 2026-11-28b,
+     late-rise-test: "8에 일어나도 자세만 서둘러 갖추면 인정합니다"; game/match.mjs MATCH.hurry, hurryOf): he hurries it as much as
+     he must and no more (here he is down on a knee, and need not), is on his feet by ten, and fights on. (Off his back at his
+     own pace, begun on eight, he would be up too late: tests/late.test.mjs, which holds the rest.) */
   const m = createMatch({ seed: 1000, rounds: 1, roundTime: 60 });
   m.bout.fighters[1].hp = 1;
   let counted = [],
-    upAt = null,
+    up = null,
+    rise = null,
     downAt = null,
     k = 0;
   while (m.phase !== 'over' && k++ < 60 * 90) {
     stepMatch(m, DT);
     for (const e of m.events) {
-      if (e.type === 'down') (downAt = e.who), (m.count.up = 7);
+      if (e.type === 'down') (downAt = e.who), (m.count.up = 8), (m.count.will = MATCH.hurry.will);
       if (e.type === 'count') counted.push(e.n);
-      if (e.type === 'up') upAt = e.n;
+      if (e.type === 'up') (up = { ...e, t: m.bout.t }), (rise = m.bout.fighters[1].action.name);
     }
     if (downAt !== null && m.phase === 'fight') break;
   }
   assert.equal(downAt, 1, 'he went down');
-  assert.equal(upAt, 7);
+  assert.equal(up.n, 8);
+  // (hurried as much as he must to be up by the time ten would have counted him out, and no more: by his way up, hurryOf)
+  const left = 10 * MATCH.count - 7 * MATCH.count,
+    h = hurryOf(rise, 8, MATCH.hurry.will);
+  assert.ok(!h.late && Math.abs((up.hurry || 1) - h.pace) < 1e-3, `${rise}: ${JSON.stringify(up)}, ${JSON.stringify(h)}`);
+  assert.ok(m.bout.t - up.t <= left + DT + 1e-6, `on his feet ${(m.bout.t - up.t).toFixed(3)} s after he started up, ${left.toFixed(2)} left`);
   assert.equal(m.phase, 'fight', 'and fights on');
-  assert.ok(Math.max(...counted) <= 7, 'no number after he started up: ' + counted.join(','));
+  assert.ok(Math.max(...counted) <= 8, 'no number after he started up: ' + counted.join(','));
   const f = m.bout.fighters[1];
   assert.ok(!f.down && !(f.action && MOVES[f.action.name].floor), 'on his feet');
 });

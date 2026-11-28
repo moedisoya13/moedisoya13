@@ -117,7 +117,8 @@ export function leapNumbers(entry) {
     run = 0;
   for (let i = press; i < frames.length; i++) {
     const o = frames[i].out;
-    run = o !== null && o > 0.06 ? run + 1 : 0;
+    // (as the audit counts it: a frame held at a blow neither adds to it nor ends it, src/audit.mjs TOPPLE)
+    if (!frames[i].held) run = o !== null && o > 0.06 ? run + 1 : 0;
     topple = Math.max(topple, run);
   }
   // the rear foot in the drive: from the rear leg driving (his grade's push) until the lead foot is down

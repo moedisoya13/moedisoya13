@@ -24,8 +24,9 @@
                                     each glove as his chest sees it
      SCRIPTS                    every scripted bout there is
    What is left out on purpose, because it is the game and not the body: the frames held at the moment of a blow (time is
-   stopped), and the three frames drawn after anyone is struck (a blow is meant to jolt; the frames held in between are not
-   counted, or a long hold would use the three up). His own glove in his other arm is not looked for in those frames, nor
+   stopped; nor are they counted in the 0.3 s a man may stand where he would topple), and the three frames drawn after
+   anyone is struck (a blow is meant to jolt; the frames held in between are not counted, or a long hold would use the
+   three up). His own glove in his other arm is not looked for in those frames, nor
    while he is down or getting up, and a glove jumping not while he is down or getting up either: down, his body is the
    fall's (phys/fall.mjs), which keeps nothing of his out of his other arm (in every script's knockdowns a glove goes 7.42 cm
    into it at worst, down-front's, and past 2 cm in 97 frames); getting up, his hands are put down on the canvas, and a hand
@@ -74,6 +75,10 @@ export const GETTING_UP = 'a joint jumping as he gets up (cm in a frame)';
    glove as drawn that the check is about; the solver is still told its own push the next frame: anim/animator.mjs,
    rockedArms.) */
 export const KNOCKED = 'a glove knocked by being kept out of his other arm (m/s of velocity changed in a frame)';
+/* Held: standing where he would topple, his centre of mass more than 6 cm outside the ground his feet cover (outsideSupport)
+   for more than TOPPLE_FRAMES frames of time going on (0.3 s); the frames held at a blow are not counted in it (below). */
+export const TOPPLE = 'standing where he would topple (cm outside his feet, held over 0.3 s)';
+export const TOPPLE_FRAMES = 18;
 /* Watched too: a glove that is not punching (its hand not busy, as below: not throwing, not reaching for the other man, not
    put out fresh to meet a punch) inside the other man's head, held to what any other part of him is (a glove inside the
    other man, 8 cm), unless the man it is on is down. A glove meeting a head is otherwise let through, as a punch landing; a
@@ -406,11 +411,15 @@ export function auditor(o) {
           }
           watch(GETTING_UP, most * 100, Object.assign({}, where, { part }), most > GETUP);
         }
+        /* (standing where he would topple: his centre of mass more than 6 cm outside his feet for more than 0.3 s, 18 frames
+           of time going on. A frame held at a blow is no time, the clock is stopped and his body does not move in it (the
+           user's answer of 2026-11-28, hitstop-count: skip): it neither adds to the 0.3 s nor ends it, and is broken, as
+           any frame is, only once the 0.3 s are already past) */
         if (!floor && !f.down) {
           const out = outsideSupport(m.at, m.com, now[1 - i].at);
           if (out !== null) {
-            unbalanced[i] = out > 0.06 ? unbalanced[i] + 1 : 0;
-            note('standing where he would topple (cm outside his feet, held over 0.3 s)', out * 100, where, out > 0.06 && unbalanced[i] > 18);
+            if (!held) unbalanced[i] = out > 0.06 ? unbalanced[i] + 1 : 0;
+            note(TOPPLE, out * 100, where, out > 0.06 && unbalanced[i] > TOPPLE_FRAMES);
           }
         } else unbalanced[i] = 0;
         // ---- the knockdowns, frame by frame

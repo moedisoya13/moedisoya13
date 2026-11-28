@@ -12,7 +12,8 @@
      the liver     70 N·s and more on it: still up at 0.4 s (the hips not 8 cm below his guard's), a knee on the canvas 0.70 to
                    0.85 s after it, up again off the knee, breath cut to 30%; 69 N·s is not a knockdown, nor are two lighter
                    ones, but a third inside ten seconds is; nothing to the body knocks a man out cold, and a match counts the
-                   liver down and lets him up with the health he had
+                   liver down, by the same dice as a blow to the head's whether he beats the count (body-count), and lets a
+                   man who does up with the health he had
      the elbow     a guard held up meets a hook aimed at the liver with an elbow or a forearm (2 and up; a beginner's is
                    hit), the other glove at his head; each grade brings the elbow down the sooner the better he is, a
                    beginner never, a man holding the cross-arm guard never; an amateur brings both down and his head is
@@ -256,28 +257,63 @@ test('the body: a blow there that empties his health puts him on a knee, never o
   assert.ok(e.down && e.part === 'body' && !e.out, JSON.stringify(e));
   assert.ok(r.events.every(e => !e.out));
 });
-test('the liver: a match counts it as a knockdown, and he gets up with the health he had', () => {
+// (the down-liver card's blow in a match of that seed, fought until he is back in the fight or it is over: the match's events;
+// up: the count the referee is told he rises at, or left to the dice)
+function liverMatch(seed, up) {
   const entry = shot(Object.assign({}, card('down-liver'), { id: 'liver-match', keep: null, setup: null })),
-    match = createMatch({ seed: 5 }),
+    match = createMatch({ seed }),
     bout = match.bout,
     [a, b] = bout.fighters;
   [a.x, a.z] = HOME;
   [b.x, b.z] = [HOME[0] + entry.gap, HOME[1]];
   settle(bout);
   const seen = [];
-  let before = null;
-  for (let tick = 0; tick < 60 * 10 && match.phase !== 'over'; tick++) {
+  let before = null,
+    count = null;
+  for (let tick = 0; tick < 60 * 12 && match.phase !== 'over'; tick++) {
     const inputs = drive(entry, bout, tick * DT, DT);
     if (match.phase === 'fight' && !before) before = a.hp;
     stepMatch(match, DT, inputs);
+    for (const e of match.events) if (e.type === 'down' && up !== undefined) match.count.up = up;
+    if (match.events.some(e => e.type === 'down')) count = { ...match.count };
     seen.push(...match.events);
     if (seen.some(e => e.type === 'up') && match.phase === 'fight') break;
   }
-  const hit = seen.find(e => e.type === 'hit' && e.down);
+  return { match, seen, before, count, a };
+}
+test('the liver: a match counts it as a knockdown, and he gets up with the health he had', () => {
+  // (told he beats the count, at eight: whether he does is the dice's, as a blow to the head's is, below)
+  const { match, seen, before, a } = liverMatch(5, 8),
+    hit = seen.find(e => e.type === 'hit' && e.down);
   assert.ok(hit && hit.liver && hit.on === 0, JSON.stringify(hit));
   assert.ok(seen.some(e => e.type === 'down' && e.who === 0) && seen.some(e => e.type === 'up' && e.who === 0), seen.map(e => e.type).join(' '));
   assert.ok(a.hp >= before - hit.damage - 1e-6 && a.hp > 0, `health ${a.hp.toFixed(1)}, had ${before}`);
   assert.notEqual(match.phase, 'over');
+});
+/* body-count (the user's answer of 2026-11-28b: dice): a man down from a body shot beats the count or not by the same dice as
+   one down from a blow to the head (game/match.mjs: will, and a count of four to eight if he has it in him); before, he
+   always got up, by eight. The same blow in the matches of seeds 1 to 12: some get up, at four to eight, and some are
+   counted out, ten counted over a man on his knee and the knockout. */
+test('body-count: a body shot\'s knockdown is settled by the dice, as one to the head\'s: some get up, at four to eight, some are counted out', () => {
+  const ups = [],
+    outs = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const { match, seen, count } = liverMatch(seed),
+      hit = seen.find(e => e.type === 'hit' && e.down);
+    assert.ok(hit && hit.liver && hit.part === 'body' && !hit.out, `seed ${seed}: ${JSON.stringify(hit)}`);
+    assert.ok(count && count.will > 0 && count.will < 1, `seed ${seed}: ${JSON.stringify(count)}`);
+    const up = seen.find(e => e.type === 'up');
+    if (count.up === null) {
+      // (counted out: ten, and the knockout, with no number he rose at)
+      assert.ok(!up && match.result && match.result.how === 'KO' && match.result.winner === 1, `seed ${seed}: ${seen.map(e => e.type).join(' ')}`);
+      assert.equal(Math.max(...seen.filter(e => e.type === 'count').map(e => e.n)), 10);
+      outs.push(seed);
+    } else {
+      assert.ok(count.up >= 4 && count.up <= 8 && up && up.n === count.up, `seed ${seed}: up at ${count.up}, ${JSON.stringify(up)}`);
+      ups.push(seed);
+    }
+  }
+  assert.ok(ups.length > 0 && outs.length > 0, `got up: seeds ${ups}; counted out: seeds ${outs}`);
 });
 
 /* ---- the elbow */
@@ -632,9 +668,18 @@ test("the pull counter: the head's pick, the rear hook inside 0.85 m, the body b
 
 /* (over many seeded matches, not one: a single seeded bout is chaotic, and a centimetre in a guard at frame 64 changes which
    punch is blocked a thousand frames later, and whether he sways back from it; how often he pulls and counters, and lands,
-   is what the matches say about the technique. Ten one-round matches, about 35 seconds: seeds 1 to 10 gave 18 pulls, 17
-   counters out of them and 12 of those landed when this was written (25, 23 and 20 before a glove was kept out of his other
-   arm; seed by seed anything from none to five), and it is held to a little over half of that) */
+   is what the matches say about the technique. Held first to totals over seeds 1 to 10 (10 pulls, 8 counters, 5 landed: a
+   little over half of the 18, 17 and 12 there were when it was written), it went from pass to fail and back with every
+   change that moved the matches' paths, any of them (package H, 2026-11-28, commit by commit: 4 to 6 landed of 9 to 11
+   counters, the line right in the middle of it), and the technique itself was as it was. So, the user's answer of
+   2026-11-28b, pull-test-60 (rate): sixty one-round matches, seeds 1 to 60, fixed before any was fought (the ten there were,
+   and the fifty of the catalogue's judgement sweep, 11 to 60), held to shares at what says the technique is alive, below
+   every commit's: he sways back meant as one at least once in two matches (PULLS; commit by commit, seeds 1 to 10: 1.0 to
+   1.4 a match), a counter comes out of most sways (COUNTERS of them; 0.70 to 0.94), and a good share of the counters land
+   (LANDS of them; 0.44 to 0.87, where a punch in these matches lands 43 to 49% of the time and a blocked liver hook is the
+   way a counter fails). What was measured over the sixty when this was set is in the report, not here: the shares are not
+   set just under it) */
+const PULL_TEST = { seeds: [1, 60], pulls: 0.5, counters: 0.6, lands: 0.35 };
 test('the pull counter: in matches of default loadouts he sways back meant as one and counters out of it, and the counters land; the same seed, the same match', () => {
   const fight = seed => {
     const match = createMatch({ seed, sheets: [Object.assign(blank(), { iq: 80, defense: 85 }), Object.assign(blank(), { iq: 70 })], skills: [{ all: '4m' }, { all: '3' }], plans: [PLANS.counter, PLANS.pressure], rounds: 1, roundTime: 60 }),
@@ -653,13 +698,17 @@ test('the pull counter: in matches of default loadouts he sways back meant as on
     }
     return seen;
   };
-  const all = [];
-  for (let seed = 1; seed <= 10; seed++) all.push(fight(seed));
+  const [lo, hi] = PULL_TEST.seeds,
+    all = [];
+  for (let seed = lo; seed <= hi; seed++) all.push(fight(seed));
   const pulls = all.reduce((n, s) => n + s.pulls, 0),
     counters = all.reduce((n, s) => n + Object.values(s.counters).reduce((x, y) => x + y, 0), 0),
-    landed = all.reduce((n, s) => n + s.landed, 0);
-  assert.ok(pulls >= 10 && counters >= 8 && landed >= 5, `over seeds 1-10: ${pulls} pulls, ${counters} counters, ${landed} landed; ${JSON.stringify(all)}`);
-  assert.deepEqual(fight(1), all[0]);
+    landed = all.reduce((n, s) => n + s.landed, 0),
+    said = `over seeds ${lo}-${hi}: ${pulls} pulls (${(pulls / all.length).toFixed(2)} a match), ${counters} counters (${(counters / pulls).toFixed(3)} of the pulls), ${landed} landed (${(landed / counters).toFixed(3)} of the counters)`;
+  assert.ok(pulls >= PULL_TEST.pulls * all.length, said);
+  assert.ok(counters >= PULL_TEST.counters * pulls, said);
+  assert.ok(landed >= PULL_TEST.lands * counters, said);
+  assert.deepEqual(fight(lo), all[0]);
 });
 
 test('the pull counter: every card within the physics audit', () => {

@@ -1302,7 +1302,9 @@ function advance(bout, f, dt, who) {
   if (f.stun > 0) f.stun = Math.max(0, f.stun - dt);
   if (!f.action) return;
   const move = MOVES[f.action.name];
-  f.action.t += dt;
+  // (a rise hurried to be up in time is played the faster, but for the stretch of it `slow` keeps at his own pace: match.mjs,
+  // MATCH.hurry)
+  f.action.t += f.action.pace && !(f.action.slow && f.action.t >= f.action.slow[0] - 1e-9 && f.action.t < f.action.slow[1] - 1e-9) ? dt * f.action.pace : dt;
   // (doubled up by a blow to the body, his legs go only now: { type: 'buckle', who })
   if (f.action.name === 'dropLiver' && f.action.t >= RULES.body.late - 1e-9 && f.action.t - dt < RULES.body.late - 1e-9) bout.events.push({ type: 'buckle', who });
   // (a cross counter waiting for the jab's aim: it goes now, or, the jab gone, is let go of: CROSSING)
