@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 1060" width="940" height="1060" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="13">
+<rect width="940" height="1060" fill="#fbfaf7"/>
+<text x="24" y="30" font-size="16" font-weight="700" fill="#222">파도 다시 짜기: 위에서 본 길 (가운데가 상대, 위쪽이 그의 정면; 기획 docs/wave-rework-plan.md)</text>
+<text x="24" y="50" fill="#555">오른쪽: 4L 두 칸, 그의 뒷손 쪽(−)으로 뒷걸음질(왼 어깨가 상대). 왼쪽: 5L 두 칸, 앞손 쪽(+)으로 거울 옆모습(오른 어깨가 상대).</text>
+<text x="24" y="68" fill="#555">셈한 목표값(엔진 아님). 회색 눈금(바깥)은 지금의 파도(초속 0.86 m, 0.3 s 들어가기)가 0.5초마다 간 자리, 색 눈금은 새 파도의 0.5초마다.</text>
+<line x1="470" y1="505" x2="319.3" y2="141.2" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="106.2" y2="354.3" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="106.2" y2="655.7" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="319.3" y2="868.8" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="620.7" y2="868.8" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="833.8" y2="655.7" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="833.8" y2="354.3" stroke="#d6d0c2" stroke-width="1"/>
+<line x1="470" y1="505" x2="620.7" y2="141.2" stroke="#d6d0c2" stroke-width="1"/>
+<text x="470.0" y="106.5" text-anchor="middle" fill="#8a8373">0 정면</text>
+<text x="185.4" y="224.4" text-anchor="middle" fill="#8a8373">+1 앞손 사선</text>
+<text x="67.5" y="509.0" text-anchor="middle" fill="#8a8373">+2 앞손 옆</text>
+<text x="754.6" y="224.4" text-anchor="middle" fill="#8a8373">−1 뒷손 사선</text>
+<text x="872.5" y="509.0" text-anchor="middle" fill="#8a8373">−2 뒷손 옆</text>
+<text x="185.4" y="793.6" text-anchor="middle" fill="#8a8373">+3</text>
+<text x="754.6" y="793.6" text-anchor="middle" fill="#8a8373">−3</text>
+<text x="470.0" y="911.5" text-anchor="middle" fill="#8a8373">4 등 뒤</text>
+<circle cx="470" cy="505" r="271.3" fill="none" stroke="#8d97a8" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="474.0" y="790.3" fill="#8d97a8" font-size="11">1.55 m</text>
+<circle cx="470" cy="505" r="323.8" fill="none" stroke="#8d97a8" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="474.0" y="842.8" fill="#8d97a8" font-size="11">1.85 m</text>
+<circle cx="470" cy="505" r="201.2" fill="none" stroke="#8d97a8" stroke-width="0.9" stroke-dasharray="2 4"/>
+<text x="474.0" y="720.3" fill="#8d97a8" font-size="11">1.15 (잽) m</text>
+<circle cx="470" cy="505" r="285.3" fill="none" stroke="#c9c2b2" stroke-width="1"/>
+<ellipse cx="470" cy="505" rx="34" ry="16" fill="#e9e4d8" stroke="#555" stroke-width="1.2"/>
+<circle cx="470" cy="501" r="11" fill="#d8d1c1" stroke="#555"/>
+<line x1="470" y1="489" x2="470" y2="453" stroke="#555" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="478" y="465" fill="#555" font-size="11">그의 정면</text>
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker><marker id="ab" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f5f99"/></marker><marker id="ao" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b3541e"/></marker></defs>
+<line x1="470.0" y1="172.5" x2="470.0" y2="156.8" stroke="#9a9a9a" stroke-width="2"/>
+<text x="470.0" y="143.3" text-anchor="middle" fill="#9a9a9a" font-size="11">0.0s</text>
+<line x1="505.0" y1="174.3" x2="506.6" y2="158.7" stroke="#9a9a9a" stroke-width="2"/>
+<line x1="589.9" y1="194.9" x2="595.6" y2="180.2" stroke="#9a9a9a" stroke-width="2"/>
+<text x="601.9" y="167.9" text-anchor="middle" fill="#9a9a9a" font-size="11">1.0s</text>
+<line x1="666.6" y1="236.8" x2="675.9" y2="224.1" stroke="#9a9a9a" stroke-width="2"/>
+<line x1="729.6" y1="297.3" x2="741.9" y2="287.4" stroke="#9a9a9a" stroke-width="2"/>
+<text x="755.6" y="280.5" text-anchor="middle" fill="#9a9a9a" font-size="11">2.0s</text>
+<line x1="774.8" y1="372.1" x2="789.2" y2="365.8" stroke="#9a9a9a" stroke-width="2"/>
+<line x1="798.9" y1="456.1" x2="814.5" y2="453.8" stroke="#9a9a9a" stroke-width="2"/>
+<text x="831.8" y="455.2" text-anchor="middle" fill="#9a9a9a" font-size="11">3.0s</text>
+<line x1="454.2" y1="207.4" x2="485.8" y2="232.1" stroke="#555" stroke-width="5" stroke-linecap="round"/>
+<circle cx="485.8" cy="232.1" r="3.2" fill="#fff" stroke="#555" stroke-width="1.4"/>
+<line x1="470.0" y1="219.8" x2="459.5" y2="233.1" stroke="#555" stroke-width="1.6"/>
+<circle cx="470.0" cy="219.8" r="6" fill="#fff" stroke="#555" stroke-width="1.6"/>
+<text x="484.0" y="205.8" fill="#555" font-size="11">시작: 가드 (가슴 −38°)</text>
+<polyline points="470.0,219.8 474.1,219.8 485.6,220.2 501.3,221.5 516.9,223.6 532.4,226.6 547.6,230.5 562.6,235.2 577.4,240.7 591.8,247.1 605.9,254.2 619.5,262.1 632.7,270.7 645.4,280.0 657.5,290.0 669.1,300.7 680.1,312.0 690.4,323.9 700.0,336.3 709.0,349.3 717.2,362.7 724.7,376.6 731.4,390.8 737.3,405.4 742.4,420.3 746.7,435.5 750.1,450.9 752.6,466.4 754.3,482.1 755.1,496.6 755.2,504.5 755.3,505.0 755.3,505.0 755.3,505.0 755.3,505.0" fill="none" stroke="#1f5f99" stroke-width="2.5" marker-end="url(#ab)"/>
+<line x1="589.2" y1="285.0" x2="581.7" y2="298.8" stroke="#1f5f99" stroke-width="2"/>
+<text x="572.5" y="319.7" text-anchor="middle" fill="#1f5f99" font-size="11">0.5s</text>
+<line x1="686.9" y1="380.2" x2="673.2" y2="388.0" stroke="#1f5f99" stroke-width="2"/>
+<text x="656.6" y="401.6" text-anchor="middle" fill="#1f5f99" font-size="11">1.0s</text>
+<line x1="720.2" y1="504.6" x2="704.5" y2="504.6" stroke="#1f5f99" stroke-width="2"/>
+<text x="685.2" y="508.6" text-anchor="middle" fill="#1f5f99" font-size="11">1.5s</text>
+<ellipse cx="522.4" cy="244.2" rx="6" ry="3.4" fill="#1f5f99" stroke="#1f5f99" stroke-width="1.2" transform="rotate(11.4 522.4 244.2)"/>
+<ellipse cx="603.1" cy="231.1" rx="6" ry="3.4" fill="#fff" stroke="#1f5f99" stroke-width="1.2" transform="rotate(25.9 603.1 231.1)"/>
+<ellipse cx="642.6" cy="302.6" rx="6" ry="3.4" fill="#1f5f99" stroke="#1f5f99" stroke-width="1.2" transform="rotate(40.5 642.6 302.6)"/>
+<ellipse cx="719.5" cy="330.4" rx="6" ry="3.4" fill="#fff" stroke="#1f5f99" stroke-width="1.2" transform="rotate(55.0 719.5 330.4)"/>
+<ellipse cx="719.3" cy="412.2" rx="6" ry="3.4" fill="#1f5f99" stroke="#1f5f99" stroke-width="1.2" transform="rotate(69.6 719.3 412.2)"/>
+<ellipse cx="772.9" cy="473.8" rx="6" ry="3.4" fill="#fff" stroke="#1f5f99" stroke-width="1.2" transform="rotate(84.1 772.9 473.8)"/>
+<ellipse cx="735.8" cy="515.0" rx="6" ry="3.4" fill="#1f5f99" stroke="#1f5f99" stroke-width="1.2" transform="rotate(92.2 735.8 515.0)"/>
+<line x1="694.4" y1="298.3" x2="667.8" y2="328.1" stroke="#1f5f99" stroke-width="5" stroke-linecap="round"/>
+<circle cx="667.8" cy="328.1" r="3.2" fill="#fff" stroke="#1f5f99" stroke-width="1.4"/>
+<line x1="681.1" y1="313.2" x2="668.4" y2="301.9" stroke="#1f5f99" stroke-width="1.6"/>
+<circle cx="681.1" cy="313.2" r="6" fill="#fff" stroke="#1f5f99" stroke-width="1.6"/>
+<text x="695.1" y="301.2" fill="#1f5f99" font-size="11">왼 어깨가 상대 (가슴 −84°)</text>
+<line x1="767.6" y1="489.2" x2="742.9" y2="520.8" stroke="#1f5f99" stroke-width="5" stroke-linecap="round"/>
+<circle cx="742.9" cy="520.8" r="3.2" fill="#fff" stroke="#1f5f99" stroke-width="1.4"/>
+<line x1="755.3" y1="505.0" x2="741.9" y2="494.5" stroke="#1f5f99" stroke-width="1.6"/>
+<circle cx="755.3" cy="505.0" r="6" fill="#fff" stroke="#1f5f99" stroke-width="1.6"/>
+<text x="635.3" y="531.0" fill="#1f5f99" font-size="11">1.51 s 섬, 1.74 s 가드</text>
+<polyline points="470.0,219.8 465.9,219.8 454.4,220.2 436.3,221.8 417.3,224.7 398.5,228.9 380.0,234.3 362.0,241.0 344.4,248.9 327.4,257.9 311.1,268.1 295.5,279.4 280.7,291.7 266.7,304.9 253.7,319.1 241.6,334.1 230.6,349.9 220.7,366.4 211.9,383.5 204.3,401.2 197.9,419.3 192.8,437.9 188.9,456.7 186.3,475.8 185.0,492.7 184.8,502.7 184.8,505.0 184.8,505.0 184.8,505.0 184.8,505.0" fill="none" stroke="#b3541e" stroke-width="2.5" marker-end="url(#ao)"/>
+<line x1="330.6" y1="297.2" x2="339.4" y2="310.3" stroke="#b3541e" stroke-width="2"/>
+<text x="350.1" y="330.2" text-anchor="middle" fill="#b3541e" font-size="11">0.5s</text>
+<line x1="231.3" y1="429.8" x2="246.3" y2="434.6" stroke="#b3541e" stroke-width="2"/>
+<text x="264.7" y="444.3" text-anchor="middle" fill="#b3541e" font-size="11">1.0s</text>
+<ellipse cx="418.7" cy="244.0" rx="6" ry="3.4" fill="#b3541e" stroke="#b3541e" stroke-width="1.2" transform="rotate(-11.1 418.7 244.0)"/>
+<ellipse cx="321.4" cy="239.2" rx="6" ry="3.4" fill="#fff" stroke="#b3541e" stroke-width="1.2" transform="rotate(-29.2 321.4 239.2)"/>
+<ellipse cx="277.9" cy="321.0" rx="6" ry="3.4" fill="#b3541e" stroke="#b3541e" stroke-width="1.2" transform="rotate(-46.2 277.9 321.0)"/>
+<ellipse cx="198.1" cy="367.9" rx="6" ry="3.4" fill="#fff" stroke="#b3541e" stroke-width="1.2" transform="rotate(-63.2 198.1 367.9)"/>
+<ellipse cx="207.8" cy="460.0" rx="6" ry="3.4" fill="#b3541e" stroke="#b3541e" stroke-width="1.2" transform="rotate(-80.3 207.8 460.0)"/>
+<ellipse cx="166.0" cy="522.9" rx="6" ry="3.4" fill="#fff" stroke="#b3541e" stroke-width="1.2" transform="rotate(-93.4 166.0 522.9)"/>
+<line x1="252.1" y1="353.5" x2="222.1" y2="327.1" stroke="#b3541e" stroke-width="5" stroke-linecap="round"/>
+<circle cx="222.1" cy="327.1" r="3.2" fill="#fff" stroke="#b3541e" stroke-width="1.4"/>
+<line x1="237.1" y1="340.3" x2="248.3" y2="327.5" stroke="#b3541e" stroke-width="1.6"/>
+<circle cx="237.1" cy="340.3" r="6" fill="#fff" stroke="#b3541e" stroke-width="1.6"/>
+<text x="87.1" y="326.3" fill="#b3541e" font-size="11">오른 어깨가 상대 (가슴 +84°)</text>
+<line x1="172.4" y1="520.8" x2="197.1" y2="489.2" stroke="#b3541e" stroke-width="5" stroke-linecap="round"/>
+<circle cx="197.1" cy="489.2" r="3.2" fill="#fff" stroke="#b3541e" stroke-width="1.4"/>
+<line x1="184.8" y1="505.0" x2="198.1" y2="515.5" stroke="#b3541e" stroke-width="1.6"/>
+<circle cx="184.8" cy="505.0" r="6" fill="#fff" stroke="#b3541e" stroke-width="1.6"/>
+<text x="196.8" y="531.0" fill="#b3541e" font-size="11">1.28 s 섬, 1.50 s 가드</text>
+<rect x="24" y="953" width="892" height="82" fill="#fff" stroke="#ddd"/>
+<line x1="40" y1="975" x2="80" y2="975" stroke="#1f5f99" stroke-width="5" stroke-linecap="round"/><text x="88" y="979" fill="#333">어깨선(굵은 선)과 가슴이 보는 쪽(가는 선). 옆모습에서는 가슴이 원의 접선을 보고, 등이 가는 쪽을 앞선다.</text>
+<ellipse cx="60" cy="997" rx="6" ry="3.4" fill="#1f5f99"/><ellipse cx="76" cy="997" rx="6" ry="3.4" fill="#fff" stroke="#1f5f99"/><text x="88" y="1001" fill="#333">디딘 발: 칠한 것은 상대 쪽 길(반지름 1.52 m)의 발, 빈 것은 바깥 길(1.74 m)의 발. 두 발은 번갈아 서로를 지나되 길을 바꾸지 않는다.</text>
+<text x="40" y="1023" fill="#333">두 칸(90°)까지: 지금 약 3.3 s(0.86 m/s, 시작 포함) → 새 4L 1.51 s, 5L 1.28 s에 서고, 한 반박자 뒤 가드로 마주 선다.</text>
+</svg>
