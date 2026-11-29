@@ -66,6 +66,28 @@ const ANSWER = { parry: 0.2, guard: 0.32, slip: 0.12 };
    did (package H, 2026-11-28). */
 export const SPACE = { wait: MOVES.jab.reach + 0.07, step: MOVES.jab.reach - 0.12, start: MOVES.jab.reach - 0.05, inside: 0.9, go: 1.6, held: 0.95 };
 
+/* How often he goes in, and how (the user's answer of 2026-11-28 to the card attack-values: "더 공격적으로", on top of
+   package H's; the free memo before it kept: "일정 거리를 두고 공방을 하도록 / 거리를 재고 유지하면서 주고 받도록"; the fix
+   round's package O2). Whatever the plan, while he has the breath for it: `eager` times its eagerness to go for a
+   combination when he is ready (at 1 or over, every time), `rest` times its rest between combinations; all of that with
+   `breath[1]` of his stamina or more, none of it at `breath[0]` and under, in between in proportion, and none of it as he
+   is hurt (HURT: a hurt man throws less, and is not to be as eager as a whole one; a man spent sooner
+   throws slower and lighter, game/bout.mjs, and his corner tells him to breathe: without the breath to it, he went in more
+   in the first round and far less in the next two, and knocked men down half as often). Not having gone, `again` seconds
+   (least, most) before he asks himself again. His combinations the shorter (`long`: times the chance his sense gives him of
+   a longer one), so that he comes in more often for the same breath: in, a punch or two, and out. Coming in, he slows over
+   the last `ramp` metres (else the two of them, both walking in at full speed, ran on inside the hook's distance); and once
+   his combination is over he steps back out to his distance (`out`: to no nearer than this short of SPACE.wait, for `outFor`
+   seconds at the most), where before he let himself stay from 16 cm short of it, inside the other man's jab. A plan that
+   sends him inside (pressure, all-in) keeps him there. Shared with the rival, ai.mjs (but `long`: his level's bursts). */
+export const ATTACK = { eager: 1.6, rest: 0.5, breath: [0.45, 0.8], again: [0.2, 0.5], long: 0.7, ramp: 0.12, out: 0.05, outFor: 0.8 };
+// (ATTACK's eagerness and rests as his breath gives them to him, and his health: none of it to a hurt man, HURT; times the
+// plan's)
+export function keener(f) {
+  const k = Math.max(0, Math.min(1, (f.stamina / f.k.staminaMax - ATTACK.breath[0]) / (ATTACK.breath[1] - ATTACK.breath[0]))) * (1 - hurtOf(f).hurt);
+  return { eager: 1 + (ATTACK.eager - 1) * k, rest: 1 + (ATTACK.rest - 1) * k };
+}
+
 /* The ropes. A man whose ropes are behind him (nearer than `near` metres the way he would back off) does not back onto them:
    his backing off is turned into going round the other man, `circle` of his speed at the ropes, to the side with more room
    (kept until he is off them), and he leans his way back toward the middle of the ring (`centre` of his speed at the ropes). Right on them (`pivot` metres) and while he has `hp` of health or more, he pivots off them
@@ -107,7 +129,8 @@ function room(x, z, dx, dz) {
 
 /* His feet, while he waits or comes in: to `want` metres from the other man and round him (`round`: how much of his speed goes
    round, the way mind.circle has it), with the ropes allowed for (ROPES). mind keeps the way round off the ropes (ropeSide)
-   and when he may pivot next (pivotAt); coming in (`coming`), he goes on in until he is there, where waiting he lets the distance
+   and when he may pivot next (pivotAt); coming in (`coming`), he goes on in until he is there (slowing over the last ATTACK.ramp
+   metres), where waiting he lets the distance
    be anything within a few centimetres of it; nearer than `near` (if given: else 16 cm short of `want`) he steps back.
    -> controls ({ move }, and { away, side } for a pivot off the ropes). */
 export function footwork(bout, who, mind, want, round, coming, near) {
@@ -118,7 +141,7 @@ export function footwork(bout, who, mind, want, round, coming, near) {
     far = Math.hypot(dx, dz) || 1,
     to = [dx / far, dz / far],
     across = [to[1], -to[0]];
-  let drift = far > want + (coming ? 0 : 0.1) ? 1 : far < (near ?? want - 0.16) ? -0.8 : 0,
+  let drift = far > want + (coming ? 0 : 0.1) ? (coming ? Math.min(1, (far - want) / ATTACK.ramp) : 1) : far < (near ?? want - 0.16) ? -0.8 : 0,
     side = mind.circle,
     go = round;
   const behind = room(me.x, me.z, -to[0], -to[1]),
@@ -154,8 +177,8 @@ export function footwork(bout, who, mind, want, round, coming, near) {
 function combination(brain, bout, s) {
   const iq = (brain.sheet.iq ?? 50) / 100,
     jabFirst = random(bout) < brain.plan.jab,
-    long = random(bout) < 0.2 + 0.7 * iq,
-    longer = random(bout) < 0.1 + 0.55 * iq * iq;
+    long = random(bout) < (0.2 + 0.7 * iq) * ATTACK.long,
+    longer = random(bout) < (0.1 + 0.55 * iq * iq) * ATTACK.long;
   if (jabFirst) return long ? (longer ? ['jab', 'jab', 'power'] : random(bout) < 0.5 ? ['jab', 'power'] : ['jab', 'jab']) : ['jab'];
   return comboOf(s) || (long ? (longer ? ['power', 'power', 'power'] : ['power', 'power']) : ['power']);
 }
@@ -166,7 +189,7 @@ function combination(brain, bout, s) {
 // (in a leaping hook he may not go on with anything until his lead foot has been down a moment: game/bout.mjs LEAP)
 export const leapTied = f => !!f.leap && f.leap.t < f.leap.lv.land + LEAP.uncut;
 export function createBrain(sheet, plan, o) {
-  return { sheet, k: body(sheet), plan: plan || PLANS.steady, rest: 1, burst: [], next: 0, circle: 1, circleFor: 1.5, answer: null, seen: null, hold: 0, mem: memory(), used: null, holding: null, tried: null, rests: 0, going: null, inFor: 0, guardUp: false, guardFor: 0, ropeSide: 0, pivotAt: 0, rehearse: !!(o && o.rehearse) };
+  return { sheet, k: body(sheet), plan: plan || PLANS.steady, rest: 1, burst: [], next: 0, circle: 1, circleFor: 1.5, answer: null, seen: null, hold: 0, mem: memory(), used: null, holding: null, tried: null, rests: 0, going: null, inFor: 0, outFor: 0, guardUp: false, guardFor: 0, ropeSide: 0, pivotAt: 0, rehearse: !!(o && o.rehearse) };
 }
 
 export function think(brain, bout, who, dt) {
@@ -185,10 +208,11 @@ export function think(brain, bout, who, dt) {
     sense = Math.min(1, k.patience),
     // (and a hurt one throws less, stands further off and covers up; one still nearly whole is a little bolder: HURT)
     health = hurtOf(me),
-    eager = plan.eager * (1 - sense * 0.6 * (1 - fresh)) * hurtEager(health),
+    eager = plan.eager * keener(me).eager * (1 - sense * 0.6 * (1 - fresh)) * hurtEager(health),
     range = plan.range + sense * 0.35 * (1 - fresh);
   brain.rest -= dt;
   brain.next -= dt;
+  brain.outFor -= dt;
   brain.circleFor -= dt;
   if (brain.circleFor <= 0) {
     brain.circle = [-1, 0, 0, 1][Math.floor(random(bout) * 4)];
@@ -269,7 +293,7 @@ export function think(brain, bout, who, dt) {
       Object.assign(input, press);
       brain.next = next ?? 0.3;
     }
-    if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * (1 + (1 - fresh) * sense)), brain.rests++;
+    if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * keener(me).rest * (1 + (1 - fresh) * sense)), brain.rests++, (brain.outFor = ATTACK.outFor);
     return input;
   }
   /* ---- going in from outside, a technique's (techniques.mjs enter: the leaping hook), in place of walking in to start a
@@ -282,24 +306,26 @@ export function think(brain, bout, who, dt) {
       brain.inFor = 0;
       brain.burst = go.after.slice();
       brain.next = 0;
-      if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * (1 + (1 - fresh) * sense)), brain.rests++;
+      if (!brain.burst.length) (brain.rest = (plan.rest[0] + random(bout) * (plan.rest[1] - plan.rest[0])) * keener(me).rest * (1 + (1 - fresh) * sense)), brain.rests++, (brain.outFor = ATTACK.outFor);
       return input;
     }
   }
   // ---- ready for his next combination: whether he goes for it (once each time he is ready), and then in to start it
   if (!brain.burst.length && brain.rest <= 0 && brain.inFor <= 0 && !me.action && me.stun <= 0) {
     if (random(bout) < eager) brain.inFor = SPACE.go;
-    else brain.rest = 0.3 + random(bout) * 0.5;
+    else brain.rest = ATTACK.again[0] + random(bout) * (ATTACK.again[1] - ATTACK.again[0]);
   }
   if (brain.inFor > 0 && (brain.inFor -= dt) <= 0) brain.rest = 0.55; // (he could not get in: he waits, and tries again)
   /* ---- footwork: in to start it, or out to wait at his distance (SPACE), and round; the ropes allowed for (ROPES). In the
      middle of his combination, between its punches, he stays in for the rest of it (inIt): out to wait only once it is over
      (walking back out between them, a third of the time, the cross and the hook after the jab were thrown going away and
-     fell short: the fix round of 2026-11-28, package H) */
+     fell short: the fix round of 2026-11-28, package H). Just after it, out to his distance, not short of it (ATTACK.out) */
   const goingIn = brain.inFor > 0,
     inIt = goingIn || brain.burst.length > 0,
-    want = inIt ? Math.min(range, SPACE.step) : (range < SPACE.inside ? range : Math.max(range, SPACE.wait)) + HURT.range * health.hurt;
-  Object.assign(input, footwork(bout, who, brain, want, plan.circle, inIt, brain.burst.length ? Math.min(want, SPACE.held) : undefined));
+    want = inIt ? Math.min(range, SPACE.step) : (range < SPACE.inside ? range : Math.max(range, SPACE.wait)) + HURT.range * health.hurt,
+    leaving = !inIt && brain.outFor > 0 && range >= SPACE.inside && far < want - ATTACK.out;
+  if (!leaving) brain.outFor = 0;
+  Object.assign(input, footwork(bout, who, brain, want, plan.circle, inIt, brain.burst.length ? Math.min(want, SPACE.held) : leaving ? want - ATTACK.out : undefined));
   /* a boxer who has been told to defend, or is getting his breath, or is hurt, keeps his hands up while he waits: up, or down,
      for a while at a time (a guard put up and taken down again every moment is fresh every moment: bout.mjs coverAge) */
   const keep = Math.min(0.9, (plan.guard > 1.25 ? 0.5 : 0) + HURT.cover * health.hurt);

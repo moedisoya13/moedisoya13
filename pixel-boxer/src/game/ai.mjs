@@ -9,7 +9,7 @@ import { MOVES } from '../anim/moves.mjs';
 import { random, incoming } from './bout.mjs';
 import { TECHNIQUES, memory, observe, situation, answerOf, counterOf, openingOf, comboOf, goingOf, bodyOf, enterOf } from './techniques.mjs';
 // (his feet, his health and the ropes, the way a boxer's head has them: brain.mjs)
-import { SPACE, HURT, hurtOf, hurtEager, footwork, finishing, leapTied } from './brain.mjs';
+import { SPACE, ATTACK, keener, HURT, hurtOf, hurtEager, footwork, finishing, leapTied } from './brain.mjs';
 
 export const LEVELS = {
   novice: { guard: 0.25, parry: 0.1, slip: 0.1, eager: 0.45, counter: 0.5, iq: 0.25, rest: [0.9, 1.7], bursts: [['jab'], ['jab', 'jab'], ['power'], ['jab', 'power']] },
@@ -19,7 +19,7 @@ export const LEVELS = {
 const RANGE = 1.0;
 
 export function createRival(level, o) {
-  return { level: LEVELS[level] || LEVELS.contender, rest: 1, burst: [], next: 0, circle: 1, circleFor: 1.5, answer: null, seen: null, hold: 0, mem: memory(), used: null, holding: null, tried: null, rests: 0, going: null, inFor: 0, guardUp: false, guardFor: 0, ropeSide: 0, pivotAt: 0, rehearse: !!(o && o.rehearse) };
+  return { level: LEVELS[level] || LEVELS.contender, rest: 1, burst: [], next: 0, circle: 1, circleFor: 1.5, answer: null, seen: null, hold: 0, mem: memory(), used: null, holding: null, tried: null, rests: 0, going: null, inFor: 0, outFor: 0, guardUp: false, guardFor: 0, ropeSide: 0, pivotAt: 0, rehearse: !!(o && o.rehearse) };
 }
 
 export function think(rival, bout, dt) {
@@ -35,6 +35,7 @@ export function think(rival, bout, dt) {
     across = [to[1], -to[0]];
   rival.rest -= dt;
   rival.next -= dt;
+  rival.outFor -= dt;
   rival.circleFor -= dt;
   if (rival.circleFor <= 0) {
     rival.circle = [-1, 0, 0, 1][Math.floor(random(bout) * 4)];
@@ -101,7 +102,7 @@ export function think(rival, bout, dt) {
       Object.assign(input, press);
       rival.next = next ?? 0.3;
     }
-    if (!rival.burst.length) (rival.rest = L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])), rival.rests++;
+    if (!rival.burst.length) (rival.rest = (L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])) * keener(me).rest), rival.rests++, (rival.outFor = ATTACK.outFor);
     return input;
   }
   // (going in from outside, a technique's, as a boxer's head does it: brain.mjs, techniques.mjs enter)
@@ -112,23 +113,27 @@ export function think(rival, bout, dt) {
       rival.inFor = 0;
       rival.burst = go.after.slice();
       rival.next = 0;
-      if (!rival.burst.length) (rival.rest = L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])), rival.rests++;
+      if (!rival.burst.length) (rival.rest = (L.rest[0] + random(bout) * (L.rest[1] - L.rest[0])) * keener(me).rest), rival.rests++, (rival.outFor = ATTACK.outFor);
       return input;
     }
   }
   // ready for his next burst: whether he goes for it (once each time he is ready; less when he is hurt), and then in to start it
   const health = hurtOf(me);
   if (!rival.burst.length && rival.rest <= 0 && rival.inFor <= 0 && !me.action && me.stun <= 0) {
-    if (random(bout) < L.eager * hurtEager(health)) rival.inFor = SPACE.go;
-    else rival.rest = 0.3 + random(bout) * 0.5;
+    if (random(bout) < L.eager * keener(me).eager * hurtEager(health)) rival.inFor = SPACE.go;
+    else rival.rest = ATTACK.again[0] + random(bout) * (ATTACK.again[1] - ATTACK.again[0]);
   }
   if (rival.inFor > 0 && (rival.inFor -= dt) <= 0) rival.rest = 0.55;
   // footwork: in to start it, or out to wait just outside his jab (brain.mjs SPACE), and round; the ropes allowed for
   // (he circles slowly: the camera swings with the pair of them, and the player's stick is the camera's); in the middle of a
-  // burst he stays in for the rest of it, as a boxer's head does (brain.mjs)
+  // burst he stays in for the rest of it, and just after it steps back out to his distance, as a boxer's head does (brain.mjs
+  // ATTACK); how eager he is and how long he rests, his level's, as ATTACK has them
   const goingIn = rival.inFor > 0,
-    inIt = goingIn || rival.burst.length > 0;
-  Object.assign(input, footwork(bout, 1, rival, inIt ? SPACE.step : Math.max(RANGE, SPACE.wait) + HURT.range * health.hurt, 0.2, inIt, rival.burst.length ? SPACE.held : undefined));
+    inIt = goingIn || rival.burst.length > 0,
+    want = inIt ? SPACE.step : Math.max(RANGE, SPACE.wait) + HURT.range * health.hurt,
+    leaving = !inIt && rival.outFor > 0 && far < want - ATTACK.out;
+  if (!leaving) rival.outFor = 0;
+  Object.assign(input, footwork(bout, 1, rival, want, 0.2, inIt, rival.burst.length ? SPACE.held : leaving ? want - ATTACK.out : undefined));
   // (hurt, he keeps his hands up while he waits, for a while at a time)
   if (health.hurt > 0 && !rival.burst.length) {
     if ((rival.guardFor -= dt) <= 0) (rival.guardUp = random(bout) < HURT.cover * health.hurt), (rival.guardFor = 0.35 + random(bout) * 0.5);

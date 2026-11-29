@@ -1062,13 +1062,14 @@ test('taunts: a jab out of a taunt begun right up close is thrown with an arm th
   assert.deepEqual(bad, []);
 });
 /* And in real bouts, the dice choosing when, where and which (game/match.mjs: eight seeds, a great dirty fighter against
-   a legend, a minute each; every taunt a glove went into the other man in, before it was given room, was in this
-   pairing): no taunting glove is inside the other man's head or trunk in any frame; and past a taunt's first 0.07 s (a
+   a legend, two minutes each; every taunt a glove went into the other man in, before it was given room, was in this
+   pairing; a minute each until the fix round 3's package O2, 2026-11-28, which lets a show-off's dice taunt no more than
+   once in 30 s, "도발 발동이 너무 잦습니다": a minute each then gave 26 taunts, too few for the thirty asked of them): no taunting glove is inside the other man's head or trunk in any frame; and past a taunt's first 0.07 s (a
    taunt begins from wherever his hands were: its first four frames are the way out of that), away from a blow (a frame
    held at one, and the four after it), no glove's velocity changes by more than the audit's JUMP in a frame, as his
    chest sees it: a hand is not thrown about in the middle of a taunt. (Only this pairing is fought here: it takes some
-   25 seconds, and the other two, 4암 against 4암 and 5암 against 5암, as long again each. They were fought by hand over
-   the same eight seeds on 2026-11-23, as the taunts stand in this file's tree: 193 taunts in the 24 bouts, none inside
+   25 seconds a minute of bouts, and the other two, 4암 against 4암 and 5암 against 5암, as long again each. They were fought by hand over
+   the same eight seeds, a minute each, on 2026-11-23, as the taunts stand in this file's tree: 193 taunts in the 24 bouts, none inside
    him, the nearest a beckon's glove 7.0 cm off him and a chin-out's 9.4 in its first frame, a shrug's 13.7; and no
    glove thrown past JUMP in the middle of one.) */
 test('taunts: in seeded bouts no taunting glove goes into the other man, nor is thrown about in the middle of a taunt', () => {
@@ -1076,11 +1077,11 @@ test('taunts: in seeded bouts no taunting glove goes into the other man, nor is 
     seen = {},
     was = [null, null];
   for (const seed of [11, 23, 37, 41, 53, 67, 79, 97]) {
-    const m = createMatch({ seed, skills: [{ all: '4a' }, { all: '5a' }], rounds: 1, roundTime: 60 });
+    const m = createMatch({ seed, skills: [{ all: '4a' }, { all: '5a' }], rounds: 1, roundTime: 120 });
     let prev = [null, null],
       prev2 = [null, null],
       blow = [-99, -99];
-    for (let i = 0; m.phase === 'fight' && i < 70 * 60; i++) {
+    for (let i = 0; m.phase === 'fight' && i < 130 * 60; i++) {
       stepMatch(m, DT);
       for (const e of m.bout.events) if (e.type === 'hit' || e.type === 'block' || e.type === 'parry') (blow[e.on] = i), (blow[e.who] = i);
       const held = m.bout.stop > 0,

@@ -1004,8 +1004,8 @@ function decide(bout, f, input, dt, who) {
         begin(f, what, plan(f, bout.fighters[1 - who], what, dir), bout);
         bout.events.push({ type: what, who });
         // (a show-off's last hop may be a taunt: his dice, in a real bout)
-        const p = tauntChance(f, 'hop');
-        if (p && f.luck() < p) f.action.taunt = TAUNTS.hop[Math.floor(f.luck() * TAUNTS.hop.length)];
+        const p = tauntChance(bout, f, 'hop');
+        if (p && f.luck() < p) (f.action.taunt = TAUNTS.hop[Math.floor(f.luck() * TAUNTS.hop.length)]), (f.action.dice = true);
       } else if (what === 'wave') {
         // (the wave: round the other man to the side asked, kept on, or taken up again after a jab out of it; not into the ropes)
         const side = f.wave ? f.wave.side : dir === -1 ? -1 : 1;
@@ -1334,7 +1334,7 @@ function advance(bout, f, dt, who) {
           d = other.defence;
         if (d && d.kind === 'evade' && d.of === f.action.id && d.event === null) {
           // (a show-off who has made it miss may shrug at him once he is out of it: his dice)
-          const p = tauntChance(other, 'evade');
+          const p = tauntChance(bout, other, 'evade');
           if (p && other.luck() < p) other.tauntNext = 'shrug';
           d.event = e;
           d.margin = e.margin;
@@ -1366,7 +1366,7 @@ function advance(bout, f, dt, who) {
     // (the wave is over once its last wave has come up and his hands are back: anim/clean.mjs)
     const a = f.animator.wave;
     if (a && a.done) (f.action = null), (f.wave = null);
-  } else if (f.action.taunt && f.action.t >= move.dur - TAUNT.hop) {
+  } else if (f.action.taunt && f.action.t >= move.dur - TAUNT.hop && !(f.action.dice && tauntedSince(bout, f))) {
     // (the last hop moving away, a show-off's taunt instead of his guard coming back)
     taunt(bout, f, who, f.action.taunt);
   } else if (f.action.t >= move.dur * (f.action.long || 1) + (f.action.name === 'dash' && f.action.level ? f.action.level.dash.extra : 0)) {
@@ -1739,30 +1739,34 @@ function follow(bout, f, who, dt) {
    moment he does anything. In a real bout his dice throw for one (his grade's chances, skill.mjs: stance.show.taunt): standing
    doing nothing, once every `every` half beats of his feet (one of `idle`); just after a punch has missed him (a shrug, once
    he is out of the way); just after one under `light` newton-seconds has landed (a tap of the chin, once he has got over
-   it); and on the last hop moving away (one of `hop`, over the last `hop` seconds of it). A script names one ('taunt'). */
-const TAUNT = { every: 16, light: 30, hop: 0.2 };
+   it); and on the last hop moving away (one of `hop`, over the last `hop` seconds of it). His dice throw for none, and one
+   they have thrown for is let go, within `again` seconds of the last taunt he began (the user's memo of 2026-11-28: "도발
+   발동이 너무 잦습니다"; package O2). A script names one ('taunt'). */
+const TAUNT = { every: 16, light: 30, hop: 0.2, again: 30 };
 const TAUNTS = { idle: ['beckon', 'chinOut', 'wind'], hop: ['beckon', 'wind'] };
-const tauntChance = (f, when) => {
+const tauntedSince = (bout, f) => bout.t - (f.tauntedAt ?? -Infinity) < TAUNT.again;
+const tauntChance = (bout, f, when) => {
   const show = f.vary && f.luck && levelOf(f.skills, 'stance').stance.show;
-  return show ? show.taunt[when] : 0;
+  return show && !tauntedSince(bout, f) ? show.taunt[when] : 0;
 };
 function taunt(bout, f, who, name) {
   const show = levelOf(f.skills, 'stance').stance.show;
   if (!show || !MOVES[name] || !MOVES[name].taunt) return;
   begin(f, name, { long: show.long, size: show.size }, bout);
   f.tauntNext = null;
+  f.tauntedAt = bout.t;
   bout.events.push({ type: 'taunt', name, who });
 }
 // (between actions: one his dice have queued, or one standing still every so many half beats)
 function idleTaunt(bout, f, who, input) {
   if (f.down || f.stun > 0 || f.action || f.cover || f.legsGone || pressOf(input) || input.cover) return;
-  if (f.tauntNext) return taunt(bout, f, who, f.tauntNext);
+  if (f.tauntNext) return tauntedSince(bout, f) ? void (f.tauntNext = null) : taunt(bout, f, who, f.tauntNext);
   const r = f.animator.rhythm,
     k = Math.floor(r.halves / TAUNT.every);
   if (f.tauntAt === undefined) f.tauntAt = k;
   if (k === f.tauntAt) return;
   f.tauntAt = k;
-  const p = tauntChance(f, 'idle');
+  const p = tauntChance(bout, f, 'idle');
   if (p && Math.hypot(f.vx, f.vz) < 0.2 && f.luck() < p) taunt(bout, f, who, TAUNTS.idle[Math.floor(f.luck() * TAUNTS.idle.length)]);
 }
 
@@ -2109,7 +2113,7 @@ function strike(bout, f, other, who, dt) {
   other.animator.strike(Object.assign({ J: Math.min(worth, 110), dir: felt.dir, stun: other.stun, hp: other.hp }, fold && Object.assign(fold, { low: guard.low })));
   // (a show-off hit lightly may tap his chin at him once he has got over it: his dice)
   if (worth < TAUNT.light && other.hp > 0) {
-    const p = tauntChance(other, 'hit');
+    const p = tauntChance(bout, other, 'hit');
     if (p && other.luck() < p) other.tauntNext = 'tapChin';
   }
   bout.stop = Math.min(RULES.stop[1], stop * (counter ? 1.5 : 1));

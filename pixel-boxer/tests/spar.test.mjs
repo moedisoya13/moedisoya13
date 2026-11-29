@@ -155,6 +155,19 @@ test('every round ends in its first knockdown, by a power punch, within the roun
   assert.ok(ROUNDS.filter(r => r.plan.ko.at >= 35 && r.plan.ko.at <= 75).length >= ROUNDS.length - 2, ROUNDS.map(r => r.plan.ko.at).join(' '));
 });
 
+/* The Tyson shift only late in the round: from 0.9 of the target time, as the liver hook (the user's answer of 2026-11-28 to
+   the card spar-shift-early: "끝 무렵에만"; the fix round's package O2). Before, at a guard held up 0.3 s too, from the first
+   second: seed 2 (4명 against 5명, drawn anew by the two-grades rule, package J) was over at 3.02 s, a shift's body hook to
+   the liver at 173 N·s. Seed 2 and the rounds above; how seeds draw their men is as it was. */
+test('the Tyson shift comes only late in the round, as the liver hook: seed 2 is no longer over in three seconds', () => {
+  const two = planOf(2),
+    rounds = [...ROUNDS, { seed: 2, plan: two, played: replayOf(two) }];
+  assert.deepEqual(two.men.map(m => m.grade), ['4m', '5m']);
+  for (const { seed, plan, played } of rounds)
+    for (const { k, e } of played.events) if (e.type === 'shift' && k <= plan.ko.step) assert.ok(k / 60 > plan.target * 0.9, `#${seed}: a shift at ${(k / 60).toFixed(2)} s, the target ${plan.target} s`);
+  assert.ok(two.ko.at >= 20, `#2: down at ${two.ko.at} s (${two.ko.name})`);
+});
+
 test('no man does anything his grade or his loadout does not have', () => {
   for (const { seed, plan, check } of ROUNDS) {
     assert.deepEqual(check.graded, [], `#${seed}`);
@@ -201,35 +214,9 @@ test('the artifact tool builds the page with its worker, its outfits and a build
   assert.doesNotMatch(readFileSync(path.join(root, 'spar.html'), 'utf8'), /name="build"/);
 });
 
-/* A show-off's taunts are seen (look 2026-11-26 spar-1: 43 of 44 ended on their first frame or two, his feet walking him out
-   of them while the lane counted each as an action): his feet stand while he taunts, so a taunt goes on until it is over or
-   something takes him out of it (a punch coming, a blow); never his own walking. On the look's two rounds (4암 in both). */
-test('a taunt is not walked out of: the show-off\'s feet stand for it', () => {
-  let n = 0,
-    walked = 0,
-    short = 0;
-  for (const seed of [13, 16]) {
-    const plan = planOf(seed),
-      on = [null, null];
-    replayOf(plan, (bout, k) => {
-      if (k >= plan.ko.step) return;
-      bout.fighters.forEach((f, i) => {
-        const t = f.action && MOVES[f.action.name].taunt ? f.action : null;
-        if (t && (!on[i] || on[i].a !== t)) (on[i] = { a: t, n: 0 }), n++;
-        if (t) on[i].n++;
-        else if (on[i]) {
-          const inp = plan.inputs[k][i] || {};
-          if (Math.hypot(...(inp.move || [0, 0])) > 0.3 && !inp.cover) walked++;
-          if (on[i].n <= 2) short++;
-          on[i] = null;
-        }
-      });
-    });
-  }
-  assert.ok(n >= 10, `${n} taunts in the two rounds`);
-  assert.equal(walked, 0, `${walked} of ${n} taunts ended by his walking`);
-  assert.ok(short <= n * 0.1, `${short} of ${n} taunts over within 2 frames`);
-});
+/* (A show-off's taunts are seen, not walked out of (look 2026-11-26 spar-1): tests/taunt.test.mjs, on the look's two rounds,
+   seeds 13 and 16, and that file's twenty, the same three checks: with fewer taunts (the fix round of 2026-11-28, package O2:
+   "도발 발동이 너무 잦습니다") the two rounds alone no longer have the ten taunts it asks for.) */
 
 // (the lanes' colours are all in the legend over them: a taunt's too)
 test('the legend over the lanes names every colour they use', () => {

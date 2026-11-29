@@ -69,7 +69,9 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
      gap        the most grades (1..5: LEVEL[lv].grade) the two men may be apart; a pair further apart is drawn again
      tail       seconds the bout goes on after the knockdown (his fall)
      tilt       degrees the line between them may lie off the picture's width before they walk it back round (the camera
-                does not turn: src/spar.mjs) */
+                does not turn: src/spar.mjs)
+     taunt      seconds (the bout's) a show-off lets go by after a taunt of his before he may taunt again (the user's memo of 2026-11-28:
+                "도발 발동이 너무 잦습니다"; package O2) */
 export const SPAR = {
   target: [46, 60],
   late: 5,
@@ -80,25 +82,27 @@ export const SPAR = {
   gap: 2,
   power: POWER,
   tail: 4,
-  tilt: 36
+  tilt: 36,
+  taunt: 30
 };
 
 /* How each grade spars. read: how often he does something about a punch he knows is coming; answers: how (the shares of a parry, the guard and getting out of the way, as the
    engine's heads have them: 1 in all); counter: how often he takes an opening; power: the share of his attacks led by a
    power punch; combo: of his attacks that are more than one punch; the weights of what he starts when nothing is coming
    (attack, head: his head moved with no punch coming, cover: the guard put up, feet); reads: he stops a combination when a
-   punch of it misses; show: a show-off's taunts and tricks (4암, 5암), so that he taunts about 5% of the round (the user,
-   2026-11-28: "도발은 5% 수준으로"; 0.12 had him taunting 18% of it once a taunt ran to its end; far off, where little else
-   is picked, it is twice that, and so it does not go down in proportion: tests/taunt.test.mjs); iq: his sense, as a
-   technique reads it. */
+   punch of it misses; show: a show-off's taunts and tricks (4암, 5암), so that he taunts about 2% of the round and no more
+   than 3% (the user, 2026-11-28: "도발은 5% 수준으로", then "도발 발동이 너무 잦습니다"; 0.12 had him taunting 18% of it
+   once a taunt ran to its end, 0.013 about 5%; far off, where little else is picked, it is twice that, and so it does not
+   go down in proportion; and never again within SPAR.taunt seconds: tests/taunt.test.mjs); iq: his sense, as a technique
+   reads it. */
 const STYLE = {
   1: { read: 0.4, answers: [['parry', 0.05], ['guard', 0.5], ['slip', 0.45]], counter: 0.2, power: 0.4, combo: 0.3, attack: 1, head: 0.1, cover: 0.2, feet: 0.3, reads: false, show: 0, iq: 0.2 },
   2: { read: 0.55, answers: [['parry', 0.1], ['guard', 0.4], ['slip', 0.5]], counter: 0.35, power: 0.4, combo: 0.45, attack: 1, head: 0.15, cover: 0.18, feet: 0.32, reads: false, show: 0, iq: 0.35 },
   3: { read: 0.7, answers: [['parry', 0.18], ['guard', 0.24], ['slip', 0.58]], counter: 0.55, power: 0.42, combo: 0.55, attack: 1, head: 0.2, cover: 0.14, feet: 0.36, reads: true, show: 0, iq: 0.5 },
   '4m': { read: 0.8, answers: [['parry', 0.2], ['guard', 0.16], ['slip', 0.64]], counter: 0.7, power: 0.42, combo: 0.6, attack: 1, head: 0.25, cover: 0.12, feet: 0.42, reads: true, show: 0, iq: 0.7 },
-  '4a': { read: 0.76, answers: [['parry', 0.22], ['guard', 0.22], ['slip', 0.56]], counter: 0.7, power: 0.5, combo: 0.6, attack: 1.05, head: 0.2, cover: 0.12, feet: 0.36, reads: true, show: 0.013, iq: 0.7 },
+  '4a': { read: 0.76, answers: [['parry', 0.22], ['guard', 0.22], ['slip', 0.56]], counter: 0.7, power: 0.5, combo: 0.6, attack: 1.05, head: 0.2, cover: 0.12, feet: 0.36, reads: true, show: 0.004, iq: 0.7 },
   '5m': { read: 0.88, answers: [['parry', 0.22], ['guard', 0.1], ['slip', 0.68]], counter: 0.85, power: 0.42, combo: 0.65, attack: 1, head: 0.28, cover: 0.1, feet: 0.44, reads: true, show: 0, iq: 0.9 },
-  '5a': { read: 0.84, answers: [['parry', 0.25], ['guard', 0.15], ['slip', 0.6]], counter: 0.85, power: 0.52, combo: 0.65, attack: 1.05, head: 0.22, cover: 0.1, feet: 0.38, reads: true, show: 0.013, iq: 0.9 }
+  '5a': { read: 0.84, answers: [['parry', 0.25], ['guard', 0.15], ['slip', 0.6]], counter: 0.85, power: 0.52, combo: 0.65, attack: 1.05, head: 0.22, cover: 0.1, feet: 0.38, reads: true, show: 0.004, iq: 0.9 }
 };
 const EVADE = ['slip', 'duck', 'roll', 'pull'];
 const TAUNTS = ['beckon', 'chinOut', 'wind'];
@@ -161,7 +165,7 @@ function createMind(i, man, rng) {
     pause: 0,
     hold: 0, holding: null, seen: null, answer: null,
     step: null, steps: 0, stepAt: 0, lastStep: null, wave: null, circle: rng() < 0.5 ? 1 : -1, range: 1.05, rangeFor: 0,
-    tried: null, triedBy: null, triedKept: null, triedOpen: null, lastKind: null, threat: null, pressed: null, waiting: -9,
+    tried: null, triedBy: null, triedKept: null, triedOpen: null, lastKind: null, threat: null, pressed: null, waiting: -9, taunted: -Infinity,
     // (what a technique's own reading needs of a head: game/techniques.mjs situation)
     mem: memory(), used: null, rest: 0, rests: 0, going: null, rehearse: false
   };
@@ -238,8 +242,10 @@ function attackOf(m, me, him, far, band, steer) {
     add(tricks.has('flicker') ? 0.25 : 0, [{ press: { jab: 'flicker' } }, { press: { jab: 'flicker' } }, { press: { jab: 'flicker' } }]);
     add(tricks.has('thumb') ? 0.06 : 0, [{ press: { jab: 'thumb' } }]);
     add(tricks.has('pawDown') && him.cover && him.coverAge > 0.2 ? 0.8 : 0, [{ press: { power: 'pawDown' } }]);
-    // (the Tyson shift: its body hook is to the liver, so only late in the round, or at a guard held up)
-    add(has(me, 'shift') && far >= 0.9 && far <= 1.05 && me.stamina / me.k.staminaMax >= 0.45 && (steer.late || (him.cover && him.coverAge > 0.3)) ? 1.2 : 0, [{ press: { power: true, tech: 'shift' } }]);
+    /* (the Tyson shift: its body hook is to the liver, so only late in the round, from 0.9 of the target time as the liver
+       hook is (the user's answer of 2026-11-28 to the card spar-shift-early: "끝 무렵에만"; before, at a guard held up 0.3 s
+       too, and seed 2's round was over in 3.02 s, package J) */
+    add(has(me, 'shift') && far >= 0.9 && far <= 1.05 && me.stamina / me.k.staminaMax >= 0.45 && steer.late ? 1.2 : 0, [{ press: { power: true, tech: 'shift' } }]);
   } else if (band === 1) {
     add(power, one('hook'));
     add(power * 0.8, one('upper'));
@@ -388,6 +394,8 @@ function think(m, his, bout, k, steer) {
       // man do that and nothing else)
       m.hold = rng() < clamp(0.15 + 0.5 * st.read * steer.guard[i], 0.05, 0.9) ? F(RULES.stun[0] + worthOf(e) * RULES.stun[1] + 0.25 + 0.35 * rng()) : 0;
     } else if (e.type === 'whiff' && e.who === i && st.reads) m.queue.length = 0;
+    // (when his last taunt began, the bout's time, which stands still while a blow is held: SPAR.taunt)
+    else if (e.type === 'taunt' && e.who === i) m.taunted = bout.t;
   }
   const dx = him.x - me.x,
     dz = him.z - me.z,
@@ -527,8 +535,9 @@ function think(m, his, bout, k, steer) {
 
   // ---- an opening: taken as often as his grade takes one (each rolled for once)
   const counter = clamp(st.counter * (0.6 + 0.4 * steer.press[i]), 0, 0.95),
-    // (a technique's counter for the body is its liver hook: kept for late in the round, when a knockdown may come)
-    late = press => (press.body && !steer.late ? Object.assign({}, press, { body: false }) : press);
+    /* (a technique's counter for the body is its liver hook: kept for late in the round, when a knockdown may come; and so is
+       the shift out of the shell, whose body hook is to the liver: before then, the shell's own counter) */
+    late = press => (steer.late ? press : press.tech === 'shift' ? Object.assign({}, press, { tech: 'shell' }) : press.body ? Object.assign({}, press, { body: false }) : press);
   if (me.counter > 0 && far < MOVES.cross.reach) {
     const key = me.parried ? me.parried.at : -1;
     if (m.triedOpen !== key) {
@@ -608,7 +617,7 @@ function think(m, his, bout, k, steer) {
         [band <= 3 && !fin ? (st.cover * (tired ? 2 : 1) * again('cover') * (band === 3 ? 0.7 : 1)) / press : band === 4 ? 0.05 : 0, 'cover'],
         // (the engine's own footwork takes all of him for its time: less of it, and not while the other man is in his)
         [band <= 3 ? st.feet * 0.6 * (band === 0 ? 2 : 1) * (tired ? 1.5 : 1) * again('feet') * (fin ? 0.3 : 1) * (him.action && !punching(him) ? 0.15 : 1) : 0, 'feet'],
-        [st.show && band >= 2 && !fin ? st.show * (band >= 3 ? 2 : 1) * again('show') : 0, 'show'],
+        [st.show && band >= 2 && !fin && bout.t - m.taunted >= SPAR.taunt ? st.show * (band >= 3 ? 2 : 1) * again('show') : 0, 'show'],
         [has(me, 'wave') && band >= 2 && band <= 3 && edge > 0.9 && !fin ? 0.07 * again('feet') : 0, 'wave']
       ]);
     if (what === 'attack') {
@@ -646,6 +655,7 @@ function think(m, his, bout, k, steer) {
       // (a taunt is over the moment he does anything else: nothing else for as long as it takes)
       m.queue = [{ press: { taunt: TAUNTS[Math.floor(rng() * TAUNTS.length)] }, kind: 'show' }];
       m.pause = k + 8;
+      m.taunted = bout.t;
     } else if (what === 'wave') {
       m.wave = { side: m.circle || 1, until: k + F(0.8 + 0.7 * rng()), jab: rng() < 0.6 ? k + F(0.4 + 0.3 * rng()) : -1 };
       Object.assign(c, { away: 'wave', side: m.wave.side });

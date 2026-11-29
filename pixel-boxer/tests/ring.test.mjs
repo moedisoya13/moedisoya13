@@ -253,3 +253,34 @@ test("brain: at a hurt man he goes for the head: his combinations' punches are n
   assert.ok(whole.body / whole.punches > 0.1, `at a whole man ${whole.body} of ${whole.punches} to the body`);
   assert.ok(hurt.body / hurt.punches < (0.5 * whole.body) / whole.punches, `at a hurt man ${hurt.body} of ${hurt.punches} to the body, at a whole one ${whole.body} of ${whole.punches}`);
 });
+
+test('brain: more often in, and back out after it: an attack more often, and out of the jab again after each combination', () => {
+  /* (the fix round 3's package O2, 2026-11-28: "더 공격적으로", with the memo before it kept, "거리를 재고 유지하면서 주고
+     받도록"; brain.mjs ATTACK. The same two seeds and plans as the distance test above, chosen before the fix. An attack
+     start is a punch with none of his own in the 0.6 s before; after each of his combinations, whether within 0.8 s the two
+     of them are 1.15 m apart or more, out of the jab. Before: an attack every 1.81 s a man, back out after 66% of them, and
+     within 0.9 m 3.3% of the time; after: 1.46 s, 95%, 3.2%) */
+  let n = 0,
+    starts = 0,
+    combinations = 0,
+    out = 0;
+  for (const seed of [1000, 8919]) {
+    const m = createMatch({ seed, rounds: 1, roundTime: 40 }),
+      last = [-9, -9],
+      rests = [0, 0],
+      watch = [];
+    while (m.phase !== 'over') {
+      stepMatch(m, DT);
+      const t = m.bout.t,
+        [a, b] = m.bout.fighters,
+        far = Math.hypot(a.x - b.x, a.z - b.z);
+      for (const e of m.events) if (e.type === 'punch') (t - last[e.who] > 0.6 && starts++), (last[e.who] = t);
+      m.brains.forEach((brain, w) => brain.rests > rests[w] && ((rests[w] = brain.rests), combinations++, watch.push({ until: t + 0.8, done: false })));
+      for (const x of watch) if (!x.done && t <= x.until && far >= 1.15) (x.done = true), out++;
+      if (m.phase === 'fight') n++;
+    }
+  }
+  const every = (2 * n) / 60 / starts;
+  assert.ok(every < 1.65, `an attack every ${every.toFixed(2)} s a man`);
+  assert.ok(combinations > 80 && out / combinations > 0.85, `back out of the jab after ${out} of ${combinations} combinations`);
+});
