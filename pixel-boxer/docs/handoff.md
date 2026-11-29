@@ -61,10 +61,10 @@
 
 | 이름 | 주소 | 현행 | 원본 | 지난 게시 커밋 | 지금 (2026-11-28) |
 |---|---|---|---|---|---|
-| 한 라운드 스파링 | https://claude.ai/artifact/QSaHbvPFewiH2uLYoWD4t1 | v10 | `spar.html`, `src/spar.mjs`, `src/spar/`, `src/mute.mjs` | 0c52470 | 2026-11-28 재게시(수정 라운드 1 · 2와 정리 L까지 모두 반영) |
-| 모션 카탈로그 | https://claude.ai/artifact/GGHUZQ9rFWLoRojwCzaK3N | v45 | `catalog.html`, `src/catalog.mjs` | 0c52470 | 2026-11-28 재게시(수정 라운드 1 · 2와 정리 L까지 모두 반영) |
-| 타격음 오디션 | https://claude.ai/artifact/92ZDBLW3TVC2M3XJ6bwgeQ | v2 | `sfx.html`, `src/sfx.mjs`, `src/mute.mjs` | d887800 | 2026-11-28 재게시(수정 라운드 1 · 2와 정리 L까지 모두 반영) |
-| **미결 카탈로그 (새)** | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v5 | `open.html`, `src/open.mjs`, `src/open.data.mjs`, `src/open.clips.mjs`, `src/open.old.mjs`, `src/open.old.data.mjs`, `docs/ref/open/` | d887800 | 2026-11-28 재게시(수정 라운드 1 · 2와 정리 L까지 모두 반영) |
+| 한 라운드 스파링 | https://claude.ai/artifact/QSaHbvPFewiH2uLYoWD4t1 | v11 | `spar.html`, `src/spar.mjs`, `src/spar/`, `src/mute.mjs` | 95a554b | 2026-11-29 재게시(수정 라운드 3 · N2 · N2b · 카탈로그의 시프트 · 파도 질문까지) |
+| 모션 카탈로그 | https://claude.ai/artifact/GGHUZQ9rFWLoRojwCzaK3N | v46 | `catalog.html`, `src/catalog.mjs` | 95a554b | 2026-11-29 재게시(수정 라운드 3 · N2 · N2b · 카탈로그의 시프트 · 파도 질문까지) |
+| 타격음 오디션 | https://claude.ai/artifact/92ZDBLW3TVC2M3XJ6bwgeQ | v3 | `sfx.html`, `src/sfx.mjs`, `src/mute.mjs` | 95a554b | 2026-11-29 재게시(수정 라운드 3 · N2 · N2b · 카탈로그의 시프트 · 파도 질문까지) |
+| **미결 카탈로그 (새)** | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v6 | `open.html`, `src/open.mjs`, `src/open.data.mjs`, `src/open.clips.mjs`, `src/open.old.mjs`, `src/open.old.data.mjs`, `docs/ref/open/` | 95a554b | 2026-11-29 재게시(수정 라운드 3 · N2 · N2b · 카탈로그의 시프트 · 파도 질문까지) |
 | 미결 카탈로그 (옛) | https://claude.ai/artifact/UEM19aKseUxnixVYkrnAzd | v36 | (파일은 11-28에 지움) | 54592a0 | 파기 승인됨(`del-art-pending-old`). 11-28에 읽으면 404이고 아티팩트 목록에 없음: 지울 것 없음 |
 | 타격 이펙트 시안 | https://claude.ai/artifact/5tZd5Xyp7iiRxCuftpNwL6 | v9 (11-24) | `fxlab.html`, `src/fxlab.mjs` | 37fb302 | 파기 승인됨(`del-art-fxlab`). 11-28에 읽으면 404이고 목록에 없음: 지울 것 없음(파일은 둠) |
 
