@@ -84,7 +84,8 @@ import { asked, has, gradeOf } from './techniques.mjs';
 import { levelOf, CROSS, ROLL, OVER } from '../anim/skill.mjs';
 import { timeline, evadeTime, progress, LOADED, pullWait, pullTo } from '../anim/evade.mjs';
 import { choose, THROWS, PAW, COLLAR, ELBOW } from '../anim/show.mjs';
-import { waveOf, waveTravel, waveTurn, waveBlocked, patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
+import { patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
+import { waveOf, waveTravel, waveTurn, waveBlocked, waveStart, waveView } from '../anim/wave.mjs';
 import { shiftOf, shiftTimes, around, roundOf, spotOf, pathAt } from '../anim/shift.mjs';
 import { leapOf, speedAt, travelled, stopTime } from '../anim/leap.mjs';
 import { dice } from '../anim/stance.mjs';
@@ -1008,11 +1009,13 @@ function crossCounted(action, other) {
 /* The wave from step to step (anim/clean.mjs): held while it is asked for; the ropes in the way he is going are the end of it,
    and so is his lead foot stood on (at once). Gone once he is doing anything that is not the wave or a jab out of it (a
    moment's grace, for the wave to be taken up again as a jab out of it comes home). */
-function holdWave(bout, f, input, who) {
+function holdWave(bout, f, input, who, dt) {
   const w = f.wave,
     on = !!f.action && (f.action.name === 'wave' || !!f.action.wave);
   if (on) w.seen = bout.t;
   else if (bout.t - w.seen > 0.1 + 1e-9) return void (f.wave = null);
+  // (its clock, which his body keeps time by: anim/wave.mjs)
+  w.t += dt;
   w.held = input.away === 'wave';
   w.blocked = waveBlocked(f, bout.fighters[1 - who], RULES.half);
   if (f.pinned > 0 && f.action && f.action.name === 'wave') (f.action = null), (f.wave = null);
@@ -1048,7 +1051,9 @@ function decide(bout, f, input, dt, who) {
   if (pressed) (f.want = pressed), (f.wantAge = 0), (f.wantAt = bout.t);
   // (the pull counter's press is kept for as long as he is still in the sway it is to come out of: anim/evade.mjs PULLED)
   else if (f.want && (f.wantAge += dt) > RULES.buffer && !pullKept(f, bout.t)) f.want = null;
-  if (f.wave) holdWave(bout, f, input, who);
+  // (and the cells the wave is asked for, kept with its press until it is taken: anim/wave.mjs)
+  if (pressed && pressed[0] === 'wave') f.wantCells = input.cells || null;
+  if (f.wave) holdWave(bout, f, input, who, dt);
   if (f.want) {
     // (the wave, asked of a man who does not carry it or whose grade has none, is the circle out: anim/clean.mjs)
     const what = f.want[0] === 'wave' && !wavesAt(f) ? 'hopCircle' : f.want[0],
@@ -1083,12 +1088,14 @@ function decide(bout, f, input, dt, who) {
         const p = tauntChance(bout, f, 'hop');
         if (p && f.luck() < p) (f.action.taunt = TAUNTS.hop[Math.floor(f.luck() * TAUNTS.hop.length)]), (f.action.dice = true);
       } else if (what === 'wave') {
-        // (the wave: round the other man to the side asked, kept on, or taken up again after a jab out of it; not into the ropes)
+        /* (the wave: round the other man to the side asked, as many cells as asked (or as long as it is held), kept on, or
+           taken up again after a jab out of it; not into the ropes: anim/wave.mjs) */
         const side = f.wave ? f.wave.side : dir === -1 ? -1 : 1;
         if (f.wave || !waveBlocked(f, bout.fighters[1 - who], RULES.half, side)) {
-          f.wave = f.wave || { side, v: 0, held: true, blocked: false, seen: bout.t };
+          const again = !!f.wave;
+          f.wave = f.wave || waveStart(side, f.wantCells || null, wavesAt(f), bout.t);
           begin(f, 'wave', { side }, bout);
-          bout.events.push({ type: 'wave', who });
+          bout.events.push({ type: 'wave', who, side: f.wave.side, cells: f.wave.cells, mirror: f.wave.mirror, again: again || undefined });
         }
       } else if (!punch) {
         const [fx, fz] = aheadOf(f);
@@ -1185,8 +1192,9 @@ function decide(bout, f, input, dt, who) {
         if (trick && THROWS[trick]) name = trick === 'pawUp' && inside ? 'upperIn' : THROWS[trick];
         if (name === 'flicker') f.flicks = { n: again ? f.flicks.n + 1 : 1, at: Infinity };
         else if (what === 'jab') f.flicks = null;
-        // (a jab out of the wave goes on with it; a power punch puts an end to it)
-        const fromWave = !!f.wave && what === 'jab' && !!f.action && f.action.name === 'wave';
+        // (a jab out of the wave goes on with it; a power punch puts an end to it, and so does a jab turned side on the other
+        // way, the lead hand the far one then: anim/wave.mjs)
+        const fromWave = !!f.wave && what === 'jab' && !!f.action && f.action.name === 'wave' && !f.wave.mirror;
         if (f.wave && !fromWave) f.wave = null;
         if (shifted && !f.shift) f.shift = shiftBegin(bout, f, other, shifted);
         begin(f, name, { counter: f.counter > 0 || !!fired || !!rollOut || (!!crossing && CROSSING.counter !== 'never'), variant: trick, wave: fromWave || undefined, pulled: pulled || undefined, fired: fired || undefined, shelled: shelled || undefined, shifted: shifted ? true : undefined, rollOut: rollOut ? { t: rollOut.t, roll: rollOut.roll, at: bout.t } : undefined, crossed: crossed || undefined, crossing: crossing ? { of: crossing.id, at: bout.t, go: 0 } : undefined, leaping: leaping || undefined }, bout);
@@ -1372,7 +1380,7 @@ function face(f, other, dt) {
      못 돎"; docs/shift-rework-plan.md §5; within the cell he follows with his body as he did) */
   const pinned = f.stun > 0 && Math.abs(wrap(Math.atan2(other.x - f.x, other.z - f.z) - f.yaw)) > PINNED,
     rate = RULES.turnRate * (pinned ? 0 : punching(f) ? 0.35 : f.stun > 0 ? 0.2 : 1),
-    // (going round him in the wave, his facing is carried round with the line to him: anim/clean.mjs)
+    // (going round him in the wave, his facing is carried round with the line to him: anim/wave.mjs)
     round = f.wave && dt > 0 ? waveTurn(f, other, dt) : 0,
     // (and in the Tyson shift, the turn of the line to him as it takes him round is put on first: he keeps his eyes on him)
     path = f.shift && dt > 0 ? shiftTurn(f, other, dt) : 0;
@@ -1520,8 +1528,8 @@ function viewOf(bout, i) {
       // the leaping hook he is in, if he is (anim/leap.mjs)
       leap: f.leap ? leapView(bout, f) : null,
       shell: f.shell ? { sh: f.shell.sh, t: bout.t - f.shell.at, from: incoming(other) && incoming(other).chain.on[1] && MOVES[incoming(other).name].arm === 'straight' ? MOVES[incoming(other).name].hand : null } : null,
-      // the wave he is in, if he is (anim/clean.mjs): which way round, whether it is still held, his grade's
-      wave: f.wave ? { side: f.wave.side, held: f.wave.held, blocked: f.wave.blocked, level: wavesAt(f) } : null,
+      // the wave he is in, if he is (anim/wave.mjs): which way round, whether it is still held, his grade's, how long, stopped
+      wave: f.wave ? waveView(f, other) : null,
       // knocked down: what of the other man he cannot fall through, in his own terms
       near: f.down && f.place && other.pose ? NEAR.map(([joint, r]) => [mine(f, at(other, joint)), r]) : null
     };

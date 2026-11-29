@@ -48,6 +48,7 @@ import { arrival } from '../anim/animator.mjs';
 import { createChain } from '../phys/chain.mjs';
 import { COMBOS, KNOWS, beatsOf } from '../game/combos.data.mjs';
 import { dice } from '../anim/stance.mjs';
+import { WAVE } from '../anim/wave.mjs';
 import { RING } from '../world/ring.mjs';
 import { watcher, measure, gapsOf, worthOf, POWER, WAY } from './rails.mjs';
 
@@ -594,9 +595,11 @@ function think(m, his, bout, k, steer) {
 
   // ---- the wave, for as long as he means to keep it (a jab out of it on the way)
   if (m.wave) {
-    if (k >= m.wave.until || band === 0 || (me.action && me.action.name !== 'wave' && !punching(me))) m.wave = null;
+    // (and once the bout has had him in it and it is over: so many cells, and not again)
+    if (me.wave) m.wave.begun = true;
+    if (k >= m.wave.until || band === 0 || (me.action && me.action.name !== 'wave' && !punching(me)) || (m.wave.begun && !me.wave)) m.wave = null;
     else {
-      Object.assign(c, { away: 'wave', side: m.wave.side });
+      Object.assign(c, { away: 'wave', side: m.wave.side, cells: m.wave.cells });
       if (k === m.wave.jab && far < MOVES.jab.reach + 0.5) c.jab = true;
       return c;
     }
@@ -658,8 +661,15 @@ function think(m, his, bout, k, steer) {
       m.pause = k + 8;
       m.taunted = bout.t;
     } else if (what === 'wave') {
-      m.wave = { side: m.circle || 1, until: k + F(0.8 + 0.7 * rng()), jab: rng() < 0.6 ? k + F(0.4 + 0.3 * rng()) : -1 };
-      Object.assign(c, { away: 'wave', side: m.wave.side });
+      /* (so many cells round, two seven times in ten and otherwise three, as long as that takes him and half a second more
+         (anim/wave.mjs: round him at his grade's speed, gathered and shed at WAVE.accel); a jab out of it six times in ten, not
+         turned the other way, where his lead hand is the far one and a jab ends it: the dice as many as before) */
+      const side = m.circle || 1,
+        cells = rng() < 0.7 ? 2 : 3,
+        wv = gradeOf(me.skills, 'wave').wave,
+        jab = rng() < 0.6 ? k + F(0.4 + 0.3 * rng()) : -1;
+      m.wave = { side, cells, until: k + F((cells * Math.PI * 1.62) / 4 / (wv ? wv.speed : 1.8) + (wv ? wv.speed : 1.8) / WAVE.accel + 0.5), jab: side < 0 ? -1 : jab };
+      Object.assign(c, { away: 'wave', side: m.wave.side, cells });
       started('feet');
       return c;
     }

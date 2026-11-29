@@ -378,21 +378,31 @@ export const MOVING = [
   { id: 'hopPivot', name: '피봇 아웃', en: 'Pivot out', from: 1.0, press: t => [[t, 'away', 'pivot'], [t, 'side', 1]] },
   { id: 'hopCircle', name: '서클 아웃', en: 'Circle out', from: 1.0, press: t => [[t, 'away', 'circle'], [t, 'side', 1]] }
 ];
-/* The wave (anim/clean.mjs, docs/moves-plan-5.md §4.1), a clean great one's own: 4명 and 5명 only, a card each. He starts at
-   the far end of the other man's reach and is given the wave's value (`away: 'wave'`, round to his left) for WAVE_HOLD of the
-   loop, and then not; the other man stands where he is in an amateur's stance (his head still) and turns to keep him in front
-   of him. The slick back: the same, and the other man, a pro, steps in at him with a jab once he is going (straight at the man going round him for 0.3 s from
-   the moment `jabAt` of the loop, the jab 0.2 s after he sets off: the step jab of tests/clean.test.mjs), and goes back to
-   his spot. Each loop is a fresh bout. */
-export const WAVE_HOLD = [0.3, 5.0];
+/* The wave (anim/wave.mjs, docs/wave-rework-plan.md §8.3; first docs/moves-plan-5.md §4.1), a clean great one's own: 4명 and
+   5명 only, a card each. He starts at the far end of the other man's reach and is asked for the wave once, at WAVE_AT of the
+   loop, as his head asks for it (`{ away: 'wave', side, cells }`): so many cells round to the side asked (+1 his back first,
+   round to his own left; -1 turned side on the other way, mirrored), and then he stops and squares up; the other man stands
+   where he is in an amateur's stance (his head still) and turns to keep him in front of him. The slick back: the same, and the
+   other man, a pro, steps in at him with a jab once he is going (straight at the man going round him for 0.3 s from the
+   moment `jabAt` of the loop, the jab 0.2 s after he sets off: the step jab of tests/clean.test.mjs), and goes back to his
+   spot (four cells, not the plan's three, so that he is still going round when it gets there: with three a 4명 was slowing
+   to his stop as it came, and a 5명 had stopped at 2.2 s).
+   The other way: two cells turned the other way. Out of the corner: he stands in it (`at`, 30 and 70 cm off the ropes), the
+   other man a metre in front of him across it (`him`), and he goes four cells the way that is open (the other is the ropes). Each loop is a fresh
+   bout. */
+export const WAVE_AT = 0.3;
 const WAVE_FROM = 1.62;
 export const WAVE_ROWS = [
-  { id: 'wave', name: '파도', en: 'The wave', loop: 6 },
-  { id: 'slick', name: '파도 · 슬릭백', en: 'The wave, slick back', loop: 3.2, jabAt: 2.0 }
+  { id: 'wave', name: '파도', en: 'The wave', loop: 4, side: 1, cells: 3 },
+  { id: 'slick', name: '파도 · 슬릭백', en: 'The wave, slick back', loop: 3.6, jabAt: 2.0, side: 1, cells: 4 },
+  { id: 'waveOther', name: '파도 · 반대쪽', en: 'The wave, the other way', loop: 3, side: -1, cells: 2 },
+  { id: 'waveCorner', name: '파도 · 코너에서', en: 'The wave, out of the corner', loop: 4.2, side: 1, cells: 4, at: [-2.25, -1.85], him: [-1.543, -1.143] }
 ];
 // (a card of its own each time it is asked for: the slick back's step in reads the bout the card is fighting, kept with it)
 export function waveCard(row, lv) {
   let bout = null;
+  const home = row.him || [0, 0],
+    cells = typeof row.cells === 'object' ? row.cells[lv] : row.cells;
   return {
     id: `${row.id}@${lv}`,
     level: lv,
@@ -403,9 +413,9 @@ export function waveCard(row, lv) {
     fresh: true,
     loop: row.loop,
     view: { yaw: 0.6, pitch: 0.7 },
-    me: t => (t === 0 ? [-WAVE_FROM, 0] : null),
+    me: t => (t === 0 ? row.at || [-WAVE_FROM, 0] : null),
     // (a step jab: straight in at him for 0.3 s, the jab 0.2 s after he sets off, and back to his spot)
-    him: t => (row.jabAt && bout && t >= row.jabAt && t < row.jabAt + 0.3 ? [bout.fighters[0].x, bout.fighters[0].z] : [0, 0]),
+    him: t => (row.jabAt && bout && t >= row.jabAt && t < row.jabAt + 0.3 ? [bout.fighters[0].x, bout.fighters[0].z] : home),
     setup: b => {
       bout = b;
       b.fighters[0].skills = { all: lv };
@@ -413,8 +423,11 @@ export function waveCard(row, lv) {
       b.fighters[0].techniques = ['wave'];
       b.fighters[1].skills = row.jabAt ? { all: '3' } : { stance: '2' };
     },
-    cue: (b, t) => (t >= WAVE_HOLD[0] && t < Math.min(WAVE_HOLD[1], row.loop - 0.9) ? ['away', 'wave'] : null),
-    against: row.jabAt ? [[row.jabAt + 0.2, 'jab']] : []
+    // (asked for once, as his head asks: the bout takes it on the step it is given)
+    cue: (b, t) => (t >= WAVE_AT - 1e-9 && t < WAVE_AT + 0.1 - 1e-9 ? { away: 'wave', side: row.side, cells } : null),
+    against: row.jabAt ? [[row.jabAt + 0.2, 'jab']] : [],
+    cells,
+    side: row.side
   };
 }
 export const WAVING = WAVE_ROWS.flatMap(row => ['4m', '5m'].map(lv => waveCard(row, lv)));

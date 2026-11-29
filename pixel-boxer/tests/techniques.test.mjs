@@ -282,24 +282,62 @@ test('techniques: the shift in place of a combination, and the wave for his feet
   near(at({}, 1000), 0.15 + 0.35 * 0.5, 0.05, 'his ropes near him, the other way');
   him.coverAge = 0.5;
   put(at0[1]);
-  // the wave: wanting to be off at 1.3 m or more, every rest; the jab plan, half of them; never with the ropes at his back
-  const wave = (o, n) => {
+  /* the wave (docs/wave-rework-plan.md §7.2): wanting to be off at 1.3 m or more, every rest; the jab plan, half of them; and
+     so many cells round, the way his feet already go (-1 here) where both ways are open: a legend two to four, by his own
+     dice. (It was { away: 'wave', side } held all the rest, and never with the ropes at his back: now the ropes at his back
+     are a reason to go, the way that is open) */
+  const cells = {};
+  const wave = (o, n, want) => {
     let k = 0;
     for (let i = 0; i < n; i++) {
       mind.rests++;
       const c = goingOf(situation(bout, 0, mind, Object.assign({ range: 1.4, side: -1, iq: 0.5, plan: 'defend', roll: () => random(bout) }, o)));
-      if (c) (k++, assert.deepEqual(c, { away: 'wave', side: -1 }));
+      if (c) {
+        k++;
+        assert.deepEqual(Object.keys(c).sort(), ['away', 'cells', 'side']);
+        assert.ok(c.away === 'wave' && c.side === (want ? want.side : -1), JSON.stringify(c));
+        if (want && want.cells) assert.equal(c.cells, want.cells, JSON.stringify(c));
+        cells[c.cells] = (cells[c.cells] || 0) + 1;
+      }
     }
     return k / n;
   };
   assert.equal(wave({}, 200), 1);
+  assert.deepEqual(Object.keys(cells).map(Number).sort(), [2, 3, 4], `a legend's cells: ${JSON.stringify(cells)}`);
   near(wave({ range: 1.12, plan: 'jab' }, 1000), 0.5, 0.05, 'the jab plan');
   mind.rest = 0;
   assert.equal(wave({ range: 1.12, plan: 'jab' }, 200), 0, 'the jab plan, his rest over');
   mind.rest = 1;
   assert.equal(wave({ range: 1.0, plan: 'steady' }, 200), 0);
+  // (a 4명: two cells, every time)
+  me.skills = { all: '4m' };
+  for (const k in cells) delete cells[k];
+  assert.equal(wave({}, 200, { side: -1, cells: 2 }), 1, '4명');
+  me.skills = { all: '5m' };
+  // once a rest: given until the bout has him in it, and not again that rest once it is over
+  {
+    mind.rests++;
+    const s = () => situation(bout, 0, mind, { range: 1.4, side: -1, iq: 0.5, plan: 'defend', roll: () => random(bout) });
+    assert.ok(goingOf(s()), 'asked');
+    assert.ok(goingOf(s()), 'asked again, the bout not yet having him in it');
+    me.wave = { side: -1 };
+    assert.ok(goingOf(s()), 'in it');
+    me.wave = null;
+    assert.equal(goingOf(s()), null, 'over, that rest');
+    mind.rests++;
+    assert.ok(goingOf(s()), 'the next rest');
+  }
+  // the ropes at his back: three cells, either way still open (his own way); even wanting to be near, he goes
   me.x = -2.1;
-  assert.equal(wave({}, 200), 0, 'the ropes');
+  assert.equal(wave({}, 200, { side: -1, cells: 3 }), 1, 'the ropes');
+  assert.equal(wave({ range: 1.0, plan: 'steady' }, 200, { side: -1, cells: 3 }), 1, 'the ropes, wanting to be near');
+  // in a corner, the other man a metre in front of him across it: four cells, the only way that is open
+  [me.x, me.z, him.x, him.z] = [-2.25, -1.85, -1.543, -1.143];
+  assert.equal(wave({}, 200, { side: 1, cells: 4 }), 1, 'the corner');
+  // and with neither way open, never
+  [me.x, me.z, him.x, him.z] = [-2.5, -2.5, -1.8, -1.8];
+  assert.equal(wave({}, 200), 0, 'no way open');
+  [me.x, me.z, him.x, him.z] = [-0.475, 0, 0.475, 0];
 });
 
 // the wave is built (stage E): a head that carries it takes it, and the bout puts him in it; not carried, never

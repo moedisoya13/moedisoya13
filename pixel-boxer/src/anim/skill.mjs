@@ -372,25 +372,49 @@ const DOWN_5M = { look: -3, show: 0.05 };
 const DOWN_5A = { depth: 0.85, look: -3, show: 0.05 };
 TEXTBOOK_FORM.level = LEVEL3;
 
-/* the wave (anim/clean.mjs: waveBody, wavePlan; docs/moves-plan-5.md §4.1): a clean great one's and a clean legend's way of
-   circling wide at the end of the other man's reach, the hands let down, upright, the head rising and falling as the feet
-   slide apart and together. Only 4명 and 5명 have it (`wave` on their lines); any other grade asked for it circles out.
-     halves   half beats of 0.29 s a wave takes; depth: metres the head goes down at the bottom; step: metres round a wave
-     knee     degrees both knees bend through a wave, besides the drop of the spread feet; lift: degrees they are straightened
-              at the top (the head a touch over the guard's); bent: degrees they are kept bent
-     across   metres the head goes to either side of the hips; hands: [lead, rear] metres let down, wide: metres out to
-              his sides; swing: metres the lead hand swings; upright, chin: degrees; heel: degrees the sliding foot's heel
-              is up; drag: [lead, trail] how much of a slide is along the canvas
-     slick    the slick back: { eta: seconds before a punch would get there that he goes, lean: degrees back, back: metres
-              the hips go back, knee: degrees of the rear knee, go, home: seconds, just: metres clear of a committed
-              punch's way he goes, and no further }
+/* the wave (anim/wave.mjs; docs/wave-rework-plan.md, first docs/moves-plan-5.md §4.1): a clean great one's and a clean
+   legend's way round the other man, side on to him and walking backwards, the hands let down by his thighs, the head rising
+   and falling over four half beats. Only 4명 and 5명 have it (`wave` on their lines); any other grade asked for it circles out.
+     speed    metres a second round him (the plan's 1.8 and 2.2, and two centimetres a second more, so that what is measured of
+              him going round is at least that: anim/wave.mjs waveTravel)
+     half     seconds a half beat (one foot down to the next); swing: a legend's long half beat over his short one (1: even)
+     air      seconds both feet are off the canvas before each comes down (the hop); stand: of a half beat at the least a foot
+              is down before it leaves again
+     lift     metres a foot in the air is up as it goes by the other; hop: as it leaves the canvas in the hop; kick: degrees
+              its heel is kicked up on the way; heel: degrees his heels are up, on his toes; skim: [metres, metres up] the last
+              of a foot's way in along the canvas, a centimetre off it (the slick back's slide)
+     turn     { hips, chest: degrees side on from the line to the other man; waist: degrees it turns against the legs, a walk's;
+              open: degrees the hips follow the way he really goes, out of the band and back }; upright, chin: degrees
+     hands    { near, far }: [out, up, ahead] metres where the wrists hang by his thighs, as his chest sees it (up: as he stands;
+              the near hand is the one on the near lane's side); sway: metres they swing with his steps; lag: seconds a legend's waist and hands are
+              behind his feet
+     head     the head's wave: { halves (half beats a wave), depth (metres down at the bottom), top (metres over his guard's
+              height at the top) }
+     mirror   turning side on the other way: { time (seconds his feet take to swap lanes), speed (of his speed, while they do),
+              air (together, in the air: a legend's; or one after the other, squared up first), lift (seconds before he is up) }
+     slick    the slick back: { eta: seconds before a punch would get there that he goes, side: degrees over to the side away
+              from the other man, back: metres the hips go back over the far foot, knee: degrees of its knee, go, home: seconds,
+              just: metres clear of a committed punch's way he goes, and no further }
      jab      how much of a jab's wind-up is done already thrown out of the wave (the hand comes up from where it hangs);
-              load: and out of a slick back (the trunk coming forward again)
-     shoulder degrees of a lead shoulder feint; loose: a legend's, his own dice: { halves: [least, most] half beats, depth:
-              [least, most] metres, step: [least, most] metres, feint: [every so many waves, the first] one the other way
-              (a feint of direction), shoulder: [the chance of one in a wave], shuffle: [every, the first] a shuffle } */
-const WAVE_4M = { halves: 3, depth: 0.13, step: 0.75, knee: 40, lift: 13, bent: 10, across: 0.09, hands: [-0.28, -0.24], wide: 0.035, swing: 0, upright: 8, chin: 4, heel: 14, drag: [0.83, 0.95], slick: { eta: 0.2, lean: 18, back: 0.13, knee: 16, go: 0.1, home: 0.15, just: 0.06 }, jab: 0.5, load: 0.5, shoulder: 0, loose: null };
-const WAVE_5M = Object.assign({}, WAVE_4M, { hands: [-0.36, -0.3], wide: 0.08, swing: 0.04, slick: Object.assign({}, WAVE_4M.slick, { just: 0.03 }), load: 0.7, shoulder: 9, loose: { halves: [2, 4], depth: [0.09, 0.16], step: [0.5, 0.78], feint: [8, 7], shoulder: [0.25], shuffle: [16, 5] } });
+              load: and out of a slick back
+     shoulder degrees of a lead shoulder feint; loose: a legend's, his own dice: { halves: [least, most] half beats a wave of
+              his head's, depth: [least, most] metres, shoulder: the chance of a shoulder feint in one } */
+const WAVE_4M = {
+  speed: 1.82, half: 0.23, swing: 1, air: 0.095, stand: 0.3, lift: 0.06, hop: 0.015, kick: 6, heel: 14, skim: [0.06, 0.01],
+  turn: { hips: -80, chest: -84, waist: 4, open: 6 }, upright: 12, chin: 4,
+  hands: { near: [0.24, 0.88, 0.07], far: [0.25, 0.89, 0.07] }, sway: 0.05, lag: 0,
+  head: { halves: 4, depth: 0.12, top: 0.01 },
+  mirror: { time: 0.46, speed: 0.5, air: false, lift: 0 },
+  slick: { eta: 0.2, side: 18, back: 0.13, knee: 16, go: 0.1, home: 0.15, just: 0.06 }, jab: 0.5, load: 0.5, shoulder: 0, loose: null
+};
+const WAVE_5M = Object.assign({}, WAVE_4M, {
+  speed: 2.22, half: 0.22, swing: 1.15, air: 0.11, lift: 0.1, hop: 0.025, kick: 14, skim: [0.08, 0.01],
+  turn: { hips: -80, chest: -84, waist: 6, open: 6 },
+  hands: { near: [0.24, 0.87, 0.07], far: [0.25, 0.88, 0.07] }, sway: 0.08, lag: 1.5 / 60,
+  head: { halves: 4, depth: 0.11, top: 0 },
+  mirror: { time: 0.22, speed: 0.8, air: true, lift: 0.04 },
+  slick: Object.assign({}, WAVE_4M.slick, { just: 0.03 }), load: 0.7, shoulder: 3, loose: { halves: [4, 6], depth: [0.09, 0.12], shoulder: 0.25 }
+});
 
 /* the down parry and counter (anim/clean.mjs: patDown; docs/moves-plan-5.md §4.2): a clean great one's and a clean legend's
    guard put up fresh as a technique of its own (game/techniques.mjs: parryDown, his head's to pick; it does not take the

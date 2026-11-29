@@ -145,7 +145,8 @@ test('bearing: what each move does today, in degrees round him (the plan\'s numb
   within(shift['5m'].turned, 86, 94, 'the shift, 5명, as ③ comes down');
   near(shift['4m'].d[1], 0.76, 0.03, 'the shift, 4명, as ③ comes down');
   near(shift['5m'].d[1], 0.74, 0.03, 'the shift, 5명, as ③ comes down');
-  for (const lv of ['4m', '5m']) within(Math.abs(measure(row('wave'), lv).rate), 28, 32, `the wave, ${lv}, degrees a second`);
+  // (the wave, built again side on by stage S, docs/wave-rework-plan.md §8.1: it was 28-32 degrees a second, facing him)
+  for (const [lv, lo, hi] of [['4m', 60, 68], ['5m', 73, 82]]) within(Math.abs(measure(row('wave'), lv).rate), lo, hi, `the wave, ${lv}, degrees a second`);
   const dash = measure(row('dashSide'), '3');
   within(Math.abs(dash.turned), 42, 46, 'the dash to the side');
   assert.ok(dash.turned < 0, 'the dash to his own left goes round to the other man\'s rear hand');

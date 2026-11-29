@@ -28,8 +28,10 @@
      a.legend                                         a legend on the move (legend.mjs): how much of the wind-up of a
                                                       punch thrown now his bent knees and the lean of his trunk have done
                                                       already, { load: 0..1 } | null
-     a.wave                                           the wave his feet are in (clean.mjs): { plan, k, phi, ending, done,
-                                                      slicked } | null (view.wave: the bout's, while he is in one)
+     a.wave                                           the wave he is in (wave.mjs): { k (the head's wave), phi, ending,
+                                                      done, slicked, open (how far side on), feet (whether it has them),
+                                                      air ({ L, R }: whether each is off the canvas) } | null (view.wave: the
+                                                      bout's, while he is in one)
      a.patting                                        his rear glove coming down on a punch, a down parry (clean.mjs:
                                                       patDown; view.pat: the bout's, while his guard is put up for one)
      a.getUp()                                        knocked down and lying still: the way up that fits how he lies, and
@@ -51,7 +53,8 @@ import { sampleEvade, EVASIONS, timeline, evadeTime, pullBack, pullIn } from './
 import { travel as legendTravel, dash as legendDash, dashShape } from './legend.mjs';
 import { stance as showStance, crossGuard, ear, shoulderRoll, hammer, paw, PAW, collar, COLLAR, ELBOW, windmill, ROOM, room, least, spare } from './show.mjs';
 import { bodyState, struck as foldUp, give as bodyGive, coverLow, lower } from './body.mjs';
-import { createWave, waveBeat, waveLand, waveLanding, waveDrag, waveBody, createPat, patDown, pattedArm, fireBody, createShell, shellBody } from './clean.mjs';
+import { createPat, patDown, pattedArm, fireBody, createShell, shellBody } from './clean.mjs';
+import { createWave, waveHold, waveFoot, waveBody } from './wave.mjs';
 import { createShift, shiftHold, shiftFoot, shiftBody } from './shift.mjs';
 import { createLeap, leapHold, leapFoot, leapBody } from './leap.mjs';
 import { overBody, overHand, overRaise, overElbow, hisArm, hisNext, ROUND } from './over.mjs';
@@ -601,8 +604,9 @@ export function createAnimator(seed) {
   /* a legend on the move (legend.mjs): the foot that came down at each half beat (by its count), how much of the shape of
      his going there is (followed), the dash he is shaping (and when it started), and how wound up all that leaves him */
   const legend = { feet: {}, sides: {}, w: 0, across: 0, bent: 0, dash: null, load: 0, k: { L: 0, R: 0 }, air: { L: 0, R: 0 } };
-  // a clean great one's wave (clean.mjs): its own beat for his feet, and its body
+  // a clean great one's wave (wave.mjs): his feet while he walks round in it, and his body side on
   const wave = createWave();
+  let waving = false;
   // and his down parry (clean.mjs): the rear glove out, down on a glove coming in, and on into his counter
   const pat = createPat();
   let patting = false;
@@ -1433,7 +1437,7 @@ export function createAnimator(seed) {
       return looseRate > 0 ? { until: (((0.25 - loose) % 1) + 1) % 1 / looseRate } : null;
     },
     get wave() {
-      return wave.on ? { plan: wave.plan, k: wave.k, phi: wave.phi, ending: wave.end !== null, done: wave.done, slicked: wave.slick > 0.05 } : null;
+      return wave.on ? { plan: wave.plan, k: wave.k, phi: wave.phi, ending: wave.ending !== null, done: wave.done, slicked: wave.slick > 0.05, open: wave.open, feet: waving, air: { L: !!wave.air.L, R: !!wave.air.R }, last: wave.last } : null;
     },
     get rhythm() {
       const lengthNow = (cycle / 2) * stretch;
@@ -1883,9 +1887,6 @@ export function createAnimator(seed) {
       const travelK = dashing ? 1 : st.legend ? 1 + (st.travel.cycle - 1) * legend.across : st.travel.cycle;
       // (a beginner's and an amateur's travelling beat is slower, but not a dash's: that is one burst, whoever makes it)
       cycle += (CYCLE.rest * quick + (CYCLE.travel * travelK - CYCLE.rest * quick) * going - cycle) * (1 - Math.exp(-dt * 10)); // (quick enough to keep up, slow enough not to snap the bounce)
-      // (in the wave, his feet keep its beat: a slide out and a slide in to a wave, clean.mjs)
-      const wv = waveBeat(wave, { wave: view.wave, level: view.wave && view.wave.level, seed: seed || 0, halves, u, dt });
-      if (wv) cycle = wv.cycle;
       /* Setting off: the foot on the side he is going should move first. If the other one was already up, hopping in place,
          it is only set back down under him in its place (it takes no step of its own), and the right foot steps first. */
       const mid = [(BALL.L[0] + BALL.R[0]) / 2, (BALL.L[2] + BALL.R[2]) / 2],
@@ -1962,6 +1963,8 @@ export function createAnimator(seed) {
       const shifting = shiftHold(shift, { view: view.shift || null, planted, swing, drawn, ball: BALL, drift, dt });
       // (and so has the leaping hook, while it lasts and while it brings them back under him after a blow: leap.mjs)
       const leaping = leapHold(leap, { view: view.leap || null, planted, swing, drawn, ball: BALL, drift, dt });
+      // (and so has the wave, while he walks round in it, until he has stopped and is square again: wave.mjs)
+      waving = waveHold(wave, { view: view.wave || null, planted, swing, drawn, drift, seed: seed || 0, stun: !!stun, shoved: view.shoved || 0, dt });
       // where a foot should come down: centred on its place, so that it is drawn back through it while it is planted
       const landing = side => {
         if (swing.back && swing.side === side) return BALL[side].slice();
@@ -1969,10 +1972,8 @@ export function createAnimator(seed) {
           f = feet[side],
           ahead = cycle / 4,
           l = Math.hypot(f.fx, f.fz) * ahead,
-          k = l > STRIDE ? STRIDE / l : 1,
-          // (in the wave, the lead foot out further and the trail foot in, clean.mjs)
-          wl = waveLanding(wave, side) || [0, 0, 0];
-        return [g[0] + f.fx * ahead * k + wl[0], g[1], g[2] + f.fz * ahead * k + wl[2]];
+          k = l > STRIDE ? STRIDE / l : 1;
+        return [g[0] + f.fx * ahead * k, g[1], g[2] + f.fz * ahead * k];
       };
       if (fresh || u >= 1) {
         // ---- a foot comes down, and the next is chosen to step
@@ -1990,7 +1991,7 @@ export function createAnimator(seed) {
         if (swing.came === 'L' && (((halves - refTo) % 2) + 2) % 2 === 1) refTo += 1;
         swing.side = swing.from = swing.to = null;
         swing.back = false;
-        if (!view.still && !(action && MOVES[action.name].floor) && !shifting && !leaping) {
+        if (!view.still && !(action && MOVES[action.name].floor) && !shifting && !leaping && !waving) {
           /* The foot that steps is the one that most needs to be somewhere else; travelling, the foot on the side he is going
              steps first (a boxer never crosses his feet or brings them together); otherwise they take turns. */
           const score = side => {
@@ -2002,13 +2003,11 @@ export function createAnimator(seed) {
             // setting off from a hop in place, the first step is always the foot on the side he is going
             first = hopped && speedNow > 0.25 && !(swing.last[0] === swing.last[1] && leads(swing.last[1]) > 0),
             right = leads('L') >= leads('R') ? 'L' : 'R',
-            // (in the wave, its foot: clean.mjs)
-            waveFoot = waveLand(wave, halves),
             // (a beginner as often as not sets off with the wrong one)
-            side = waveFoot || (first ? (st.travel.order && roll() < st.travel.order ? (right === 'L' ? 'R' : 'L') : right) : score('L') >= score('R') ? 'L' : 'R');
+            side = first ? (st.travel.order && roll() < st.travel.order ? (right === 'L' ? 'R' : 'L') : right) : score('L') >= score('R') ? 'L' : 'R';
           swing.side = side;
           swing.skid = 0;
-          swing.still = !waveFoot && speedNow < 0.25; // (a hop in place, not a step anywhere)
+          swing.still = speedNow < 0.25; // (a hop in place, not a step anywhere)
           swing.from = planted[side].slice();
           swing.last = [swing.last[1], side];
         }
@@ -2019,8 +2018,6 @@ export function createAnimator(seed) {
         if (st.swing !== 0.5) stretch = 1 + (2 * (swing.came === 'L' ? st.swing : 1 - st.swing) - 1) * (st.legend ? 1 - legend.w : 1);
         // (a dirty legend going sideways lurches less, his steps long already: legend.mjs keeps him off the beat instead)
         if (st.jitter) stretch *= 1 + (roll() < 0.5 ? -1 : 1) * st.jitter * (0.5 + 0.5 * roll()) * (st.legend ? 1 - 0.6 * legend.w * legend.across : 1);
-        // (the wave's half beats are even)
-        if (wave.on && wave.end === null && wave.anchor !== null) stretch = 1;
         // a legend's phrase stops dead where it says (if he is free to), and a flourish breaks out of the stop
         const at = (((halves - ref) % PHRASE.length) + PHRASE.length) % PHRASE.length;
         if (st.tempo === 'phrase' && Math.abs(at - PHRASE.stop) < 0.5 && idle && stop <= 0 && stopped === 0) (stop = H), (stopped = 1e-9);
@@ -2034,7 +2031,7 @@ export function createAnimator(seed) {
       // ---- the bounce: down into each landing and back up off it, the weight swinging between the feet like a pendulum
       // (a tired man's feet barely leave the canvas, and a hurt man's legs are heavy; and the grade's own rhythm)
       const flat = exit && exit.kind === 'flat' ? 1 - smooth(exit.done === null ? 0 : (halves + u - exit.done - 2) / 0.5) : 0,
-        pep = (view.still ? 0 : action ? (form ? form.lively * ((punchMove.body && punchMove.body.lively) ?? 1) : evading ? evading.lively : hopping ? 1.4 * (action.level || LEVEL[3]).away.hop : action.name === 'wave' ? 0 : 0.35) : (1 + cheer * 1.6) * (cv.textbook ? 1 : 1 - cover * (1 - cv.lively)) * (xc ? 1 - cover * (1 - xc.lively) : 1)) * (1 - 0.5 * tired) * (1 - 0.3 * hurt) * (1 - 0.7 * rocked) * (1 - flat),
+        pep = (view.still ? 0 : action ? (form ? form.lively * ((punchMove.body && punchMove.body.lively) ?? 1) : evading ? evading.lively : hopping ? 1.4 * (action.level || LEVEL[3]).away.hop : action.name === 'wave' ? 0 : 0.35) * (waving ? 0 : 1) : (1 + cheer * 1.6) * (cv.textbook ? 1 : 1 - cover * (1 - cv.lively)) * (xc ? 1 - cover * (1 - xc.lively) : 1)) * (1 - 0.5 * tired) * (1 - 0.3 * hurt) * (1 - 0.7 * rocked) * (1 - flat),
         lively = pep * st.bounce,
         spot = (1 - going) * lively, // how much of this is bouncing on the spot
         footSpot = (1 - going) * (feetLive += (lively - feetLive) * (1 - Math.exp(-dt * 20))),
@@ -2232,8 +2229,9 @@ export function createAnimator(seed) {
       if (legend.dash && legendDash(c, legend.dash.d, clock - legend.dash.from) === false) legend.dash = null;
       legend.k = { L: c.lkf - kneesWere[0], R: c.rkf - kneesWere[1] };
       legend.load = Math.max(legend.w > 0.3 ? legend.w : 0, legend.bent > 0.3 ? legend.bent : 0, legend.dash && clock - legend.dash.from < 0.65 ? 1 : 0);
-      // ---- the wave (clean.mjs): the hands let down, upright, the knees making the wave, the head across, the slick back
-      if (action && action.name === 'wave') waveBody(c, wave, { view, clock, dt });
+      // ---- the wave (wave.mjs): side on, upright, the hands let down, the head's wave and the hop, the slick back (and through
+      // a jab out of it, the jabbing hand its own; and on as he squares up out of it)
+      if (wave.on) waveBody(c, wave, { view, punching: punchMove ? punchMove.hand : null, move: view.move || [0, 0], rest: CHEST, dt });
       // a heavy, dirty man puts his lead hand out now and then to find the range
       if (st.paw && !punchMove) {
         const w = bump(((clock + 1.3) % 5.2) / 1.2) * (action ? 0 : 1);
@@ -2515,6 +2513,14 @@ export function createAnimator(seed) {
              where he would topple, 17 cm outside his feet for 4 frames past the 0.3 s, a jab thrown as the stun ran out; one
              under way when he throws is cut short, the foot put down where it has got to) */
           if (punchMove && brace.move) brace.move = null;
+          /* (nor while the wave has his feet, wave.mjs: a foot it has down is where it put it, and one put out already is
+             taken to be planted where it is: a step put out to catch him lifted a foot the wave had down, 13 cm, and left
+             him 11 to 16 cm outside his feet for a third of a second in a match) */
+          if (waving) {
+            brace.move = null;
+            for (const side of ['L', 'R'])
+              if (brace[side][0] || brace[side][1]) (planted[side][0] += brace[side][0]), (planted[side][2] += brace[side][1]), (brace[side] = [0, 0]);
+          }
           if (brace.move) {
             const m = brace.move;
             m.t += dt;
@@ -2522,7 +2528,7 @@ export function createAnimator(seed) {
             brace[m.side] = [m.from[0] + (m.to[0] - m.from[0]) * e, m.from[1] + (m.to[1] - m.from[1]) * e];
             c[m.side === 'L' ? 'lfy' : 'rfy'] += B.lift * bump(m.t / B.time);
             if (m.t >= B.time) brace.move = null;
-          } else if (w > B.from && (view.shoved || 0) <= B.shoved && !punchMove) {
+          } else if (w > B.from && (view.shoved || 0) <= B.shoved && !punchMove && !waving) {
             if (wobble.t < B.first) brace.next = B.first - wobble.t;
             else if ((brace.next -= dt) <= 0) {
               // (a lead foot stood on stays where it is: the other is put out instead)
@@ -2675,7 +2681,7 @@ export function createAnimator(seed) {
           lift = 0,
           pitch = st.flat ? 0 : (side === 'R' ? 6 : 3) * up * feetLive; // a planted foot is on its ball, the heel riding up with the float
         // (the Tyson shift's: the rear foot through the air to its spot, the lead foot round to the front again: shift.mjs)
-        const sf = shifting ? shiftFoot(shift, side, { view: view.shift || null, planted, ball: BALL }) : leaping ? leapFoot(leap, side, { view: view.leap || null, planted, drawn, ball: BALL }) : null;
+        const sf = shifting ? shiftFoot(shift, side, { view: view.shift || null, planted, ball: BALL }) : leaping ? leapFoot(leap, side, { view: view.leap || null, planted, drawn, ball: BALL }) : waving ? waveFoot(wave, side, { planted, ball: BALL, move: view.move || [0, 0] }) : null;
         if (sf) (at = sf.at), (lift = sf.lift), (pitch = sf.pitch);
         else if (stepping) {
           // where it will come down, as a spot on the canvas: carried back with the canvas for the time still to go
@@ -2711,12 +2717,11 @@ export function createAnimator(seed) {
           // him on the other one, his weight past it)
           // (the whole of a step that a shove came in: skidding)
           swing.skid = Math.max(swing.skid || 0, view.shoved || 0);
-          // (in the wave, a slide: clean.mjs)
-          const slide = waveDrag(wave, side),
+          const slide = null,
             drag = Math.max(slide ?? (action && action.name === 'dash' ? Math.max(st.drag, (action.level || LEVEL[3]).dash.drag) : action && action.name === 'duckIn' ? 0 : st.drag), smooth((swing.skid - 0.8) / 1.2));
           lift = (Math.min(0.075, length * 0.35) * (1 - drag) * (0.5 + 0.5 * going) + HOP * footSpot * st.hop) * Math.pow(Math.sin(Math.PI * u), 1.3) * dropped;
           pitch = st.flat ? 0 : (14 * Math.sin(TAU * u) * clamp(length / 0.2, 0, 1) * (1 - 0.6 * Math.max(st.drag, slide || 0)) + 8 * footSpot * Math.min(1, st.hop) * Math.sin(Math.PI * u)) * dropped;
-        } else if (!shifting && !leaping) {
+        } else if (!shifting && !leaping && !waving) {
           // a foot left too far behind by a shove or a dash is dragged, not left to pull the leg straight
           const g = BALL[side],
             o = [at[0] - g[0], at[2] - g[2]],
@@ -2733,7 +2738,7 @@ export function createAnimator(seed) {
         // (where its ball is, for the Tyson shift to take it from: shift.mjs)
         drawn[side] = at.slice();
         // the hips come down a little as the feet are spread (as much as a long stride asks, and no more)
-        dip += (shifting || leaping ? 0 : 1) * Math.min(0.04, (at[0] - BALL[side][0]) ** 2 + (at[2] - BALL[side][2]) ** 2) * 0.3;
+        dip += (shifting || leaping || waving ? 0 : 1) * Math.min(0.04, (at[0] - BALL[side][0]) ** 2 + (at[2] - BALL[side][2]) ** 2) * 0.3;
         // (the solver is told where the ankle would be with the foot flat, turned as it is now, over that ball)
         const yaw = gf.yaw + c[k + 'w'],
           back = M.app(M.ry(yaw), FOOT.ball);
@@ -2799,7 +2804,7 @@ export function createAnimator(seed) {
           up = M.add(hips, [0, Math.max(0, heldUp), 0]);
         reachFrom = { L: M.add(up, M.app(R, LEGS.L)), R: M.add(up, M.app(R, LEGS.R)) };
         const side = swing.side === 'L' ? 'R' : swing.side === 'R' ? 'L' : null;
-        if (side && speedNow > 0.5 && (st.legend || !dashing) && !floorNow && !shifting && !leaping && !(side === 'L' && (view.pinned || stomp))) {
+        if (side && speedNow > 0.5 && (st.legend || !dashing) && !floorNow && !shifting && !leaping && !waving && !(side === 'L' && (view.pinned || stomp))) {
           const by = outOfReach(reachFrom[side], footPose(feet[side]).ankle);
           if (by) for (const p of [feet[side].at, planted[side], drawn[side]]) (p[0] -= by[0]), (p[2] -= by[1]);
         }

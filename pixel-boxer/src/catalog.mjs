@@ -22,7 +22,7 @@ import { fk, NAMES } from './rig/skeleton.mjs';
 import { RIVAL, dress } from './rig/boxer.mjs';
 import { boneMatrices, toWorld } from './anim/pose.mjs';
 import { guardPose } from './anim/animator.mjs';
-import { step } from './game/bout.mjs';
+import { step, RULES } from './game/bout.mjs';
 
 import { ENTRIES, freshBout, drive } from './footwork.mjs';
 import { DEFENSE, ITEMS as GUARDS, PARRY_DOWN, CROSS_ARM, CROSS_BODY, CROSS_BODY_ROWS, ROLLING, CROSS_LEVELS, ROLL_LEVELS, PULL_WAYS, PULL_COUNTER, BLOCK_FIRE, FIRE_LEVELS, SHELL, SHELL_ROWS, SHELL_LEVELS, CROSS_COUNTER, OUT_COUNTER, OVER_LEVELS } from './defense.mjs';
@@ -133,8 +133,10 @@ const BODY_NOTE = {
   hookR: '뒷손 훅. 강타 연타에는 없고, 풀백 뒤의 반격과 숄더 롤 뒤의 반격(다음 단계)이 이 주먹을 이름으로 누릅니다. 여기서는 0.8 m에서 머리로 칩니다. 이 훅에 다운되면 오른쪽으로 쓰러지고, 실신이면 통나무 · 훅의 거울(고개가 오른쪽으로)입니다.'
 };
 const CLEAN_NOTE = {
-  wave: '상대 사거리 끝(1.6 m 남짓)에서 크게 도는 서클링. 손을 내리고(4명은 가드보다 20 cm, 5명은 30 cm 넘게 아래) 상체를 세운 채, 두 발이 벌어졌다 모이는 한 번에 머리가 한 번 오르내립니다. 4명은 0.87초마다 고르게, 5명은 물결마다 길이가 다릅니다. 디딘 발은 미끄러질 수 없어 1 cm 든 낮은 걸음으로 끌고, 도는 빠르기는 초속 0.86 m입니다(기획은 1.9~2.2). 4명·5명이 이 기술을 가졌을 때만 타고, 그 밖에는 서클 아웃입니다. 카드 아래는 물결 하나의 길이, 깊이, 상대와의 거리입니다.',
-  slick: '파도를 타는 중에 프로가 걸어 들어오며 잽을 칩니다. 상체를 뒤로 눕혀(슬릭백) 잽을 흘려보내고 파도는 이어집니다. 걸어 들어오는 잽을 4명은 물결의 60%, 5명은 80%에서 빗나가게 하고(서 있는 그에게는 같은 잽이 맞습니다), 서 있는 자리에서 친 잽은 닿지 않습니다. 1.2 m에서 시작한 스트레이트는 머리를 따라와 맞습니다: 파도가 비워 두는 곳입니다. 카드 아래는 잽이 빗나간 거리와 그때 두 사람 사이의 거리입니다.',
+  wave: '상대 둘레를 1.6 m 남짓에서 도는 4명·5명의 기술입니다. 몸통(골반 −80°, 가슴 −84°)을 아예 옆으로 돌려 앞어깨가 상대를 가리키게 하고(어깨선이 상대 쪽 선에서 6~7°), 고개만 상대 쪽으로 돌리며(얼굴 12~13° 안), 손은 허벅지 옆에 늘어뜨립니다. 등이 앞서는 뒷걸음질이라 두 발이 두 길(상대 쪽 길과 바깥 길)에서 번갈아 서로를 지나고, 반박자(4명 0.23초, 5명 0.22초에 길고 짧게)마다 한 발이 발끝으로 내려앉으며 그 전에 두 발이 4~6프레임 같이 뜹니다(작은 뜀). 마지막 몇 cm는 1 cm 높이로 스치듯 들어오고, 디딘 발은 미끄러지지 않습니다. 머리는 반박자 넷(5명은 넷~여섯)에 한 번 오르내립니다. 도는 빠르기는 초속 4명 1.8 m, 5명 2.2 m(한 칸에 0.71 · 0.58초)이고, 머리가 정한 칸 수(2~4칸)만큼 돌고 가는 쪽 발로 서서 0.2초 안에 다시 마주 봅니다. 이 카드는 3칸입니다. 4명·5명이 이 기술을 가졌을 때만 타고, 그 밖에는 서클 아웃입니다. 카드 아래는 돈 칸, 달리는 동안의 한 칸 초, 어깨선과 상대 방향 사이의 각입니다.',
+  slick: '파도를 타는 중에 프로가 걸어 들어오며 잽을 칩니다. 옆모습에서 상체를 상대 반대쪽(뒷어깨 쪽)으로 옆으로 굽히고(18°) 엉덩이를 바깥 발 위로 옮겨(슬릭백) 잽을 흘려보내고, 발은 같은 빠르기로 계속 갑니다. 걸어 들어오는 잽을 4명은 물결의 60%, 5명은 80% 넘게 빗나가게 하고(서 있는 그에게는 같은 잽이 맞습니다), 서 있는 자리에서 친 잽은 닿지 않습니다. 1.2 m에서 시작한 스트레이트는 머리를 따라와 맞습니다: 파도가 비워 두는 곳입니다. 잽이 올 때 아직 돌고 있도록 이 카드는 4칸입니다(기획의 3칸이면 4명은 서는 중, 5명은 이미 섬). 카드 아래는 잽이 빗나간 거리, 그때 두 사람 사이의 거리, 슬릭백 중의 빠르기(돌던 빠르기의 몇 %)입니다.',
+  waveOther: '그의 앞손 쪽(내 오른쪽)으로 돌 때는 몸을 거울로 돌립니다: 골반 +80°, 오른 어깨가 상대를 가리키고, 오른발이 상대 쪽 길, 왼발이 바깥 길로 가서 역시 등이 앞서는 뒷걸음질입니다. 4명은 왼발을 먼저 바깥 길로 물려 마주 섰다가 오른발을 앞으로 돌려 디디며(두 반박자, 0.46초, 그동안 빠르기 절반), 5명은 두 발이 같이 떠서 공중에서 바꿉니다(0.22초). 이 쪽의 옆모습에서 누른 잽은 먼 손이라 파도를 끝내고 나갑니다. 머리가 고를 때 두 쪽이 다 열렸으면 원래 쪽(등이 앞서는 그의 뒷손 쪽)이 네 번에 세 번입니다. 이 카드는 2칸입니다. 카드 아래는 발을 바꿔 서기까지의 초, 어깨선의 각, 한 칸 초입니다.',
+  waveCorner: '코너에서 나오기: 그가 코너 대각선 앞 1.0 m에서 막고 서 있고, 한쪽은 로프가 0.6 m 안이라 닫혀 있습니다. 열린 쪽으로 4칸(180°)을 돌아 싸움의 축이 반 바퀴 돌고, 그가 코너 쪽에 섭니다. 머리는 코너에서 4칸, 로프를 따라 3칸, 그 밖에는 2칸(5명은 2~4칸)을 고릅니다. 1.0 m에서 시작해 도는 동안 띠(1.55~1.85 m)로 물러납니다. 카드 아래는 선 자리가 코너에서 떨어진 거리, 돈 칸, 서기까지의 초입니다.',
   parryDown: PARRY_DOWN[0].note,
   blockFire: '가드를 든 채 프로의 리버 훅을 뒷팔꿈치로 막고(§3.4의 팔꿈치 블록), 막은 그 팔로 올려칩니다. 블록 & 파이어를 가진 4명·5명이 막은 뒤 0.25초 안에 강타를 누르면(머리가 k.counter × 작전으로 고름) 막느라 옆구리를 접은 것이 감기라 그 손의 어퍼(0.74 m 안이면 인사이드 어퍼)가 장전된 채(4명 0.7, 5명 1.0) 나갑니다. 주먹은 허리띠 높이에서 팔꿈치가 옆구리를 스치며 출발하고(4명 0.16초, 5명 0.13초), 그쪽 무릎이 펴지며 올라가고, 반대 글러브는 관자놀이에 붙어 있습니다. 상대는 훅을 던지느라 팔이 나와 있어 카운터입니다. 5명은 어퍼가 닿고 0.07초 뒤 반대 손 훅이 따라갑니다(따라 들어가며). 갈비로 온 훅을 앞팔꿈치로 막으면 앞손 훅이 같은 식으로 나갑니다. 카드 아래는 막은 뒤 어퍼가 닿기까지와 그 충격량입니다.',
   shell: '피커부 셸: 가드를 웅크려 올립니다. 두 무릎(4명 +12°/+15°, 5명 +14°/+17°)과 허리(14°)로 내려앉아 머리가 0.18초(5명 0.14초)에 15 cm 남짓 내려가고, 상체를 상대 쪽으로 20° 돌려 세우고, 두 글러브를 광대뼈 앞에, 아래팔을 세웁니다. 프로의 잽이 글러브에 막히면(또는 위로 지나가면) 0.25초 안에 그 자세에서 앞손 훅이 감기 없이 나가고(장전 4명 0.7, 5명 1.0) 이어서 뒷손 바디 어퍼가 따라갑니다. 웅크리고 있는 동안 숨이 초당 최대치의 1.5%씩 듭니다. 5명은 곧은 주먹이 오면 그 손의 반대쪽으로 머리가 4 cm 더 빠집니다. 카드 아래는 셸에 들어간 뒤 0.3초 동안 머리가 내려간 양(서 있을 때의 오르내림 포함), 바닥까지 걸린 시간, 상대 잽의 결과입니다.',
@@ -190,16 +192,18 @@ const BEARING_ROWS = [
   { group: '진입 · 이탈', move: 'duckIn', level: '4m', note: '숙여 들어가며 4명·4암은 바깥(+)으로 각을 잡고, 5명·5암은 끝에서 앞발을 축으로 돌아 섭니다(−).' },
   { group: 'L 전용 기술', move: 'shift', level: '4m', note: '단계 S에서 다시 짰습니다: 넘어가는 걸음 → 새 앞발 위의 피벗 → 한 걸음 더로 그의 앞손 쪽 옆 칸 가운데(90°)까지 갑니다. 굵은 선은 ③이 닿을 때까지, 점선은 주먹 둘과 돌아오기, 회색 점선은 다시 짜기 전(22°, 0.72 m)입니다. 서서 따라 도는 상대는 그 사이 25°까지 돌아섭니다.' },
   { group: 'L 전용 기술', move: 'shift', level: '5m', note: '5명도 같은 세 동작으로 90°, 발이 더 빨라 ③까지 0.52초(4명 0.57초)입니다. 회색 점선은 다시 짜기 전(23°, 0.71 m)입니다.' },
-  { group: 'L 전용 기술', move: 'wave', level: '4m', note: '1.6 m 밖에서 그의 뒷손 쪽으로 돕니다. 기획의 목표는 한 번에 2~4칸, 한 칸에 4명 0.71초, 5명 0.58초입니다.' },
-  { group: 'L 전용 기술', move: 'wave', level: '5m', note: '5명의 물결은 길이가 들쭉날쭉합니다.' },
-  { group: 'L 전용 기술', move: 'slick', level: '4m', note: '파도를 타는 중에 그가 걸어 들어와 잽을 칩니다. 상체를 뒤로 눕혀 흘리고 파도는 이어집니다.' }
+  { group: 'L 전용 기술', move: 'wave', level: '4m', note: '1.6 m 밖에서 옆모습의 뒷걸음질로 그의 뒷손 쪽으로 3칸 돌고 섭니다. 한 칸에 0.70초(초속 1.82 m)입니다. 그는 서서 따라 돌아 칸을 내주지 않습니다: 파도는 각을 버는 동작이 아니라 자리를 바꾸는 동작입니다.' },
+  { group: 'L 전용 기술', move: 'wave', level: '5m', note: '한 칸에 0.57초(초속 2.22 m)입니다. 물결의 길이는 들쭉날쭉합니다.' },
+  { group: 'L 전용 기술', move: 'slick', level: '4m', note: '파도를 타는 중에 그가 걸어 들어와 잽을 칩니다. 상대 반대쪽으로 옆으로 굽혀 흘리고 발은 계속 갑니다(4칸).' },
+  { group: 'L 전용 기술', move: 'waveOther', level: '4m', note: '그의 앞손 쪽으로: 몸을 거울로 돌려 오른 어깨가 상대를 가리킨 채 뒷걸음질로 2칸.' },
+  { group: 'L 전용 기술', move: 'waveCorner', level: '4m', note: '코너에서 열린 쪽으로 4칸(180°): 싸움의 축이 반 바퀴 돌아 그가 코너 쪽에 섭니다.' }
 ];
 /* (the card of each: its script, seen from above; the walk round him and the wave are made afresh, since a wave card keeps
    the bout it is fighting with it for the slick back's step in: src/ladder.mjs walkRound, waveCard) */
 const bearingRow = r => {
   const rows = BEARING_ROWS.filter(x => x.move === r.move),
     id = 'bearing-' + r.move + (rows.length > 1 ? '-' + r.level : ''),
-    base = r.move === 'walk' ? walkRound(r.level) : r.move === 'slick' || r.move === 'wave' ? waveCard(WAVE_ROWS.find(w => w.id === r.move), r.level) : byId[`${r.move}@${r.level}`],
+    base = r.move === 'walk' ? walkRound(r.level) : WAVE_ROWS.some(w => w.id === r.move) ? waveCard(WAVE_ROWS.find(w => w.id === r.move), r.level) : byId[`${r.move}@${r.level}`],
     move = BEARING.moves[r.move],
     // (from above, on the man whose frame it is, far enough back for the furthest the other gets from him)
     far = Math.max(...move.levels[r.level].path.map(p => Math.hypot(p[1], p[2]))),
@@ -418,8 +422,16 @@ const SINCE = {
     { since: 'changed', stage: 'V', at: '2026-11-24', cards: ['2', '3', '4m', '4a', '5m', '5a'], note: '맞은 사람이 휘청여 팔이 느리게 늘어지고 무릎이 꺾임(V; 관절 최대 32.5 cm); 4암의 잽 41 → 42 N·s' },
     { since: 'changed', stage: 'K', at: '2026-11-22', cards: ['5a'], note: '5암의 어깨 페인트를 허리가 돌림(최대 0.11 cm)' }
   ],
-  wave: { since: 'changed', stage: 'K', at: '2026-11-22', cards: ['4m', '5m'], note: '파도의 흔들림과 어깨 페인트를 허리가 돌림(최대 0.37·0.54 cm, 허리 4.0°·9.3°)' },
-  slick: { since: 'changed', stage: 'K', at: '2026-11-22', cards: ['4m', '5m'], note: '파도의 흔들림을 허리가 돌림(최대 0.37·0.54 cm)' },
+  wave: [
+    { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '옆모습 뒷걸음질로 다시 짬: 어깨선 6~7°, 초속 1.82 · 2.22 m(한 칸 0.70 · 0.57초, 전 1.49 · 1.58초), 3칸 135°에서 서고 마주 섬(2.20 · 1.85초)' },
+    { since: 'changed', stage: 'K', at: '2026-11-22', cards: ['4m', '5m'], note: '파도의 흔들림과 어깨 페인트를 허리가 돌림(최대 0.37·0.54 cm, 허리 4.0°·9.3°)' }
+  ],
+  slick: [
+    { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '옆모습에서 바깥으로 옆굽힘(18°), 발은 계속 감(슬릭백 중 빠르기 100%), 걸어 들어오는 잽이 6.4 · 1.0 cm로 빗나감(전 4.1 · 1.0 cm); 4칸' },
+    { since: 'changed', stage: 'K', at: '2026-11-22', cards: ['4m', '5m'], note: '파도의 흔들림을 허리가 돌림(최대 0.37·0.54 cm)' }
+  ],
+  waveOther: { since: 'new', stage: 'S', at: '2026-11-29', note: '거울 옆모습(오른 어깨가 상대), 발 바꿔 서기 4명 0.46 · 5명 0.22초, 2칸 90°에서 섬(1.72 · 1.30초)' },
+  waveCorner: { since: 'new', stage: 'S', at: '2026-11-29', note: '코너(로프에서 0.30 · 0.70 m)에서 열린 쪽으로 4칸 182°(2.55 · 2.10초), 그가 코너 쪽에' },
   // changed: his own glove kept out of his other arm (plan 6 stage M: the joints of both men compared frame by frame with the
   // scripts before it, the cards listed moved more than 1 mm; cm are the most a joint moved)
   slip: { since: 'changed', stage: 'M', at: '2026-11-23', cards: ['4m', '4a', '5m', '5a'], note: '슬립의 앞 글러브가 뒷팔을 지나지 않게 8 cm만 감(관절 최대 1.4 · 6.8 · 15.5 · 10.4 cm)' },
@@ -656,7 +668,7 @@ const PARTS = [
     part: 'L 전용 기술',
     note: '4명과 5명만 여는 기술입니다. 조작이 없는 오토배틀러라 기본 동작이 아닌 것은 선수가 로드아웃에 갖고 머리가 고르는 기술이고(game/techniques.mjs), 카드는 기술을 이름으로 불러 머리의 주사위를 거치지 않습니다. 한 줄에 4명과 5명 두 장입니다.',
     groups: [
-      ['파도', WAVE_ROWS.map(r => graded(r, CLEAN_NOTE[r.id], r.id === 'slick' ? 'slick' : 'wave', ['4m', '5m']))],
+      ['파도', WAVE_ROWS.map(r => graded(r, CLEAN_NOTE[r.id], r.id === 'slick' ? 'slick' : r.id === 'wave' ? 'wave' : r.id, ['4m', '5m']))],
       ['다운패링 카운터', [graded({ id: 'parryDown', name: '다운패링 카운터', en: 'Down parry and counter' }, CLEAN_NOTE.parryDown, 'parryDown', ['4m', '5m'])]],
       ['블록 & 파이어', [graded({ id: 'blockFire', name: '블록 & 파이어', en: 'Block and fire' }, CLEAN_NOTE.blockFire, 'fired', FIRE_LEVELS)]],
       ['피커부 셸', SHELL_ROWS.map(r => graded(r, CLEAN_NOTE[r.id], 'shell', SHELL_LEVELS))],
@@ -959,11 +971,18 @@ function gradeCard(e, item) {
     case 'crossed':
       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b> N·s', '<b data-b>–</b>') + pair(CROSS[e.level] && CROSS[e.level].counter ? '반격 <b data-c>–</b> ms' : '반격 없음', CROSS[e.level] && CROSS[e.level].counter ? '<b data-d>–</b> N·s' : '');
       break;
+    // (the wave, side on: docs/wave-rework-plan.md §8.3)
     case 'wave':
-      stats = pair('물결 <b data-a>–</b> 초', '깊이 <b data-b>–</b> cm') + pair('거리 <b data-c>–</b> m');
+      stats = pair('<b data-a>–</b> 칸', '한 칸 <b data-b>–</b> 초') + pair('어깨선 <b data-c>–</b>°');
       break;
     case 'slick':
-      stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('여유 <b data-a>–</b>', '거리 <b data-b>–</b> m');
+      stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('여유 <b data-a>–</b>', '거리 <b data-b>–</b> m') + pair('빠르기 <b data-c>–</b>%');
+      break;
+    case 'waveOther':
+      stats = pair('바꿔 서기 <b data-a>–</b> 초', '어깨선 <b data-b>–</b>°') + pair('한 칸 <b data-c>–</b> 초');
+      break;
+    case 'waveCorner':
+      stats = pair('코너에서 <b data-a>–</b> m', '<b data-b>–</b> 칸') + pair('<b data-c>–</b> 초');
       break;
     case 'parryDown':
       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair(`<b>${span(e.window)}</b> f`, '반격 <b data-a>–</b> ms') + pair('<b data-b>–</b> N·s');
@@ -1258,7 +1277,7 @@ function start({ manifest, boxer, suits = {} }) {
         if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.blockAt !== undefined && !m.said) (m.said = true), put(cell, 'c', String(Math.round((cell.bout.t - m.blockAt) * 1000))), put(cell, 'd', e.J === undefined ? '–' : String(Math.round(e.J))), tell(cell, '반격 ' + SAID[e.type]);
         break;
       case 'slick':
-        if ((e.type === 'whiff' || e.type === 'hit' || e.type === 'graze') && e.who === 1) put(cell, 'a', e.type === 'whiff' && e.margin !== undefined ? `${(e.margin * 100).toFixed(1)} cm` : '맞음'), put(cell, 'b', Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
+        if ((e.type === 'whiff' || e.type === 'hit' || e.type === 'graze') && e.who === 1) put(cell, 'a', e.type === 'whiff' && e.margin !== undefined ? `${(e.margin * 100).toFixed(1)} cm` : '맞음'), put(cell, 'b', Math.hypot(a.x - b.x, a.z - b.z).toFixed(2)), m.slickSaid = true;
         break;
       case 'parryDown':
         // (on the bout's clock, as tests/clean.test.mjs times it: the moments held at a blow are not counted)
@@ -1397,16 +1416,38 @@ function start({ manifest, boxer, suits = {} }) {
         if (m.downAt !== undefined && m.headDown === undefined && low < (entry.liver ? 0.12 : 0.16)) (m.headDown = cell.t - m.downAt), put(cell, 'a', m.headDown.toFixed(2));
         break;
       }
-      case 'wave': {
-        // a wave's length and depth (his head from its highest to its lowest in it), from one wave of his to the next
-        const w = a.animator.wave,
-          y = a.points.head[1];
-        if (w && w.k !== m.k) {
-          if (m.k !== undefined && m.k >= 1 && m.kAt !== undefined) (m.waves = (m.waves || []).concat([[cell.t - m.kAt, m.hi - m.lo]]).slice(-4)), put(cell, 'a', (m.waves.reduce((s, x) => s + x[0], 0) / m.waves.length).toFixed(2)), put(cell, 'b', (m.waves.reduce((s, x) => s + x[1], 0) / m.waves.length * 100).toFixed(1));
-          (m.k = w.k), (m.kAt = cell.t), (m.hi = -9), (m.lo = 9);
+      case 'wave':
+      case 'waveOther':
+      case 'waveCorner':
+      case 'slick': {
+        /* (the wave, side on: how far round him since it began, in cells; how long a cell takes him while he goes, from half a
+           second in to his slowing to his stop; the line across his shoulders off the line to him as he goes, at the most; how
+           long his feet took to swap over, turned the other way; where he stopped, from the corner; and, lying off a jab, how
+           much of his speed round him he kept) */
+        const wv = a.wave,
+          th = Math.atan2(a.z - b.z, a.x - b.x),
+          body = a.animator.wave;
+        if (wv && m.th === undefined) (m.th = th), (m.went = 0), (m.from = cell.bout.t), (m.sh = 0), (m.top = 0), (m.least = Infinity);
+        if (m.th === undefined) break;
+        if (wv) (m.went += Math.atan2(Math.sin(th - m.th), Math.cos(th - m.th))), (m.th = th);
+        const t = cell.bout.t - m.from,
+          going = !!wv && wv.stopped === null;
+        if (going && t >= 0.5 && Math.abs(wv.v) > 0.5 * wv.wv.speed) m.rate = [m.rate ? m.rate[0] : [t, m.went], [t, m.went]];
+        if (going && body && body.open > 0.95) {
+          const l = [a.points.LS[0] - a.points.RS[0], a.points.LS[2] - a.points.RS[2]],
+            d = Math.abs(((((Math.atan2(l[0], l[1]) - Math.atan2(b.x - a.x, b.z - a.z)) * 180) / Math.PI + 540) % 360) - 180);
+          m.sh = Math.max(m.sh, Math.min(d, 180 - d));
         }
-        if (w) (m.hi = Math.max(m.hi, y)), (m.lo = Math.min(m.lo, y));
-        if (every && w) put(cell, 'c', Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
+        if (going && body && body.open > 0.95 && m.swap === undefined) m.swap = t;
+        if (wv && wv.stopped !== null && m.stopAt === undefined) (m.stopAt = t), (m.corner = Math.hypot(RULES.half - Math.abs(a.x), RULES.half - Math.abs(a.z)));
+        if (wv) (m.top = Math.max(m.top, cell.bout.t < 2.2 ? Math.abs(wv.v) : 0)), body && body.slicked && (m.least = Math.min(m.least, Math.abs(wv.v)));
+        if (!every) break;
+        const cells = Math.abs(m.went) / (Math.PI / 4),
+          perCell = m.rate && m.rate[1][0] > m.rate[0][0] + 0.2 ? Math.PI / 4 / (Math.abs(m.rate[1][1] - m.rate[0][1]) / (m.rate[1][0] - m.rate[0][0])) : null;
+        if (item.stat === 'wave') put(cell, 'a', cells.toFixed(1)), perCell && put(cell, 'b', perCell.toFixed(2)), m.sh && put(cell, 'c', m.sh.toFixed(0));
+        else if (item.stat === 'waveOther') m.swap !== undefined && put(cell, 'a', m.swap.toFixed(2)), m.sh && put(cell, 'b', m.sh.toFixed(0)), perCell && put(cell, 'c', perCell.toFixed(2));
+        else if (item.stat === 'waveCorner') m.corner !== undefined && put(cell, 'a', m.corner.toFixed(2)), put(cell, 'b', cells.toFixed(1)), m.stopAt !== undefined && put(cell, 'c', m.stopAt.toFixed(2));
+        else if (m.least < Infinity && m.top) put(cell, 'c', String(Math.round((m.least / m.top) * 100)));
         break;
       }
       case 'stance': {

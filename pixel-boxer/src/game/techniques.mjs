@@ -30,13 +30,16 @@
      combination      in place of a combination started with a power punch: { when(s), weight(s) (his chance), burst(s) (the
                       presses, each a set of controls, with next: seconds to the one after) }
      move             his feet while he waits: { when(s), chance(s) (rolled once a rest between combinations; 1 is always),
-                      control(s) (each step) }
+                      control(s) (each step), once (done once a rest: given until the bout has him in it, and not again
+                      that rest once it is over: going(s), whether he is in it) }
      enter            going in from outside his jab's reach, in place of walking in to start a combination: { when(s),
                       weight(s) (his chance, rolled once a rest), control(s) (the press) } (enterOf)
    s, the situation (situation()), is the state of the bout as his head reads it. Every choice rolls the bout's own dice
    (s.roll: bout.mjs random), and only when a technique he carries is in its situation: a bout whose boxers carry nothing
    ready rolls exactly as it did before there were techniques. */
 import { LEVELS, levelOf } from '../anim/skill.mjs';
+import { dice } from '../anim/stance.mjs';
+import { WAVE } from '../anim/wave.mjs';
 import { MOVES } from '../anim/moves.mjs';
 import { RING } from '../world/ring.mjs';
 
@@ -202,7 +205,11 @@ export function goingOf(s) {
     if (!m || !offered(s, id) || !m.when(s)) continue;
     if (!mind.going || mind.going.id !== id || mind.going.rest !== mind.rests) {
       const c = m.chance(s);
-      mind.going = { id, rest: mind.rests, on: c >= 1 || (c > 0 && s.roll() < c) };
+      mind.going = { id, rest: mind.rests, on: c >= 1 || (c > 0 && s.roll() < c), begun: false };
+    }
+    if (mind.going.on && m.once) {
+      if (m.once(s)) mind.going.begun = true;
+      else if (mind.going.begun) continue;
     }
     if (mind.going.on) return m.control(s);
   }
@@ -246,12 +253,48 @@ define('pullCounter', {
     s.far < 0.85 ? { power: 'hookR', tech: 'pullCounter' } : Object.assign({ power: true, tech: 'pullCounter' }, s.roll() < bodyChance(s) ? { body: true } : {})
 });
 
+/* The wave's way round and how far (docs/wave-rework-plan.md §5.2, §7.2; docs/bearing-system-plan.md §6.2-6.3). The ways
+   that are open: the ropes not within WAVE.rope ahead of him that way (as the bout ends a wave: anim/wave.mjs waveBlocked);
+   both open, the way his feet already go round him (s.side, his head's dice of the moment: -1 of [-1, 0, 0, 1], so his back
+   first three times in four, round to the other man's rear hand) and otherwise the other. Cells: out of a corner (the ropes
+   within `corner` metres on both sides of the ring) four, along the ropes (within `corner` behind him) three, and otherwise
+   two (a legend two to four: his own dice, thrown from which man he is and how many rests he has had, so the bout's dice
+   roll as they did). -> +1, -1, or 0 (neither is open) */
+const WAVE_PICK = { corner: 0.8, cells: [2, 4] };
+const openWay = (s, way) => {
+  const dx = s.him.x - s.me.x,
+    dz = s.him.z - s.me.z,
+    d = Math.hypot(dx, dz) || 1,
+    x = s.me.x + (dz / d) * way * WAVE.rope,
+    z = s.me.z + (-dx / d) * way * WAVE.rope;
+  return Math.abs(x) <= RING.half && Math.abs(z) <= RING.half;
+};
+export function waveSide(s) {
+  const plus = openWay(s, 1),
+    minus = openWay(s, -1);
+  return plus && minus ? (s.side === -1 ? -1 : 1) : plus ? 1 : minus ? -1 : 0;
+}
+export function waveCells(s) {
+  const near = v => RING.half - Math.abs(v) < WAVE_PICK.corner;
+  if (near(s.me.x) && near(s.me.z)) return 4;
+  if (s.ropes < WAVE_PICK.corner) return 3;
+  if (gradeOf(s.me.skills, 'wave').grade !== 5) return WAVE_PICK.cells[0];
+  const r = dice(s.who * 7919 + s.mind.rests * 104729 + 17)();
+  return WAVE_PICK.cells[0] + Math.floor(r * (WAVE_PICK.cells[1] - WAVE_PICK.cells[0] + 1));
+}
 define('wave', {
   name: '파도', section: '§4.1', open: CLEAN, ready: true,
-  /* (built by stage E, anim/clean.mjs; the bout lets a man into it who carries it and whose grade has one: bout.mjs wavesAt)
-     wanting to be off at 1.3 m or more (defend, breathe, or tired), with room to go round; the jab plan, in half his rests
-     between combinations, and only while he rests (the wave holds him off at 1.55-1.85 m, out of reach of starting one) */
-  move: { when: s => s.ropes > 0.8 && (s.range >= 1.3 || (s.plan === 'jab' && s.resting)), chance: s => (s.range >= 1.3 ? 1 : 0.5), control: s => ({ away: 'wave', side: s.side }) }
+  /* (built by stage E and again by stage S: anim/wave.mjs; the bout lets a man into it who carries it and whose grade has
+     one: bout.mjs wavesAt) wanting to be off at 1.3 m or more (defend, breathe, or tired), or the ropes at his back, with a
+     way round that is open; the jab plan, in half his rests between combinations, and only while he rests (the wave holds
+     him off at 1.55-1.85 m, out of reach of starting one). Once a rest: so many cells round, and then the rest of it on his
+     own feet */
+  move: {
+    when: s => (s.range >= 1.3 || (s.plan === 'jab' && s.resting) || s.ropes < WAVE_PICK.corner) && waveSide(s) !== 0,
+    chance: s => (s.range >= 1.3 || s.ropes < WAVE_PICK.corner ? 1 : 0.5),
+    once: s => !!s.me.wave,
+    control: s => ({ away: 'wave', side: waveSide(s), cells: waveCells(s) })
+  }
 });
 
 define('parryDown', {

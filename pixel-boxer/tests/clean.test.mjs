@@ -1,6 +1,9 @@
-// A clean great one's own techniques (docs/moves-plan-5.md §4, anim/clean.mjs). The wave (§4.1): circling wide at the end of
-// the other man's reach, the hands let down, the head rising and falling as the feet slide apart and together; the slick back
-// off a punch coming in the middle of it. Only 4명 and 5명 have it: asked of anyone else it is the circle out.
+// A clean great one's own techniques (docs/moves-plan-5.md §4, anim/clean.mjs). The wave (§4.1, built again as
+// docs/wave-rework-plan.md, anim/wave.mjs): side on to the other man, the lead shoulder at him, walking backwards round him
+// (the feet passing each other in two lanes, a hop at each step, put down on the toes), 1.8 / 2.2 m/s, so many cells and
+// then square again; the other way round, turned side on mirrored; the hands let down, the head rising and falling over four
+// half beats; the slick back off a punch coming in the middle of it. Only 4명 and 5명 have it: asked of anyone else it is the
+// circle out.
 // The down parry and counter (§4.2): his guard put up fresh, meant as it, presses the jab down from above with the rear glove,
 // and the counter goes from the hand that pressed it. Only 4명 and 5명 who carry it; it does not take the place of the parry.
 // Block and fire (§4.3): the liver hook met by the rear elbow, the uppercut of that arm wound up by the block lands as a counter
@@ -30,6 +33,7 @@ import { LEVELS, LEVEL } from '../src/anim/skill.mjs';
 import * as M from '../src/rig/m3.mjs';
 import { WINDOWS } from '../src/windows.data.mjs';
 import { drill as windowDrill, outcome as windowOutcome } from '../tools/windows.mjs';
+import { waveRun, waveStats } from '../tools/bearing.mjs';
 
 const DT = 1 / 60;
 const card = id => WAVING.find(e => e.id === id);
@@ -99,7 +103,7 @@ function lows(frames) {
 const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
 const sd = xs => Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)));
 
-test('wave: four seconds round him in the band, square to him all the way, going round as fast as his feet allow', () => {
+test('wave: four seconds round him in the band, square to him all the way: 4명 220° and more, 5명 270°', () => {
   for (const lv of ['4m', '5m']) {
     const { frames } = bout(lv, { seconds: 5 }),
       first = frames.findIndex(f => f.k === 0),
@@ -114,10 +118,10 @@ test('wave: four seconds round him in the band, square to him all the way, going
       assert.ok(d >= 1.5 && d <= 1.9, `${lv} @ ${span[i].t.toFixed(2)}: ${d.toFixed(2)} m apart`);
       assert.ok(Math.abs(deg(Math.atan2(Math.sin(face), Math.cos(face)))) <= 5, `${lv} @ ${span[i].t.toFixed(2)}: ${deg(face).toFixed(1)}° off square`);
     }
-    /* (the plan asks 200°: 1.9 m/s round him. One slide a wave, each foot steps once a wave, so a wave goes round as far as
-       the feet go apart less how far together (0.75 m, the feet 1.6 times the stance apart and 0.85 together): 0.86 m/s at
-       0.87 s a wave, about 30° a second at 1.62 m. The rest would take feet that slide on the canvas: README, the wave.) */
-    assert.ok(Math.abs(deg(round)) >= 110, `${lv}: ${deg(round).toFixed(0)}° round him in four seconds`);
+    /* (docs/wave-rework-plan.md §8.1: 1.8 and 2.2 m/s round him, 250° and 304° in four seconds at 1.62 m, reckoned; side on
+       and walking backwards his feet pass each other, a step every half beat. It was 110° and more, facing him: his feet
+       could only spread and come together, 0.86 m/s) */
+    assert.ok(Math.abs(deg(round)) >= (lv === '4m' ? 220 : 270), `${lv}: ${deg(round).toFixed(0)}° round him in four seconds`);
   }
 });
 
@@ -144,8 +148,10 @@ test('wave: the head rises and falls once a wave, 0.87 s at 4명 and 13 cm or mo
   assert.ok(sd(p5) / mean(p5) >= 0.15, `5명: the waves' lengths vary by ${(sd(p5) / mean(p5)).toFixed(2)} of their mean`);
 });
 
-test('wave: the gloves let down (4명 20 cm, 5명 30 cm under his guard), the feet 1.35 times the stance apart and 0.9 together', () => {
-  for (const [lv, under] of [['4m', 0.2], ['5m', 0.3]]) {
+test('wave: the gloves let down, 4명 35 cm and 5명 40 cm under his guard all the while he goes round', () => {
+  // (they were 20 and 30 cm, and the feet spread 1.35 times the stance and drawn in to 0.9 of it: that step is gone, side on
+  // his feet pass each other, the next test)
+  for (const [lv, under] of [['4m', 0.35], ['5m', 0.4]]) {
     const g = guardOf(lv),
       { frames } = bout(lv, { seconds: 5 }),
       span = frames.filter(f => f.k >= 1 && !f.ending);
@@ -153,10 +159,125 @@ test('wave: the gloves let down (4명 20 cm, 5명 30 cm under his guard), the fe
     for (const f of span) {
       assert.ok(g.L - f.L[1] >= under && g.R - f.R[1] >= under, `${lv} @ ${f.t.toFixed(2)}: gloves ${((g.L - f.L[1]) * 100).toFixed(1)} / ${((g.R - f.R[1]) * 100).toFixed(1)} cm under his guard`);
     }
-    const apart = span.map(f => dist(f.feet[0], f.feet[1]) / g.feet);
-    assert.ok(Math.max(...apart) >= 1.35, `${lv}: the feet at most ${Math.max(...apart).toFixed(2)} of the stance apart`);
-    assert.ok(Math.min(...apart) <= 0.9, `${lv}: the feet at least ${Math.min(...apart).toFixed(2)} of the stance apart`);
   }
+});
+
+/* ---- side on and walking backwards (docs/wave-rework-plan.md §8.1, new): measured as tools/bearing.mjs --wave measures it,
+   the card's bout (the other man an amateur on his feet, turning to keep him in front), asked for so many cells at 0.3 s.
+   While he goes: from 0.4 s in (turned the other way, once his feet have swapped) to 0.2 s before he stops. */
+const waved = {};
+const wave = (lv, side, cells) => waved[`${lv}${side}${cells}`] || (waved[`${lv}${side}${cells}`] = waveStats(waveRun(lv, { side, cells, seconds: cells + 1.5 }), lv));
+
+test('wave: side on, the lead shoulder at him (the line across his shoulders 8° off the line to him on the mean, 12° / 14° at the most), the hips 74–86° round, the face within 15° of him, the neck 76° at the most', () => {
+  for (const lv of ['4m', '5m'])
+    for (const side of [1, -1]) {
+      const b = wave(lv, side, 3).body,
+        at = `${lv} ${side > 0 ? 'his back first' : 'the other way'}`;
+      assert.ok(b.shoulder[0] <= 8 && b.shoulder[1] <= (lv === '4m' ? 12 : 14), `${at}: the shoulder line ${b.shoulder.join(' / ')}° off the line to him`);
+      assert.ok(Math.abs(b.hips[0]) >= 74 && Math.abs(b.hips[1]) <= 86 && Math.sign(b.hips[0]) === -side && Math.sign(b.hips[1]) === -side, `${at}: the hips ${b.hips.join('..')}°`);
+      assert.ok(b.face <= 15, `${at}: his face ${b.face}° off him`);
+      assert.ok(b.neck <= 76, `${at}: his neck turned ${b.neck}°`);
+    }
+  // (and his own facing, the bout's, on the other man all the way: what the eight bearings, his head and his jab go by)
+  for (const lv of ['4m', '5m']) {
+    const run = waveRun(lv, { side: 1, cells: 3, seconds: 4 }),
+      w = waveStats(run, lv);
+    for (const f of run.frames.filter(f => f.t >= w.t0 + 0.4 && f.t <= w.tStop - 0.2)) {
+      const off = deg(Math.atan2(Math.sin(f.line - f.yaw), Math.cos(f.line - f.yaw)));
+      assert.ok(Math.abs(off) <= 5, `${lv} @ ${f.t.toFixed(2)}: his facing ${off.toFixed(1)}° off him`);
+    }
+  }
+});
+
+test('wave: the feet in turn, a half beat apart (4명 0.23 s ± a frame, a legend\'s long and short 1.08–1.25), a step 4명 0.38–0.46 m and 5명 0.44–0.53 m, both off the canvas 4 / 5 frames each step, never crossed, never sliding', () => {
+  for (const lv of ['4m', '5m'])
+    for (const side of [1, -1]) {
+      const f = wave(lv, side, 4).feet,
+        at = `${lv} ${side > 0 ? 'his back first' : 'the other way'}`;
+      assert.ok(f.landings >= 6 && f.alternate, `${at}: ${f.landings} steps, in turn: ${f.alternate}`);
+      if (lv === '4m') assert.ok(f.gap[0] >= 0.23 - 1 / 60 - 1e-9 && f.gap[2] <= 0.23 + 1 / 60 + 1e-9, `${at}: a step every ${f.gap.join(' / ')} s`);
+      else assert.ok(f.swing[0] >= 1.08 && f.swing[2] <= 1.25, `${at}: half beats long over short ${f.swing.join(' / ')}`);
+      const [lo, hi] = lv === '4m' ? [0.38, 0.46] : [0.44, 0.53];
+      assert.ok(f.stride[0] >= lo && f.stride[2] <= hi, `${at}: steps of ${f.stride.join(' / ')} m`);
+      assert.ok(f.off[0] >= (lv === '4m' ? 4 : 5) && f.offTop >= (lv === '4m' ? 0.015 : 0.025), `${at}: both feet off ${f.off.join('-')} frames, ${(f.offTop * 100).toFixed(1)} cm up`);
+      assert.ok(f.apart > 0.12, `${at}: the near ball ${f.apart} m nearer him than the far one at the least`);
+      assert.ok(f.slid <= 0.012, `${at}: a planted foot slid ${(f.slid * 100).toFixed(1)} cm`);
+    }
+});
+
+test('wave: round him at 4명 1.8 m/s and more (a cell in 0.71 s), 5명 2.2 (0.58 s)', () => {
+  for (const [lv, ms, cell] of [['4m', 1.8, 0.71], ['5m', 2.2, 0.58]])
+    for (const side of [1, -1]) {
+      const s = wave(lv, side, 4).speed;
+      assert.ok(s.ms >= ms && s.perCell <= cell, `${lv} ${side}: ${s.ms} m/s, a cell in ${s.perCell} s`);
+    }
+});
+
+test('wave: two, three or four cells and he stops there (80–100°, 125–145°, 170–190°) in time, on the foot on the side he went; square to him again in 0.25 s and his guard up in 0.3', () => {
+  for (const [lv, by] of [['4m', [1.6, 2.3, 3.0]], ['5m', [1.4, 1.95, 2.55]]])
+    [2, 3, 4].forEach((cells, k) => {
+      const s = wave(lv, 1, cells).speed,
+        f = wave(lv, 1, cells).feet,
+        at = `${lv}, ${cells} cells`;
+      assert.ok(Math.abs(Math.abs(s.stop) - cells * 45) <= 10, `${at}: stopped ${s.stop}° round`);
+      assert.ok(s.stopAt <= by[k], `${at}: stopped ${s.stopAt} s in`);
+      assert.ok(s.square !== null && s.square <= 0.25, `${at}: his hips square again ${s.square} s after`);
+      assert.ok(s.hands !== null && s.hands <= 0.3, `${at}: his gloves back in his guard ${s.hands} s after`);
+      assert.equal(f.last, f.near, `${at}: the last foot down`);
+    });
+});
+
+test('wave: the other way round, turned side on the other way: the right shoulder at him, his back the way he goes, his feet swapped over in 4명 0.50 s and 5명 0.26 s', () => {
+  for (const [lv, swap] of [['4m', 0.5], ['5m', 0.26]]) {
+    const run = waveRun(lv, { side: -1, cells: 3, seconds: 4 }),
+      w = waveStats(run, lv),
+      F = run.frames;
+    assert.ok(w.body.shoulder[1] <= 12, `${lv}: the shoulder line ${w.body.shoulder[1]}° off the line to him at the most`);
+    // (the right shoulder: the right one nearer him)
+    for (const f of F.filter(f => f.t >= w.t0 + 0.4 + swap && f.t <= w.tStop - 0.2)) {
+      const n = [Math.sin(f.line), Math.cos(f.line)],
+        near = (p, q) => (p[0] - q[0]) * n[0] + (p[2] - q[2]) * n[1];
+      assert.ok(near(f.m.at.RightArm, f.m.at.LeftArm) > 0.2, `${lv} @ ${f.t.toFixed(2)}: the right shoulder ${(near(f.m.at.RightArm, f.m.at.LeftArm) * 100).toFixed(0)} cm nearer him`);
+      // (his back the way he goes: the way back from his hips, against the way his centre is going, within 30°)
+      const i = F.indexOf(f),
+        v = [f.at[0] - F[i - 1].at[0], f.at[1] - F[i - 1].at[1]],
+        back = f.m.angles.PelvisYaw + 180,
+        off = Math.abs(((((back - deg(Math.atan2(v[0], v[1])) + 180) % 360) + 360) % 360) - 180);
+      assert.ok(off <= 30, `${lv} @ ${f.t.toFixed(2)}: his back ${off.toFixed(0)}° off the way he goes`);
+    }
+    // (swapped: the right foot come down on the near lane, its ball 12 cm and more nearer him than the left one's)
+    const r0 = F.findIndex(f => f.action === 'wave'),
+      swapped = F.findIndex((f, i) => i > r0 && f.sole.R < 0.004 && F[i - 1].sole.R >= 0.004 && (f.m.at.RightToeBase[0] - f.m.at.LeftToeBase[0]) * Math.sin(f.line) + (f.m.at.RightToeBase[2] - f.m.at.LeftToeBase[2]) * Math.cos(f.line) > 0.12);
+    assert.ok(swapped > 0 && F[swapped].t - F[r0].t <= swap, `${lv}: his feet swapped ${swapped > 0 ? (F[swapped].t - F[r0].t).toFixed(3) : 'never'} s in`);
+  }
+});
+
+/* (docs/wave-rework-plan.md §8.1 asks that neither find his liver or the pit of his stomach. Side on, his liver is on the
+   side away from the other man and the front of his chest faces the way he goes back from: a straight comes along the line
+   to him onto the ribs, or onto the arm hung in front of them; a lead hook goes round, and round onto the front of him, the
+   pit of his stomach, 4 to 7 times in 12 his back first (tools/bearing.mjs: reckoned straight at him, the plan had it on the
+   ribs). Held here: the straight to neither, the hook never to the liver.) */
+test('wave: side on, a pro walking in at him with a straight to the body never finds his liver or the pit of his stomach, nor a liver hook his liver', () => {
+  for (const lv of ['4m', '5m'])
+    for (const side of [1, -1])
+      for (const punch of ['hookBody', 'crossBody'])
+        for (let i = 0; i < 6; i++) {
+          const at = 1.4 + (0.87 * i) / 6;
+          let thrown = false;
+          const { frames } = bout(lv, {
+            seconds: at + 1.2,
+            side,
+            inputs: (t, a, b, mine, his) => {
+              const d = Math.hypot(a.x - b.x, a.z - b.z) || 1;
+              if (t >= at && !thrown) {
+                his.move = [(a.x - b.x) / d, (a.z - b.z) / d];
+                if (d <= 1.05) (his.power = punch), (thrown = true);
+              }
+            }
+          });
+          const hits = frames.flatMap(f => f.events).filter(e => e.who === 1 && e.type === 'hit');
+          for (const e of hits) assert.ok(e.zone !== 'liver' && (punch === 'hookBody' || e.zone !== 'solar'), `${lv} ${side} ${punch} @ ${at.toFixed(2)}: ${e.zone}`);
+        }
 });
 
 /* A pro in front of him: a jab from where he stands, or a step jab (walking in at him for 0.3 s, the jab 0.2 s after he sets
@@ -219,21 +340,36 @@ test('wave: any other grade asked for it circles out, exactly as if he had been 
   }
 });
 
-test('wave: two waves however short the press, then the hands back up and his feet his own; the ropes in the way end it', () => {
+test('wave: two cells however short the press, then the hands back up and his feet his own; the ropes in the way end it', () => {
   for (const lv of ['4m', '5m']) {
     const { frames } = bout(lv, { seconds: 3.5, hold: [0.3, 0.4] }),
       last = frames.filter(f => f.action === 'wave').pop(),
       g = guardOf(lv);
-    assert.ok(Math.max(...frames.map(f => f.k ?? -1)) >= WAVE.least - 1, `${lv}: ${Math.max(...frames.map(f => f.k ?? -1)) + 1} waves`);
+    // (it was two waves of his head, WAVE.least; now the wave goes round by cells: two of them, 90°, within the 10° he stops in)
+    const turned = (a, b) => {
+      let r = 0;
+      for (let i = a + 1; i <= b; i++) {
+        const [p, q] = [frames[i - 1], frames[i]].map(f => Math.atan2(f.at[1] - f.him[1], f.at[0] - f.him[0]));
+        r += Math.atan2(Math.sin(q - p), Math.cos(q - p));
+      }
+      return Math.abs(deg(r));
+    };
+    const went = turned(frames.findIndex(f => f.action === 'wave'), frames.indexOf(last));
+    assert.ok(went >= WAVE.least * WAVE.cell - 10 && went <= WAVE.least * WAVE.cell + 10, `${lv}: ${went.toFixed(1)}° round him`);
     assert.ok(last && last.ending, `${lv}: it ends from the top of a wave`);
     const after = frames.find(f => f.t >= last.t + 0.3);
     assert.ok(after.action === null && !after.waving, `${lv}: still ${after.action}`);
     assert.ok(Math.abs(after.L[1] - g.L) < 0.08 && Math.abs(after.R[1] - g.R) < 0.08, `${lv}: gloves ${((after.L[1] - g.L) * 100).toFixed(1)} / ${((after.R[1] - g.R) * 100).toFixed(1)} cm off his guard`);
   }
-  // (going round toward the ropes, 0.9 m from them: over before two waves, though it is still asked for, and not begun again)
+  // (going round toward the ropes, 0.9 m from them: over before two cells, though it is still asked for, and not begun again)
   const { frames } = bout('4m', { seconds: 3, at: [-1.6, RULES.half - 0.9], him: [0, RULES.half - 0.9], side: -1 }),
     over = frames.findIndex((f, i) => i > 30 && f.action !== 'wave');
-  assert.ok(over > 0 && frames[over - 1].k < WAVE.least, `the wave went on to wave ${over > 0 ? frames[over - 1].k : 'the end'}`);
+  let went = 0;
+  for (let i = 1; i < over; i++) {
+    const [p, q] = [frames[i - 1], frames[i]].map(f => Math.atan2(f.at[1] - f.him[1], f.at[0] - f.him[0]));
+    went += Math.atan2(Math.sin(q - p), Math.cos(q - p));
+  }
+  assert.ok(over > 0 && Math.abs(deg(went)) < WAVE.least * WAVE.cell, `the wave went on ${over > 0 ? Math.abs(deg(went)).toFixed(0) + '°' : 'to the end'}`);
   assert.ok(frames.slice(over).every(f => f.action !== 'wave'), 'and was begun again');
   assert.ok(frames.every(f => RULES.half - Math.abs(f.at[1]) > 0.45), `${Math.min(...frames.map(f => RULES.half - Math.abs(f.at[1]))).toFixed(2)} m from the ropes`);
 });
@@ -256,7 +392,7 @@ test('wave: a jab out of it comes up from the low hand and the wave goes on; a p
   assert.deepEqual(again.map(f => f.head), bout('5m', { seconds: 3 }).frames.map(f => f.head));
 });
 
-test('wave: nothing in the wave breaks anything a body can do (the cards, and a legend going round for twelve seconds)', () => {
+test('wave: nothing in the wave breaks anything a body can do (the cards, and a legend going round for twelve seconds, each way)', () => {
   const long = {
     id: 'wave-long@5m',
     loop: 12,
@@ -265,7 +401,9 @@ test('wave: nothing in the wave breaks anything a body can do (the cards, and a 
     setup: b => ((b.fighters[0].skills = { all: '5m' }), (b.fighters[0].techniques = ['wave']), (b.fighters[1].skills = { stance: '2' })),
     cue: (b, t) => (t >= 0.3 && t < 11 ? ['away', 'wave'] : null)
   };
-  const { found, seen } = audit([...WAVING, long]);
+  // (and the other way round, turned side on mirrored, for twelve seconds: his feet swapped over as it starts)
+  const other = Object.assign({}, long, { id: 'wave-long-other@5m', cue: (b, t) => (t >= 0.3 && t < 11 ? { away: 'wave', side: -1 } : null) });
+  const { found, seen } = audit([...WAVING, long, other]);
   assert.ok(seen > 3000, `${seen} frames`);
   const broken = Object.entries(found)
     .filter(([, c]) => c.bad)

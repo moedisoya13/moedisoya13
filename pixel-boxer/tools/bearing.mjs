@@ -27,6 +27,17 @@
                                          it, or kept down) or blocked: the bearing the other man has let him keep as ③ comes
                                          down, as the body hook gets there and as the uppercut does, and the seconds past ③ he
                                          keeps a side cell (67.5) and a cell (22.5) round (the plan's §4.4, measured)
+     node tools/bearing.mjs --wave       the wave (docs/wave-rework-plan.md §8.2), each grade that has it, each way round (his
+                                         back first, and turned the other way: mirrored) and two, three and four cells: his
+                                         body side on (the shoulder line against the line to the other man, the hips, the chest,
+                                         the neck, the face, the hands under his guard), his feet (when and which comes down,
+                                         the step along the way he goes, the half beats long over short, the frames both feet
+                                         are off together and how high, how far the near ball is nearer the other man than the
+                                         far one, how far a planted foot slides, the longest half step, the most of a leg used),
+                                         how fast round (m/s, degrees a second, seconds a cell), where and when he stops and is
+                                         square again, his centre of mass (up and down in g, frames outside his feet); and the
+                                         slick back's card (the step jab: what came of it, by how much, and how much of his speed
+                                         he kept)
      node tools/bearing.mjs --write      the moves (with each path), the refacing times and the worth (every 22.5 degrees,
                                          pros), written to src/bearing.data.mjs, which the catalogue draws from (the shift's
                                          path as it was before stage S, BEARING.before.shift, is kept as it is)
@@ -35,6 +46,7 @@
    on the bout's clock (a moment held at a blow is not counted). */
 import { writeFileSync } from 'node:fs';
 import { step, createBout, settle, RULES } from '../src/game/bout.mjs';
+import * as M from '../src/rig/m3.mjs';
 import { freshBout, drive, HOME } from '../src/footwork.mjs';
 import { FOOTWORK, ENTRY, WAVING, SHIFTING, SHIFT_ROWS, walkRound, WALK_HOLD } from '../src/ladder.mjs';
 import { LEVELS, LEVEL } from '../src/anim/skill.mjs';
@@ -149,28 +161,20 @@ export const ROWS = [
     end: ctx => !ctx.a.shift,
     tail: 0.3
   },
-  {
-    id: 'wave',
-    name: '파도',
-    en: 'The wave',
+  // (the wave: its numbers as he stops, so many cells round (anim/wave.mjs); how fast, fitted from half a second in to a fifth
+  // of a second before he stops)
+  ...['wave', 'slick', 'waveOther', 'waveCorner'].map(id => ({
+    id,
+    name: { wave: '파도', slick: '파도 · 슬릭백', waveOther: '파도 · 반대쪽', waveCorner: '파도 · 코너에서' }[id],
+    en: { wave: 'The wave', slick: 'The wave, slick back', waveOther: 'The wave, the other way', waveCorner: 'The wave, out of the corner' }[id],
     levels: ['4m', '5m'],
-    entry: lv => byId(`wave@${lv}`),
+    entry: lv => byId(`${id}@${lv}`),
     start: ctx => doing('wave', ctx),
+    mark: ctx => !!ctx.a.wave && ctx.a.wave.stopped !== null,
     end: ctx => !doing('wave', ctx),
     tail: 0.3,
-    rate: { skip: 0.5 }
-  },
-  {
-    id: 'slick',
-    name: '파도 · 슬릭백',
-    en: 'The wave, slick back',
-    levels: ['4m', '5m'],
-    entry: lv => byId(`slick@${lv}`),
-    start: ctx => doing('wave', ctx),
-    end: ctx => !doing('wave', ctx),
-    tail: 0.3,
-    rate: { skip: 0.5 }
-  }
+    rate: { skip: 0.5, mark: 0.2 }
+  }))
 ];
 
 /* One move at one grade, fought as the catalogue fights the card (the other man kept standing; the boxer too). -> the numbers
@@ -253,7 +257,7 @@ export function measure(row, lv) {
   // (round and round: degrees a second, fitted from `skip` seconds in to the end, and the fastest over a tenth of a second)
   const un = seen.filter(s => s[0] <= ended.t + 1e-9).map(s => [s[0], s[4]]);
   if (row.rate) {
-    const fit = un.filter(([t]) => t >= row.rate.skip),
+    const fit = un.filter(([t]) => t >= row.rate.skip && (row.rate.mark === undefined || !marked || t <= marked.t - row.rate.mark + 1e-9)),
       n = fit.length,
       mt = fit.reduce((s, p) => s + p[0], 0) / n,
       ma = fit.reduce((s, p) => s + p[1], 0) / n,
@@ -447,6 +451,221 @@ export function walk(lv, r, cover) {
 }
 export const walkTable = (levels = LEVELS) => levels.flatMap(lv => [1.0, 1.25].flatMap(r => [false, true].map(c => walk(lv, r, c))));
 
+/* ---- the wave, measured (docs/wave-rework-plan.md §8.2). waveRun: a bout as the wave's card fights it (him at 1.62 m from a
+   man who stands, his feet a beginner's, turning to face him; o.his: that man's skills; o.from, o.at, o.him: where), the wave
+   asked from 0.3 s as { away: 'wave', side, cells } (o.hold: until when; o.inputs(t, a, b, mine, his): anything else), a frame
+   a step. waveStats: what it did. */
+const SOLE = (at, S) => sole(at, S);
+export function waveRun(lv, o = {}) {
+  const bout = createBout(7),
+    [a, b] = bout.fighters,
+    from = o.from ?? 1.62;
+  [a.x, a.z] = o.at || [-from, 0];
+  [b.x, b.z] = o.him || [0, 0];
+  a.skills = { all: lv };
+  a.techniques = o.techniques || ['wave'];
+  b.skills = o.his || { stance: '2' };
+  settle(bout);
+  const frames = [],
+    hold = o.hold || [0.3, o.cells ? 0.4 : Infinity];
+  for (let tick = 0; tick < Math.round((o.seconds || 6) / DT); tick++) {
+    const t = tick * DT,
+      mine = t >= hold[0] - 1e-9 && t < hold[1] - 1e-9 ? Object.assign({ away: 'wave', side: o.side || 1 }, o.cells ? { cells: o.cells } : {}) : {},
+      his = {};
+    if (o.inputs) o.inputs(t, a, b, mine, his);
+    step(bout, [mine, his], DT);
+    a.hp = b.hp = 1000;
+    const m = audited(a),
+      line = Math.atan2(b.x - a.x, b.z - a.z);
+    frames.push({
+      t: bout.t,
+      at: [a.x, a.z],
+      him: [b.x, b.z],
+      yaw: a.yaw,
+      line,
+      m,
+      his: audited(b).at,
+      sole: { L: SOLE(a.pose.at, 'Left'), R: SOLE(a.pose.at, 'Right') },
+      action: a.action ? a.action.name : null,
+      loaded: a.action && a.action.loaded ? a.action.loaded.from : null,
+      wave: a.wave ? { t: a.wave.t, stopped: a.wave.stopped, turned: a.wave.turned * DEG, side: a.wave.side, mirror: a.wave.mirror, cells: a.wave.cells } : null,
+      body: a.animator.wave,
+      events: bout.events.map(e => ({ ...e }))
+    });
+  }
+  return { frames, bout };
+}
+// (degrees, wrapped)
+const wd = d => ((((d + 180) % 360) + 360) % 360) - 180;
+// (where a point is round the other man, radians)
+const roundAt = (p, him) => Math.atan2(p[2] - him[1], p[0] - him[0]);
+export function waveStats(run, lv) {
+  const F = run.frames,
+    i0 = F.findIndex(f => f.action === 'wave'),
+    stopI = F.findIndex(f => f.wave && f.wave.stopped !== null),
+    endI = (k => (k < 0 ? F.length - 1 : k))(F.findIndex((f, i) => i > i0 && f.action !== 'wave' && !f.wave)),
+    t0 = F[i0].t,
+    tStop = stopI < 0 ? F[F.length - 1].t : F[stopI].t,
+    // (while he goes: from 0.4 s in (turned the other way, once his feet have swapped over and he has turned: 0.2 s more) to
+    // 0.2 s before he stops)
+    lvw = F[i0].wave && F[i0].wave.mirror ? LEVEL[lv].wave.mirror.time + 0.2 : 0,
+    run0 = F.findIndex(f => f.t >= t0 + Math.max(0.4, lvw) - 1e-9),
+    run1 = F.findIndex(f => f.t >= tStop - 0.2 - 1e-9),
+    span = F.slice(run0, Math.max(run0 + 1, run1)),
+    guard = F.slice(Math.max(0, i0 - 8), i0),
+    gY = { L: mean(guard.map(f => f.m.at.gloveLeft[1])), R: mean(guard.map(f => f.m.at.gloveRight[1])) },
+    rel = (f, yaw) => wd(yaw - f.line * DEG);
+  // ---- the body, side on
+  // (the line across his shoulders against the line to the other man, about the vertical: 0 pointing at him, 90 square)
+  const shoulder = f => {
+    const l = M.sub(f.m.at.LeftArm, f.m.at.RightArm),
+      d = Math.abs(wd((Math.atan2(l[0], l[2]) - f.line) * DEG));
+    return Math.min(d, 180 - d);
+  };
+  const body = {
+    shoulder: [r1(mean(span.map(shoulder))), r1(Math.max(...span.map(shoulder)))],
+    hips: [r1(Math.min(...span.map(f => rel(f, f.m.angles.PelvisYaw)))), r1(Math.max(...span.map(f => rel(f, f.m.angles.PelvisYaw))))],
+    chest: r1(mean(span.map(f => rel(f, f.m.angles.ChestYaw)))),
+    neck: r1(Math.max(...span.map(f => Math.abs(f.m.angles.NeckTwist)))),
+    face: r1(Math.max(...span.map(f => Math.abs(rel(f, f.m.angles.ChestYaw + f.m.angles.NeckTwist))))),
+    under: [r2(Math.min(...span.map(f => gY.L - f.m.at.gloveLeft[1]))), r2(Math.min(...span.map(f => gY.R - f.m.at.gloveRight[1])))]
+  };
+  // ---- the feet: each coming down (sole under DOWN after being over UP), and each planted stretch
+  const landings = [],
+    up = { L: false, R: false },
+    plant = { L: null, R: null },
+    slides = [];
+  let bothOff = 0,
+    offRuns = [],
+    offTop = 0,
+    offFrom = 0;
+  for (let i = i0; i <= endI; i++) {
+    const f = F[i];
+    for (const S of ['L', 'R']) {
+      const h = f.sole[S],
+        ball = f.m.at[(S === 'L' ? 'Left' : 'Right') + 'ToeBase'];
+      if (h > UP) up[S] = true;
+      else if (up[S] && h < DOWN) (up[S] = false), landings.push({ t: f.t, i, side: S, at: ball.slice(), centre: f.at.slice(), him: f.him.slice() });
+      if (h < DOWN) {
+        if (!plant[S]) plant[S] = { from: ball.slice(), worst: 0, t: f.t };
+        else plant[S].worst = Math.max(plant[S].worst, Math.hypot(ball[0] - plant[S].from[0], ball[2] - plant[S].from[2]));
+      } else if (plant[S]) slides.push({ side: S, worst: plant[S].worst, t: plant[S].t, run: plant[S].t >= F[run0].t && plant[S].t <= tStop }), (plant[S] = null);
+    }
+    // (both off the canvas together: each such run whole, of those that start while he goes)
+    if (f.sole.L > DOWN && f.sole.R > DOWN) (bothOff++ || (offFrom = f.t), (offTop = Math.max(offTop, Math.max(f.sole.L, f.sole.R))));
+    else if (bothOff) (offFrom >= F[run0].t - 1e-9 && offFrom < tStop - 0.2 && offRuns.push({ n: bothOff, top: offTop })), (bothOff = 0), (offTop = 0);
+  }
+  for (const S of ['L', 'R']) if (plant[S]) slides.push({ side: S, worst: plant[S].worst, t: plant[S].t, run: false });
+  const ran = landings.filter(l => l.t >= F[run0].t - 1e-9 && l.t <= tStop - 0.2),
+    gaps = ran.slice(1).map((l, k) => l.t - ran[k].t),
+    pairs = gaps.slice(1).map((g, k) => Math.max(g, gaps[k]) / Math.min(g, gaps[k])),
+    // (each step along the way he goes: the angle between the two landings round the other man, at the radius of his centre)
+    strides = ran.slice(1).map((l, k) => Math.abs(wd((roundAt(l.at, l.him) - roundAt(ran[k].at, ran[k].him)) * DEG)) / DEG * Math.hypot(l.centre[0] - l.him[0], l.centre[1] - l.him[1])),
+    alternate = ran.slice(1).every((l, k) => l.side !== ran[k].side),
+    // (how far the near ball is nearer the other man than the far one, while he goes)
+    nearS = F[i0].wave && F[i0].wave.side > 0 ? 'Left' : 'Right',
+    farS = nearS === 'Left' ? 'Right' : 'Left',
+    toward = f => {
+      const n = [Math.sin(f.line), Math.cos(f.line)];
+      return (f.m.at[nearS + 'ToeBase'][0] - f.m.at[farS + 'ToeBase'][0]) * n[0] + (f.m.at[nearS + 'ToeBase'][2] - f.m.at[farS + 'ToeBase'][2]) * n[1];
+    },
+    halfStep = Math.max(0, ...landings.filter(l => l.t <= tStop).map(l => Math.hypot(l.at[0] - l.centre[0], l.at[2] - l.centre[1]))),
+    leg = Math.max(...F.slice(i0, endI + 1).flatMap(f => ['Left', 'Right'].filter(S => f.sole[S[0]] < DOWN).map(S => dist(f.m.at[S + 'Leg'], f.m.at[S + 'Foot'])))),
+    lastDown = landings.filter(l => l.t <= F[endI].t).pop();
+  const feet = {
+    landings: ran.length,
+    alternate,
+    gap: gaps.length ? [r3(Math.min(...gaps)), r3(mean(gaps)), r3(Math.max(...gaps))] : null,
+    swing: pairs.length ? [r2(Math.min(...pairs)), r2(mean(pairs)), r2(Math.max(...pairs))] : null,
+    stride: strides.length ? [r2(Math.min(...strides)), r2(mean(strides)), r2(Math.max(...strides))] : null,
+    off: offRuns.length ? [Math.min(...offRuns.map(r => r.n)), Math.max(...offRuns.map(r => r.n))] : [0, 0],
+    offTop: offRuns.length ? r3(Math.min(...offRuns.map(r => r.top))) : 0,
+    steps: offRuns.length,
+    apart: r3(Math.min(...span.map(toward))),
+    slid: r3(Math.max(0, ...slides.map(x => x.worst))),
+    slidRun: r3(Math.max(0, ...slides.filter(x => x.run).map(x => x.worst))),
+    halfStep: r3(halfStep),
+    leg: r3(leg),
+    last: lastDown ? lastDown.side : null,
+    near: nearS[0]
+  };
+  // ---- how fast, where and when he stops, and is square again
+  const ang = F.map(f => Math.atan2(f.at[1] - f.him[1], f.at[0] - f.him[0]));
+  let turned = 0;
+  const went = [0];
+  for (let i = i0 + 1; i <= endI; i++) (turned += wd((ang[i] - ang[i - 1]) * DEG)), went.push(turned);
+  const fit = span.map((f, k) => [f.t, went[run0 - i0 + k]]),
+    n = fit.length,
+    mt = fit.reduce((s, p) => s + p[0], 0) / n,
+    ma = fit.reduce((s, p) => s + p[1], 0) / n,
+    slope = fit.reduce((s, p) => s + (p[0] - mt) * (p[1] - ma), 0) / (fit.reduce((s, p) => s + (p[0] - mt) ** 2, 0) || 1),
+    // (round him: at how far from him he goes, on the mean)
+    r = mean(span.map(f => Math.hypot(f.at[0] - f.him[0], f.at[1] - f.him[1]))),
+    guardHips = mean(guard.map(f => rel(f, f.m.angles.PelvisYaw))),
+    squareI = stopI < 0 ? -1 : F.findIndex((f, i) => i > stopI && Math.abs(wd(rel(f, f.m.angles.PelvisYaw) - guardHips)) <= 5),
+    handsI = stopI < 0 ? -1 : F.findIndex((f, i) => i > stopI && Math.abs(f.m.at.gloveLeft[1] - gY.L) < 0.08 && Math.abs(f.m.at.gloveRight[1] - gY.R) < 0.08);
+  const speed = {
+    ms: r2((Math.abs(slope) / DEG) * r),
+    rate: r1(slope),
+    perCell: r2(45 / Math.abs(slope || 1e-9)),
+    stop: stopI < 0 ? null : r1(went[stopI - i0]),
+    stopAt: stopI < 0 ? null : r2(tStop - t0),
+    square: squareI < 0 ? null : r2(F[squareI].t - tStop),
+    hands: handsI < 0 ? null : r2(F[handsI].t - tStop),
+    over: r2(F[endI].t - t0),
+    guardHips: r1(guardHips)
+  };
+  // ---- his centre of mass: up and down (g), and the most frames running he stood outside his feet
+  let lo = 0,
+    hi = 0,
+    outside = 0,
+    most = 0;
+  for (let i = i0 + 2; i <= endI; i++) {
+    const acc = (F[i].m.com[1] - 2 * F[i - 1].m.com[1] + F[i - 2].m.com[1]) / (DT * DT) / 9.81;
+    (lo = Math.min(lo, acc)), (hi = Math.max(hi, acc));
+    const o = outsideSupport(F[i].m.at, F[i].m.com, F[i].his);
+    outside = o !== null && o > 0.06 ? outside + 1 : 0;
+    most = Math.max(most, outside);
+  }
+  const com = { down: r2(lo), up: r2(hi), outside: most };
+  return { level: lv, side: F[i0].wave ? F[i0].wave.side : 1, cells: F[i0].wave ? F[i0].wave.cells : null, body, feet, speed, com, t0, tStop };
+}
+const mean = xs => xs.reduce((s, x) => s + x, 0) / (xs.length || 1);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+export const waveTable = (levels = ['4m', '5m']) => levels.flatMap(lv => [1, -1].flatMap(side => [2, 3, 4].map(cells => waveStats(waveRun(lv, { side, cells, seconds: 5 }), lv))));
+/* (the slick back's card: a step jab at him going round; what came of it, by how much, and how much of his speed was left as it
+   got there) */
+export function waveSlick(lv) {
+  const entry = byId(`slick@${lv}`),
+    bout = freshBout(entry),
+    a = bout.fighters[0];
+  let e = null,
+    least = Infinity,
+    top = 0;
+  for (let tick = 0; tick < Math.round(entry.loop / DT) && !e; tick++) {
+    step(bout, drive(entry, bout, tick * DT, DT), DT);
+    for (const f of bout.fighters) f.hp = 1000;
+    // (how fast round him: the most before the jab, and the least while he lies off it)
+    const v = Math.abs(a.wave ? a.wave.v : 0);
+    if (bout.t < entry.against[0][0]) top = Math.max(top, v);
+    else if (a.animator.wave && a.animator.wave.slicked) least = Math.min(least, v);
+    e = bout.events.find(x => x.who === 1 && ['hit', 'graze', 'whiff', 'block'].includes(x.type)) || null;
+  }
+  return { level: lv, type: e ? e.type : 'none', margin: e && e.margin !== undefined ? r3(e.margin) : null, J: e && e.J !== undefined ? r1(e.J) : null, kept: top && least < Infinity ? r2(least / top) : null };
+}
+function printWave(rows, slick) {
+  console.log('grade way  cells | shoulder mean/max  hips  chest neck face  hands under | landings alt  gap s (min/mean/max)  long/short  step m  off frames (top cm)  apart  slid (run) cm  half step  leg | m/s  deg/s  s a cell  stop deg @ s  square s  hands s | com g down/up  outside');
+  for (const w of rows) {
+    const b = w.body,
+      f = w.feet,
+      s = w.speed;
+    console.log(
+      `${label(w.level).padEnd(4)}  ${w.side > 0 ? 'back' : 'mirr'}  ${w.cells}   | ${b.shoulder.join('/')}  ${b.hips.join('..')}  ${b.chest}  ${b.neck}  ${b.face}  ${b.under.map(x => Math.round(x * 100)).join('/')} cm | ${f.landings} ${f.alternate ? 'yes' : 'NO'}  ${f.gap ? f.gap.join('/') : '-'}  ${f.swing ? f.swing.join('/') : '-'}  ${f.stride ? f.stride.join('/') : '-'}  ${f.off.join('-')} (${(f.offTop * 100).toFixed(1)})  ${f.apart}  ${(f.slid * 100).toFixed(1)} (${(f.slidRun * 100).toFixed(1)})  ${f.halfStep}  ${f.leg}  last ${f.last} | ${s.ms}  ${s.rate}  ${s.perCell}  ${s.stop} @ ${s.stopAt}  ${s.square}  ${s.hands} | ${w.com.down}/${w.com.up}  ${w.com.outside}`
+    );
+  }
+  for (const x of slick) console.log(`slick ${label(x.level)}: the step jab ${x.type}${x.margin !== null ? ` by ${(x.margin * 100).toFixed(1)} cm` : ''}${x.J !== null ? ` ${x.J} N·s` : ''}, his speed round him while he lay off it ${x.kept !== null ? Math.round(x.kept * 100) + '%' : '-'} of the most`);
+}
+
 // ---- printed
 const label = lv => LEVEL[lv].label;
 const sign = x => (x > 0 ? '+' : '') + x;
@@ -576,6 +795,10 @@ export const BEARING = ${JSON.stringify(d)};\n`
   } else if (flag('worth')) {
     const t = worthTable({ step: opt('step') ? Number(opt('step')) : 22.5, levels: opt('levels') ? opt('levels').split(',') : ['3'] });
     json ? console.log(JSON.stringify(t)) : printWorth(t);
+  } else if (flag('wave')) {
+    const t = waveTable(),
+      sl = ['4m', '5m'].map(waveSlick);
+    json ? console.log(JSON.stringify({ wave: t, slick: sl })) : printWave(t, sl);
   } else if (flag('walk')) {
     const t = walkTable();
     json ? console.log(JSON.stringify(t)) : printWalk(t);
