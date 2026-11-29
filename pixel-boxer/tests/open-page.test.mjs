@@ -126,7 +126,7 @@ const look = page =>
 const noSideways = (r, when) => assert.ok(r.wide <= r.view, `${when}: the page is ${r.wide} px wide at ${r.view}`);
 
 test('the open catalogue: an answered card folds to its title on one line, opens when pressed, and not under the finger', { skip, timeout: 240000 }, async () => {
-  await withOpen({ saved: { picks: { 'screen-cut': 'drop', 'sound-mix': 'good' } } }, async (page, open) => {
+  await withOpen({ saved: { picks: { 'screen-cut': 'drop', 'sound-mix': 'good', ...REWORK } } }, async (page, open) => {
     let r = await look(page);
     noSideways(r, 'opened');
     for (const id of ['screen-cut', 'sound-mix']) {
@@ -168,8 +168,10 @@ test('the open catalogue: an answered card folds to its title on one line, opens
   });
 });
 
+/* (the five questions of the shift and wave rework plans, answered beforehand, so each scenario keeps the cards it was written for) */
+const REWORK = { 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' };
 test('the open catalogue: 안 고른 것만 shows only the questions with no answer, keeps the one being answered, and is remembered', { skip, timeout: 240000 }, async () => {
-  await withOpen({ saved: { picks: { 'screen-cut': 'drop', 'sound-mix': 'good' } } }, async (page, open) => {
+  await withOpen({ saved: { picks: { 'screen-cut': 'drop', 'sound-mix': 'good', ...REWORK } } }, async (page, open) => {
     let r = await look(page);
     assert.equal(r.only, 'false');
     assert.ok(r.onlyBox.height >= 44 && r.onlyBox.width >= 44, `the switch is ${r.onlyBox.width}x${r.onlyBox.height} px`);
@@ -219,7 +221,7 @@ const EXTRA = ['next-a', 'next-b', 'next-c']
 const withExtra = (u, t) => (u === '/src/open.data.mjs' ? t.replace('const STAGE = [', 'const STAGE = [\n' + EXTRA) : t);
 test('the open catalogue: 다음 안 고른 것 brings the group\'s next open question under the bar, skipping the answered, then round again', { skip, timeout: 240000 }, async () => {
   assert.ok((await readFile(path.join(root, 'src/open.data.mjs'), 'utf8')).includes('const STAGE = ['), 'the data still has its STAGE group to put the test cards in');
-  await withOpen({ change: withExtra, saved: { picks: { 'next-b': 'x' } } }, async page => {
+  await withOpen({ change: withExtra, saved: { picks: { 'next-b': 'x', ...REWORK } } }, async page => {
     // (the question gone to: it has the focus, and where its top is against the bar's foot)
     const at = () =>
       page.evaluate(() => {

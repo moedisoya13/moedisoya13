@@ -155,14 +155,19 @@ test('every card answered at 21:54 is decided with the pick and memo as sent, sa
   assert.equal(decided.get('late-rise-test').memo, '8에 일어나도 자세만 서둘러 갖추면 인정합니다.');
   assert.equal(decided.get('free-2').memo, '도발 발동이 너무 잦습니다.');
   // (where each stands: fixed now in fix round 3, put off to its stage, or done as it is)
-  for (const id of ['late-rise', 'late-rise-test', 'body-count', 'hitstop-count', 'pull-test-60', 'attack-values', 'spar-shift-early', 'free-2']) assert.match(decided.get(id).done, /^\*\*수정 라운드 3에서 진행 중\*\*/, id);
+  // (fix round 3 is merged: each says what came of it — fixed, checked with the values kept, or fixed in part)
+  for (const id of ['body-count', 'hitstop-count', 'pull-test-60', 'attack-values', 'spar-shift-early', 'free-2']) assert.match(decided.get(id).done, /^\*\*고침\*\*\(O[12]\)/, id);
+  assert.match(decided.get('late-rise').done, /^\*\*확인함 · 값 그대로\*\*\(O1\).*docs\/count-rules\.md/);
+  assert.match(decided.get('late-rise-test').done, /^\*\*일부 고침\*\*\(O1\).*엎드림 · 옆은 아직/);
   assert.match(decided.get('limit-cross-arm-hand').done, /^\*\*P 단계에서\*\*/);
   assert.match(decided.get('limit-shins').done, /^\*\*R 단계에서\*\*/);
   assert.match(decided.get('limit-fall-5d').done, /^\*\*받아들임\*\*/);
   assert.match(decided.get('drag-speed').done, /^\*\*그대로\*\*/);
   assert.match(decided.get('l-open').done, /^\*\*고침\*\*/);
   // (what is left to ask: the two not answered again, the chat's question about the old game screen, a new free memo)
-  assert.deepEqual(CARDS.filter((c) => c.kind !== 'note').map((c) => c.id), ['screen-cut', 'l-sfx', 'sound-mix', 'free-3']);
+  // (and the questions of the shift and wave rework plans of 11-28, each with its plan's default as ★)
+  assert.deepEqual(CARDS.filter((c) => c.kind !== 'note').map((c) => c.id), ['screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side', 'l-sfx', 'sound-mix', 'free-3']);
+  assert.deepEqual(['shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side'].map((id) => question(id).star), ['early', 'ribs', 'no', 'profile', 'mirror']);
   assert.deepEqual(question('screen-cut').opts.map((o) => o[0]), ['drop', 'back', 'other']);
   assert.match(question('screen-cut').opts[1][1], /사다리 · COUNTER! · 진동/);
   assert.ok(!open.has('free-2'), 'the free memo of 21:54 stays with its answer');
@@ -173,13 +178,13 @@ test('nothing counts as picked until picked; the stars button picks only when pr
   assert.equal(n.picked, 0);
   assert.equal(n.memos, 0);
   assert.equal(n.of, QUESTIONS.filter((q) => !q.parent && q.opts.length).length);
-  // (the questions with choices still open, every one: after the 제출 of 21:54 three)
-  assert.deepEqual(QUESTIONS.filter((q) => !q.parent && q.opts.length).map((q) => q.id), ['screen-cut', 'l-sfx', 'sound-mix']);
+  // (the questions with choices still open, every one: after the 제출 of 21:54 three, and the five of the rework plans)
+  assert.deepEqual(QUESTIONS.filter((q) => !q.parent && q.opts.length).map((q) => q.id), ['screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side', 'l-sfx', 'sound-mix']);
   assert.equal(answersText({}, {}), '');
   // (the one group with a ★ left: exactly its ★ picked; the others, with none, left alone)
   const starred = starRest('stage', {}),
     stars = QUESTIONS.filter((q) => !q.parent && q.star && CARDS.find((c) => c.id === q.card).group === 'stage');
-  assert.deepEqual(starred, { 'screen-cut': 'back' });
+  assert.deepEqual(starred, { 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' });
   assert.equal(Object.keys(starred).length, stars.length);
   for (const [k, v] of Object.entries(starred)) assert.equal(v, question(k).star, `${k}: picked ${v}, not its ★`);
   for (const k of Object.keys(starred)) assert.equal(CARDS.find((c) => c.id === question(k).card).group, 'stage');
@@ -187,9 +192,9 @@ test('nothing counts as picked until picked; the stars button picks only when pr
   // (an answer already given stays, in the group and out of it; a question with no ★ is left alone; a follow-up opened by an
   // answer is picked only if it has a ★)
   const kept = starRest('stage', { 'screen-cut': 'other', 'l-sfx': 'sfx-1' });
-  assert.deepEqual(kept, { 'screen-cut': 'other', 'l-sfx': 'sfx-1' }, 'screen-cut.how has no ★');
+  assert.deepEqual(kept, { 'screen-cut': 'other', 'l-sfx': 'sfx-1', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' }, 'screen-cut.how has no ★');
   const given = starRest('stage', { 'l-sfx': 'sfx-1', 'sound-mix': 'fix' });
-  assert.deepEqual(given, { 'l-sfx': 'sfx-1', 'sound-mix': 'fix', 'screen-cut': 'back' });
+  assert.deepEqual(given, { 'l-sfx': 'sfx-1', 'sound-mix': 'fix', ...({ 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' }) });
   assert.equal(starRest('now', { 'sound-mix': 'fix' })['sound-mix.how'], undefined, 'sound-mix.how has no ★');
 });
 
