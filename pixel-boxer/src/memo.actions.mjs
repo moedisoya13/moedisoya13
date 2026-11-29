@@ -22,7 +22,11 @@ export const ACTIONS = {
   circle: { stage: 'R', state: 'wait', text: R },
   dash: { stage: 'R', state: 'wait', text: R },
   dashSide: { stage: 'R', state: 'wait', text: R },
-  shift: { stage: 'S', state: 'wait', text: S },
+  shift: {
+    stage: 'S',
+    state: 'done',
+    text: '두 칸(90°)으로 다시 짰습니다(docs/shift-rework-plan.md): 넘어가는 걸음 → 새 앞발 볼 위의 피벗 → 한 걸음 더. 옆 칸에 들어서면 바디 훅을 누르고 90°에서 닿으며, 훅은 그의 앞손 쪽 옆구리로 갑니다. ③에서 22 → 90°, 0.72 → 0.76 m, 바디 훅 스트레이트 뒤 4명 0.55 · 5명 0.50초(기획 0.54 · 0.45). 맞은 동안 상대가 한 칸 넘게 돌아간 사람에게는 돌지 못하게 해(bearing-pinned: 발이 묶임), 맞은 상대에게는 훅 때도 그의 옆으로 4명 62°, 5명 73° 돌아가 있습니다. 막고 서 있는 상대는 따라 돌아 정면에서 받습니다(그 규칙은 R 단계).'
+  },
   wave: { stage: 'S', state: 'wait', text: S },
   duck: { stage: 'Q', state: 'wait', text: Q },
   pull: { stage: 'Q', state: 'wait', text: Q },

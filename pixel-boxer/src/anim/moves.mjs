@@ -398,14 +398,14 @@ const PUNCHES = {
      round on its sweep into his side. Pressed by the bout,
      by name, in the shift (game/bout.mjs). */
   shiftHook: {
-    hand: 'L', arm: 'swing', kind: 'hook', zone: 'liver', of: 'hook', reach: 0.82, close: 0.68, land: 0.7, bent: 0.44,
+    hand: 'L', arm: 'swing', kind: 'hook', zone: 'ribs', of: 'hook', reach: 0.82, close: 0.68, land: 0.7, bent: 0.44,
     // (no waist of its own, docs/moves-plan-6.md §1.4: any share of its chest's turn moved to the waist takes its glove 8 cm and
     // more into the chest of the man it is thrown at out of the shell, tests/clean.test.mjs; so its share is none)
     chain: { coil: 0.1, rate: [58, 42, 52, 60, 0], skip: ['elbow'], turn: [52, 46], locked: true },
     body: { turn: 0.4, off: 0, bend: 0, tuck: 0, sep: 0.5, dip: 0, lively: 0 },
     // (no way down of its own: he is down in the shift's crouch already)
     level: {},
-    spot: [1.4, 40],
+    spot: [1.2, -65],
     coil: { yaw: 12, twist: 8, lean: 2, lx: 0.1, ly: -0.08, lz: 0.06, le: 0.3, lc: 1 },
     links: {
       drive: { lfw: -40, lfp: 24, lkx: -22, hz: 0.04, lx: 0.02, lz: 0.04, le: 0.35, lc: 1 },

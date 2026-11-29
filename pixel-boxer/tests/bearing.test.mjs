@@ -139,10 +139,12 @@ test("bearing: turnOf is the bout's own turn, step by step, at every grade's foo
    round from the line the other man faced him on, within the margins the plan gives where it gives one, and otherwise
    within a degree and a half of what it measured. */
 test('bearing: what each move does today, in degrees round him (the plan\'s numbers)', () => {
+  // (the shift, built again in stage S: docs/shift-rework-plan.md §8 15, as ③ comes down)
   const shift = { '4m': measure(row('shift'), '4m'), '5m': measure(row('shift'), '5m') };
-  within(shift['4m'].turned, 21, 23, 'the shift, 4명, as the step comes down');
-  within(shift['5m'].turned, 22.5, 24.5, 'the shift, 5명, as the step comes down');
-  near(shift['4m'].d[1], 0.72, 0.02, 'the shift, 4명, ends');
+  within(shift['4m'].turned, 86, 94, 'the shift, 4명, as ③ comes down');
+  within(shift['5m'].turned, 86, 94, 'the shift, 5명, as ③ comes down');
+  near(shift['4m'].d[1], 0.76, 0.03, 'the shift, 4명, as ③ comes down');
+  near(shift['5m'].d[1], 0.74, 0.03, 'the shift, 5명, as ③ comes down');
   for (const lv of ['4m', '5m']) within(Math.abs(measure(row('wave'), lv).rate), 28, 32, `the wave, ${lv}, degrees a second`);
   const dash = measure(row('dashSide'), '3');
   within(Math.abs(dash.turned), 42, 46, 'the dash to the side');
@@ -162,8 +164,10 @@ test('bearing: what each move does today, in degrees round him (the plan\'s numb
   near(measure(row('walk'), '3').rate, 131, 5, 'walking round him at 1.0 m, degrees a second');
 });
 
-test('bearing: against a man standing there and turning, no move today gets a cell round him (§0.4)', () => {
-  for (const [id, lv] of [['side', '3'], ['circle', '3'], ['walk', '3'], ['dashSide', '3'], ['hopPivot', '3'], ['hopCircle', '3'], ['duckIn', '4m'], ['shift', '4m'], ['shift', '5m'], ['wave', '4m']]) {
+/* (the shift, built again in stage S, does: two cells round him from the line he faced, past a cell of his facing for 0.3 s,
+   tests/clean.test.mjs; it is out of this list, which is what every other move does today) */
+test('bearing: against a man standing there and turning, no move today but the shift gets a cell round him (§0.4)', () => {
+  for (const [id, lv] of [['side', '3'], ['circle', '3'], ['walk', '3'], ['dashSide', '3'], ['hopPivot', '3'], ['hopCircle', '3'], ['duckIn', '4m'], ['wave', '4m']]) {
     const m = measure(row(id), lv);
     assert.ok(Math.abs(m.peak) < 22.5 && m.window === 0, `${id}@${lv}: got to ${m.peak} degrees, ${m.window} s past a cell`);
   }

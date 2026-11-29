@@ -39,7 +39,7 @@ import { across, lineAngle, guardOf } from './measure.mjs';
 import { attachMemos } from './memo.mjs';
 import { ACTIONS, STATES } from './memo.actions.mjs';
 import { BEARING } from './bearing.data.mjs';
-import { createTracker, track, CELLS, BANDS, cellSaid } from './game/bearing.mjs';
+import { createTracker, track, CELLS, BANDS, cellSaid, bearingOf } from './game/bearing.mjs';
 import { SAMPLES, WEAR_SAID } from './samples.data.mjs';
 
 /* What the user has reviewed: the stages whose marks (SINCE, below) are folded away like the rows with nothing new or
@@ -140,8 +140,9 @@ const CLEAN_NOTE = {
   shell: '피커부 셸: 가드를 웅크려 올립니다. 두 무릎(4명 +12°/+15°, 5명 +14°/+17°)과 허리(14°)로 내려앉아 머리가 0.18초(5명 0.14초)에 15 cm 남짓 내려가고, 상체를 상대 쪽으로 20° 돌려 세우고, 두 글러브를 광대뼈 앞에, 아래팔을 세웁니다. 프로의 잽이 글러브에 막히면(또는 위로 지나가면) 0.25초 안에 그 자세에서 앞손 훅이 감기 없이 나가고(장전 4명 0.7, 5명 1.0) 이어서 뒷손 바디 어퍼가 따라갑니다. 웅크리고 있는 동안 숨이 초당 최대치의 1.5%씩 듭니다. 5명은 곧은 주먹이 오면 그 손의 반대쪽으로 머리가 4 cm 더 빠집니다. 카드 아래는 셸에 들어간 뒤 0.3초 동안 머리가 내려간 양(서 있을 때의 오르내림 포함), 바닥까지 걸린 시간, 상대 잽의 결과입니다.',
   'shell-hook': '같은 셸로 프로의 앞손 훅(0.85 m)을 받습니다. 광대뼈의 글러브와 세운 아래팔이 머리 옆을 덮어 막고, 몸통으로 온 리버 훅은 내려오는 뒷팔꿈치가 막습니다.',
   'shell-upper': '셸이 비워 두는 곳: 어퍼. 글러브는 광대뼈에, 아래팔은 세워져 있어 밑에서 올라오는 어퍼는 두 팔 사이로 턱에 닿습니다(명치로 오는 바디 스트레이트도 벌어진 두 팔꿈치 사이로 들어옵니다).',
-  shift: '타이슨 시프트("THE TYSON SHIFT" 영상): 한 번 누르면 전부 나갑니다. 뒷손 스트레이트(맞든 막히든 빗나가든 다음으로), 그것이 닿으면(4명) 또는 그 어깨가 발사될 때(5명) 뒷발이 떠서 앞발 옆을 지나 앞발보다 앞·오른쪽에 내려앉고(스탠스가 뒤바뀜, 4명 0.17초, 5명 0.12초, 4 cm 넘게 뜨지 않음), 몸이 상대 앞발 바깥으로 0.7 m 남짓, 그가 처음 마주 본 선에서 20~28° 벗어난 자리로 들어가 무릎과 허리로 내려앉습니다(머리가 가드보다 15 cm 넘게 낮게). 거기서 왼손 바디 훅(왼쪽이 뒤가 되어 뒷손처럼 골반이 크게 돔)이 첫 주먹 뒤 4명 0.37초, 5명 0.30초에, 오른손 어퍼가 그 뒤 4명 0.25초, 5명 0.22초에 닿고, 앞발을 앞으로 돌려 내며 오소독스로 돌아옵니다. 상대는 아마추어로 가드를 들고 맞기만 합니다. 카드 아래는 세 주먹의 충격량, 첫 주먹이 닿은 뒤 바디 훅이 닿기까지, 끝난 자리(상대와의 거리, 처음 선에서 벗어난 각)입니다.',
-  'shift-shell': '같은 시프트를 피커부 셸에서(셸도 가진 선수가 0.3초부터 웅크려 있다가). 이미 내려앉아 있어 내려앉는 동안을 건너뛰고, 첫 주먹이 닿은 뒤 바디 훅까지가 4명 0.30초, 5명 0.25초로 서서 시작한 것보다 50~70 ms 빠릅니다. 셸에서는 5명도 스트레이트가 닿은 뒤에 발이 뜹니다. 상대는 아마추어 자세에 프로의 가드입니다.'
+  shift: '타이슨 시프트("THE TYSON SHIFT" 영상, 단계 S에서 다시 짬: docs/shift-rework-plan.md): 한 번 누르면 전부 나갑니다. 뒷손 스트레이트(맞든 막히든 빗나가든 다음으로)의 어깨가 돌아 나갈 때 세 동작으로 그의 앞손 쪽 옆(두 칸, 90°)으로 돌아 들어갑니다. ① 넘어가는 걸음: 뒷발이 앞발 옆을 지나 그의 앞발 바깥에 볼부터 닿고(4 cm 넘게 뜨지 않음, 스탠스가 뒤바뀜, 볼 사이 0.83 m), ② 피벗: 새 앞발(오른발)의 볼 위에서 몸이 돌며 남은 발이 몸 뒤로 돌아 들어와 옆 칸(4명 72°, 5명 76°)에 서고, ③ 새 앞발이 한 걸음 더 바깥으로 딛으며 90°에 섭니다. 옆 칸에 들어선 그 자리에서 왼손 바디 훅(왼쪽이 뒤가 되어 뒷손처럼 골반이 크게 돔)을 누르고, 훅은 그의 앞손 쪽 옆구리로 갑니다(90°에서는 간이 반대편). 훅이 스트레이트 뒤 4명 0.55초, 5명 0.50초에, 오른손 어퍼가 그 뒤 4명 0.23초, 5명 0.23초에 닿고, 앞발을 앞으로 돌려 내며 그 옆에서 오소독스로 돌아옵니다. 내내 무릎과 허리로 낮게(머리가 가드보다 15 cm 넘게), 그를 계속 봅니다(정면 오차 8° 안). 상대는 아마추어로 가드를 들고 맞기만 하고, 막고 서 있으니 따라 돌아 훅은 그의 앞에서 닿습니다(옆은 맞아서 묶인 상대에게만 남음: 셋째 줄). 카드 아래는 ③이 닿을 때 돈 각, 훅이 닿을 때 그가 내준 방위, 첫 주먹 뒤 바디 훅까지, 세 주먹의 충격량입니다.',
+  'shift-shell': '같은 시프트를 피커부 셸에서(셸도 가진 선수가 0.3초부터 웅크려 있다가). 이미 내려앉아 있어 다리가 굽은 만큼 ①②가 짧고(4명 0.03초씩, 5명 0.025초씩), 첫 주먹이 닿은 뒤 바디 훅까지가 서서 시작한 것보다 50 ms 넘게 빠릅니다. 셸에서 던지는 스트레이트는 웅크린 무릎에서 나가므로, 무릎과 골반을 더 내리는 것은 그것이 닿은 뒤입니다. 상대는 아마추어 자세에 프로의 가드입니다.',
+  'shift-hit': '같은 시프트를 스트레이트가 맞는 상대(3단계, 가드를 내렸다가 누른 뒤 0.15초에 듦)에게. 맞은 동안 그는 한 칸(22.5°) 넘게 돌아간 사람에게는 돌지 못하므로(발이 묶임: 미결 카탈로그의 답 bearing-pinned), 밀려나는 그를 따라 ③까지 90°를 돌고, 훅이 닿을 때도 그의 옆으로 4명 62°, 5명 73° 돌아가 있어 훅이 그의 갈비에 들어갑니다. 옆이 남는 것은 그가 묶였을 때뿐입니다.'
 };
 /* (the leaping hook, docs/leaping-hook.md: what its cards measured, node tools/leap.mjs --miss; the hook's from the ladder) */
 const LEAP_NOTE = {
@@ -175,6 +176,8 @@ for (const e of COMBINATIONS) byId[e.id] = e;
    itself, the same script, seen from above and from behind the other man as he stood at the start. Nothing here moves
    differently: these are the scripts the other parts show (the walk round him is new: src/ladder.mjs WALKING). */
 const BEARING_NEW = '새 부 팔방(단계 O): 위에서 본 길과 돈 칸, 잡은 방위. 동작은 그대로';
+// (the rows a later stage moved: the shift built again, stage S, its path before it drawn under the new one: BEARING.before)
+const BEARING_CHANGED = { shift: { since: 'changed', stage: 'S', at: '2026-11-29', note: '두 칸(90°): 돈 칸 0.48 → 2.0(4명) · 0.52 → 2.0(5명), 걸린 초 0.30 → 0.57 · 0.22 → 0.52' } };
 const BEHIND = Math.PI / 2; // (the camera's yaw behind a man facing back down the canvas: the other man of every card here)
 const BEARING_ROWS = [
   { group: '걸음과 대시', move: 'side', level: '3', note: '0.5 m 옆(그의 앞손 쪽)으로 곧게 걷는 카드입니다. 호를 따라 딛지 않아 거리가 조금 벌어지고, 한 걸음은 반 칸이 안 됩니다. 그는 서서 따라 돌아 정면 칸을 내주지 않습니다.' },
@@ -185,8 +188,8 @@ const BEARING_ROWS = [
   { group: '진입 · 이탈', move: 'hopPivot', level: '3', note: '앞발 볼을 축으로 75° 돌고 뒤로 뜁니다. 제자리 피벗이라 방위는 반 칸만 바뀝니다(돌수록 그를 지나쳐 봅니다).' },
   { group: '진입 · 이탈', move: 'hopCircle', level: '3', note: '옆으로 네 번 뛰어 돌며 밖으로 나갑니다.' },
   { group: '진입 · 이탈', move: 'duckIn', level: '4m', note: '숙여 들어가며 4명·4암은 바깥(+)으로 각을 잡고, 5명·5암은 끝에서 앞발을 축으로 돌아 섭니다(−).' },
-  { group: 'L 전용 기술', move: 'shift', level: '4m', note: '스트레이트 뒤 뒷발이 앞발을 지나 그의 앞발 바깥(+)에 내려섭니다. 굵은 선은 내려설 때까지, 점선은 주먹 셋과 돌아오기입니다. 기획의 목표는 두 칸(4명 72°, 5명 76°)입니다.' },
-  { group: 'L 전용 기술', move: 'shift', level: '5m', note: '5명은 스트레이트의 어깨가 켜질 때 뒷발이 뜹니다.' },
+  { group: 'L 전용 기술', move: 'shift', level: '4m', note: '단계 S에서 다시 짰습니다: 넘어가는 걸음 → 새 앞발 위의 피벗 → 한 걸음 더로 그의 앞손 쪽 옆 칸 가운데(90°)까지 갑니다. 굵은 선은 ③이 닿을 때까지, 점선은 주먹 둘과 돌아오기, 회색 점선은 다시 짜기 전(22°, 0.72 m)입니다. 서서 따라 도는 상대는 그 사이 25°까지 돌아섭니다.' },
+  { group: 'L 전용 기술', move: 'shift', level: '5m', note: '5명도 같은 세 동작으로 90°, 발이 더 빨라 ③까지 0.52초(4명 0.57초)입니다. 회색 점선은 다시 짜기 전(23°, 0.71 m)입니다.' },
   { group: 'L 전용 기술', move: 'wave', level: '4m', note: '1.6 m 밖에서 그의 뒷손 쪽으로 돕니다. 기획의 목표는 한 번에 2~4칸, 한 칸에 4명 0.71초, 5명 0.58초입니다.' },
   { group: 'L 전용 기술', move: 'wave', level: '5m', note: '5명의 물결은 길이가 들쭉날쭉합니다.' },
   { group: 'L 전용 기술', move: 'slick', level: '4m', note: '파도를 타는 중에 그가 걸어 들어와 잽을 칩니다. 상체를 뒤로 눕혀 흘리고 파도는 이어집니다.' }
@@ -202,7 +205,7 @@ const bearingRow = r => {
     far = Math.max(...move.levels[r.level].path.map(p => Math.hypot(p[1], p[2]))),
     entry = Object.assign({}, base, { id: `top-${base.id}`, view: { yaw: r.yaw ?? BEHIND, pitch: 1.3, y: 0.3, on: 1 - move.mover, frame: [(far + 0.55) / 0.33, 1] } });
   byId[entry.id] = entry;
-  return { id, name: move.name + (rows.length > 1 ? ' ' + LEVEL[r.level].label : ''), en: move.en, note: r.note, stat: 'bearing', mover: move.mover, cards: [entry.id], plan: { move: r.move, level: r.level }, marks: [{ since: 'new', stage: 'O', at: '2026-11-23', note: BEARING_NEW }] };
+  return { id, name: move.name + (rows.length > 1 ? ' ' + LEVEL[r.level].label : ''), en: move.en, note: r.note, stat: 'bearing', mover: move.mover, cards: [entry.id], plan: { move: r.move, level: r.level }, marks: [...(BEARING_CHANGED[r.move] ? [BEARING_CHANGED[r.move]] : []), { since: 'new', stage: 'O', at: '2026-11-23', note: BEARING_NEW }] };
 };
 
 /* ---- the eight bearings: the part's two tables, and each row's path from above (src/bearing.data.mjs) */
@@ -247,12 +250,12 @@ function bearingHead() {
       return `<tr><th scope="row">${cellSaid(k)} ${c.name}</th><td>${landed('me', i)}</td><td>${landed('him', i)}</td></tr>`;
     });
   const still = Object.values(BEARING.moves).every(mv => Object.values(mv.levels).every(m => m.window === 0));
-  head.innerHTML = `<figure class="bt"><figcaption>동작마다 돈 칸 <span>상대는 카드의 상대 그대로, 서서 따라 돕니다. 돈 칸은 끝에서(시프트는 내려설 때), 초는 거기까지(1° 안으로 들어올 때), 정점은 그가 내준 방위의 가장 큰 값, 창은 그것이 22.5°를 넘은 시간(초)${still ? '. 지금은 어느 동작도 한 칸을 잡지 못합니다' : ''}</span></figcaption>
+  head.innerHTML = `<figure class="bt"><figcaption>동작마다 돈 칸 <span>상대는 카드의 상대 그대로, 서서 따라 돕니다. 돈 칸은 끝에서(시프트는 ③이 닿을 때), 초는 거기까지(1° 안으로 들어올 때), 정점은 그가 내준 방위의 가장 큰 값, 창은 그것이 22.5°를 넘은 시간(초)${still ? '. 지금은 어느 동작도 한 칸을 잡지 못합니다' : ''}</span></figcaption>
       <table><thead><tr><th scope="col" class="l">동작</th><th scope="col" class="l">등급</th><th scope="col">돈 칸</th><th scope="col">초</th><th scope="col" class="l">띠</th><th scope="col">정점 °</th><th scope="col">창 초</th></tr></thead><tbody>${lines.join('')}</tbody></table>
       <p class="bt-note">* 따라 돌기는 상대가 카드의 선수 둘레를 돌고, 정점은 카드 선수의 정면 오차입니다.</p></figure>
     <figure class="bt"><figcaption>칸의 값 <span>아무도 돌지 않을 때 칸의 가운데에서, 3단계끼리, 주먹마다 제 거리에서 친 결과(N·s). 얻는 것은 가드를 든 그에게 들어가는 내 주먹, 내주는 것은 그의 주먹이 내게 닿는 것</span></figcaption>
       <table class="worth"><thead><tr><th scope="col" class="l">칸</th><th scope="col" class="l">얻는 것</th><th scope="col" class="l">내주는 것</th></tr></thead><tbody>${cells.join('')}</tbody></table></figure>
-    <p class="plan-legend"><span><i class="sw path"></i>그 칸까지 간 길</span><span><i class="sw after"></i>그 뒤</span><span><i class="sw tick"></i>0.1초마다(긴 동작은 0.5초마다)</span><span><i class="sw lead"></i><i class="sw rear"></i>앞발 · 뒷발이 닿은 곳</span><span><i class="sw front"></i>처음 그의 정면</span><span><i class="sw facing"></i>끝에서 그의 정면</span></p>`;
+    <p class="plan-legend"><span><i class="sw path"></i>그 칸까지 간 길</span><span><i class="sw after"></i>그 뒤</span><span><i class="sw tick"></i>0.1초마다(긴 동작은 0.5초마다)</span><span><i class="sw lead"></i><i class="sw rear"></i>앞발 · 뒷발이 닿은 곳</span><span><i class="sw front"></i>처음 그의 정면</span><span><i class="sw facing"></i>끝에서 그의 정면</span><span><i class="sw before"></i>다시 짜기 전(시프트)</span></p>`;
   return head;
 }
 // a row's first card: the path from above, and its numbers at the card's grade
@@ -263,11 +266,12 @@ function planCard(item) {
     card = document.createElement('article');
   card.className = 'card rung plan-card';
   card.setAttribute('role', 'listitem');
-  card.innerHTML = `<div class="stage plan" role="img" aria-label="${item.name} ${LEVEL[level].label}: 위에서 본 길">${planOf(m)}</div>
+  const before = BEARING.before && BEARING.before[move] ? BEARING.before[move][level] : null;
+  card.innerHTML = `<div class="stage plan" role="img" aria-label="${item.name} ${LEVEL[level].label}: 위에서 본 길">${planOf(m, before)}</div>
     <div class="info"><h3>위에서 <span class="en">${LEVEL[level].label} · ${BEARING.moves[move].en}</span></h3>
       <div class="feet stats"><span>돈 칸 <b>${said.cells}</b></span><span><b>${said.time}</b> 초</span></div>
       <div class="feet stats"><span>정점 <b>${whole(m.peak)}</b>°</span><span>창 <b>${m.window.toFixed(2)}</b> 초</span></div>
-      <div class="feet stats"><span>${bandSaid(m)}</span><span><b>${m.d[0].toFixed(2)}</b>→<b>${m.d[1].toFixed(2)}</b> m</span></div></div>`;
+      <div class="feet stats"><span>${bandSaid(m)}</span><span><b>${m.d[0].toFixed(2)}</b>→<b>${m.d[1].toFixed(2)}</b> m</span></div>${before ? `<div class="feet stats"><span>전 <b>${fixed(before.cells)}</b> 칸</span><span><b>${before.time.toFixed(2)}</b> 초 · <b>${before.d[1].toFixed(2)}</b> m</span></div>` : ''}</div>`;
   return card;
 }
 /* The path from above: the other man in the middle, his front up and his lead hand to the left, the eight cells out to the
@@ -275,7 +279,7 @@ function planCard(item) {
    every tenth of a second (every half in a long move), his feet where they came down, and the other man's front as it
    started and as it ended. Lines
    and dots keep their width in pixels however wide the card is, and the writing is the page's, laid over it. */
-function planOf(m) {
+function planOf(m, before) {
   const S = 100,
     far = Math.max(1.25, ...m.path.map(p => Math.hypot(p[1], p[2])), ...m.feet.map(f => Math.hypot(f[1], f[2]))) + 0.3,
     H = far,
@@ -303,6 +307,8 @@ function planOf(m) {
   // (him: his head, his shoulders turned with his chest 38 degrees to his right, his front as it started, and as it ended)
   out.push(`<ellipse class="body" rx="${0.24 * S}" ry="${0.09 * S}" transform="rotate(38)"/><circle class="body head" r="${0.1 * S}"/>`);
   out.push(line(round(0, 0.14), round(0, 0.55), 'front'), line(round(m.end, 0.14), round(m.end, 0.45), 'facing'));
+  // (a row a later stage moved: the path as it was before, to where its numbers were taken, under the new one)
+  if (before) out.push(`<polyline class="before" points="${before.path.filter(p => p[0] <= before.mark + 1e-6).map(p => xy(P(p[1], p[2]))).join(' ')}"/>`);
   out.push(`<polyline class="after" points="${after.map(p => xy(P(p[1], p[2]))).join(' ')}"/><polyline class="path" points="${upto.map(p => xy(P(p[1], p[2]))).join(' ')}"/>`);
   const every = m.mark > 2 ? 0.5 : 0.1;
   for (const p of upto) if (p[0] > 0 && Math.abs(p[0] / every - Math.round(p[0] / every)) < 0.02 / (every * 10)) out.push(dot(P(p[1], p[2]), 'tick'));
@@ -467,7 +473,9 @@ const SINCE = {
     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '4a', '5m', '5a'], note: '반격의 뒷손 훅에 허리(N): 4명·4암 68 → 85·84, 5명·5암 128·131 → 138·142 N·s' },
     { since: 'changed', stage: 'M', at: '2026-11-23', cards: ['4m', '4a', '5m', '5a'], note: '크로스암으로 드나드는 길(M)' }
   ],
+  // changed: the Tyson shift built again, two cells (90 degrees) round him in three movements (stage S: docs/shift-rework-plan.md)
   shift: [
+    { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '두 칸(90°): 세 동작(넘어가는 걸음 → 새 앞발 위의 피벗 → 한 걸음 더), 옆 칸에서 바디 훅, 갈비로. ③에서 22 → 90°, 0.72 → 0.76 m, 바디 훅 367 → 550 ms(4명) · 300 → 500 ms(5명)' },
     { since: 'changed', stage: 'V', at: '2026-11-24', cards: ['4m'], note: '맞은 사람이 휘청여 팔이 느리게 늘어지고 무릎이 꺾임(V; 관절 최대 5.8 cm); 4명의 숏 어퍼가 막히며 62 → 57 N·s' },
     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m'], note: '숏 어퍼의 U자 길(N): 가드에 막히며 통과하는 것이 4명 22 → 62, 5명 32 → 50 N·s, 그 뒤의 자리가 달라짐(최대 15.1 · 14.6 cm)' }
   ],
@@ -493,7 +501,12 @@ const SINCE = {
     { since: 'changed', stage: 'V', at: '2026-11-24', cards: ['1', '2', '3', '4m', '4a', '5m', '5a'], note: '맞은 사람이 휘청여 팔이 느리게 늘어지고 무릎이 꺾임(V; 관절 최대 29.8 cm)' },
     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['1', '2', '3', '4m', '4a', '5m', '5a'], note: '반격의 뒷손 훅에 허리(N): 2단계 60 → 73, 4명·4암 85·86 → 89·90 N·s; 3단계 77 → 76, 5명 123 → 121(알려진 한계)' }
   ],
-  'shift-shell': { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m'], note: '숏 어퍼의 U자 길(N): 가드에 막히며 통과 22 → 44, 13 → 30 N·s' },
+  'shift-shell': [
+    { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '두 칸(90°): 세 동작, 옆 칸에서 바디 훅. 바디 훅 300 → 483 ms(4명) · 250 → 450 ms(5명)' },
+    { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m'], note: '숏 어퍼의 U자 길(N): 가드에 막히며 통과 22 → 44, 13 → 30 N·s' }
+  ],
+  // new: the Tyson shift at a man the straight lands on (stage S: what is left him of his side while he is stunned)
+  'shift-hit': { since: 'new', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '맞은 상대에게: 훅이 닿을 때 그의 옆으로 4명 62° · 5명 73°' },
   jabBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m', '5a'], note: '몸통 잽의 회전 일부를 허리가 돌림(N, 기획 §1.4: 관절 최대 1.2 cm, 세기는 1 N·s 안)' },
   crossBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['3', '4m', '4a', '5m', '5a'], note: '크로스 바디의 회전 일부를 허리가 돌림(N, §1.4): 4명·4암 59·70 → 60·71, 5명·5암 76·77 → 79 N·s' },
   upperBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '4a', '5m'], note: '바디 어퍼의 회전 일부를 허리가 돌림(N, §1.4): 5명 80 → 79, 5암 91 → 90 N·s(받아들인 대가)' },
@@ -981,9 +994,10 @@ function gradeCard(e, item) {
     case 'leap':
       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b>', '<b data-b>–</b> ms') + pair('공중 <b data-c>–</b>', '끝 <b data-d>–</b> m');
       break;
-    // (the Tyson shift: the three punches' impulses, the first to the body hook, and where he ends)
+    /* (the Tyson shift, stage S: how far round he is as ③ comes down, the bearing the other man has let him keep as the body hook
+       gets there, the first punch to the body hook, and the three punches' impulses) */
     case 'shift':
-      stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b> N·s', '바디 훅까지 <b data-b>–</b> ms') + pair('끝 <b data-c>–</b>');
+      stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('③ <b data-a>–</b>°', '훅 때 옆 <b data-b>–</b>°') + pair('바디 훅까지 <b data-c>–</b> ms', '<b data-d>–</b> N·s');
       break;
   }
   // (a card of a changed row that came out otherwise than it did: its own mark)
@@ -1276,12 +1290,13 @@ function start({ manifest, boxer, suits = {} }) {
         if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.blockAt !== undefined && !m.said) (m.said = true), put(cell, 'a', String(Math.round((cell.bout.t - m.blockAt) * 1000))), put(cell, 'b', e.J === undefined ? '–' : String(Math.round(e.J))), tell(cell, SAID[e.type] + (e.counter ? ' (카운터)' : ''));
         break;
       case 'shift':
-        // (from the shift's start: each of its three punches as it got there, on the bout's clock, as tests/clean.test.mjs times it)
-        if (e.type === 'shift' && e.who === 0) (m.shiftAt = cell.bout.t), (m.from = [a.x - b.x, a.z - b.z]), (m.got = []);
+        /* (from the shift's start: each of its three punches as it got there, on the bout's clock, as tests/clean.test.mjs times
+           it; as the body hook gets there, the bearing the other man has let him keep, in his frame now) */
+        if (e.type === 'shift' && e.who === 0) (m.shiftAt = cell.bout.t), (m.got = []), (m.third = false);
         if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.got && m.got.length < 3) {
           m.got.push({ t: cell.bout.t, J: e.J });
-          put(cell, 'a', m.got.map(g => (g.J === undefined ? '–' : String(Math.round(g.J)))).join(' · '));
-          if (m.got.length === 2) put(cell, 'b', String(Math.round((m.got[1].t - m.got[0].t) * 1000))), tell(cell, '바디 훅 ' + SAID[e.type] + (MET[e.part] && e.part !== 'glove' ? ` (${MET[e.part]})` : ''));
+          put(cell, 'd', m.got.map(g => (g.J === undefined ? '–' : String(Math.round(g.J)))).join(' · '));
+          if (m.got.length === 2) put(cell, 'c', String(Math.round((m.got[1].t - m.got[0].t) * 1000))), put(cell, 'b', String(Math.round(bearingOf(a, b)))), tell(cell, '바디 훅 ' + SAID[e.type] + (MET[e.part] && e.part !== 'glove' ? ` (${MET[e.part]})` : ''));
         }
         break;
       case 'leap':
@@ -1362,13 +1377,8 @@ function start({ manifest, boxer, suits = {} }) {
         break;
       }
       case 'shift':
-        // (where he ends, once it is over: metres from the other man, and degrees off the line the other man faced him on)
-        if (m.shiftAt !== undefined && !m.ended && !a.shift && cell.bout.t > m.shiftAt) {
-          m.ended = true;
-          const now = [a.x - b.x, a.z - b.z],
-            off = (Math.acos(Math.max(-1, Math.min(1, (m.from[0] * now[0] + m.from[1] * now[1]) / Math.hypot(...m.from) / Math.hypot(...now)))) * 180) / Math.PI;
-          put(cell, 'c', `${Math.hypot(...now).toFixed(2)} m · ${Math.round(off)}°`);
-        }
+        // (how far round him he is as ③ comes down: degrees off the line the other man faced him on as it started, the bout's)
+        if (m.shiftAt !== undefined && !m.third && a.shift && a.shift.moves[2].down) (m.third = true), put(cell, 'a', String(Math.round(a.shift.turned)));
         break;
       case 'shell':
         // (how far down his head went in the first 0.3 s, and when it got within a centimetre of the bottom)

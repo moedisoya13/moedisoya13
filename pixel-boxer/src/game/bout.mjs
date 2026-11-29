@@ -85,7 +85,7 @@ import { levelOf, CROSS, ROLL, OVER } from '../anim/skill.mjs';
 import { timeline, evadeTime, progress, LOADED, pullWait, pullTo } from '../anim/evade.mjs';
 import { choose, THROWS, PAW, COLLAR, ELBOW } from '../anim/show.mjs';
 import { waveOf, waveTravel, waveTurn, waveBlocked, patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
-import { shiftOf } from '../anim/shift.mjs';
+import { shiftOf, shiftTimes, around, roundOf, spotOf, pathAt } from '../anim/shift.mjs';
 import { leapOf, speedAt, travelled, stopTime } from '../anim/leap.mjs';
 import { dice } from '../anim/stance.mjs';
 import { trunk, balls, where, aimed, aimFor, spray, ZONES } from './trunk.mjs';
@@ -471,27 +471,37 @@ function shellCounter(bout, f, sign) {
   if (!sign || sign.tech !== 'shell' || !o || !has(f, 'shell') || bout.t - o.at > o.sh.within + 1e-9 || f.sinceHit < bout.t - o.at - 1e-9) return null;
   return o;
 }
-/* ---- The Tyson shift (anim/shift.mjs, docs/moves-plan-5.md §4.4): a power press meant as it (tech: 'shift') by a man who
+/* ---- The Tyson shift (anim/shift.mjs, docs/shift-rework-plan.md): a power press meant as it (tech: 'shift') by a man who
    carries it at a grade that has one (skill.mjs: shift, 4명 and 5명) is the rear hand's straight with the shift behind it, kept
    as f.shift until he is back in his stance. The bout has all of it on the canvas and tells his body in his own terms (viewOf:
-   view.shift):
-     where he goes    a spot `at[0]` metres from the other man, `at[1]` degrees off the line he faced him on, out past his lead
-                      foot (to the shifting man's right), wherever the other man is as he goes (no further than `most` from
-                      where he started, and no wider a stance than `long`), his centre taken there over `go` from when the
-                      rear foot goes (once the straight has got there, or as its shoulder fires: `with`); the rear foot's
-                      spot is put by it (`foot`) and is fixed as it comes down. The lead foot stays where it is until then,
-                      and is drawn in on its ball after (`rear`, `draw`)
-     the punches      the body hook pressed `hookGo` after the straight got there (landed, blocked or gone by), the uppercut
-                      `upperGo` after the hook did (both by name, meant as the shift); out of the shell, both `shell` sooner
+   view.shift). The other man's front line is frozen as it starts (the line from him to the shifting man), and everything is
+   reckoned round him from it:
+     the feet         as the straight's shoulder fires (`with`), ① the rear foot goes, then ② the other, then ③ the right
+                      again, each at its grade's moment (shiftTimes) and each to its spot (`feet`: put by where his centre
+                      will be as it comes down, wherever the other man is, no wider from the foot down than `long`), chased
+                      while it is in the air and fixed as it comes down; once ③ is down the left is drawn in on its ball
+     where he goes    his centre on the smooth curve through where he started and the grade's `path` (degrees round the other
+                      man, metres from him) at the moments ①, ② and ③ come down (anim/shift.mjs pathAt), round the other man
+                      where he is: as far as the feet allow if he is knocked back (the curve's anchor follows him at most
+                      SHIFT.chase metres a second, and no further than leaves each foot in the air its spot within `long` of
+                      the one down; once ③ is down, `follow` metres on), and no further than `most` from where he started
+     the punches      the body hook pressed once ② is down and he is `press` degrees round (the side cell: by where he is, not
+                      the clock); not there within `late` of ③ coming down, it is not pressed and he comes back round. The
+                      uppercut `upperGo` after the hook got there (both by name, meant as the shift)
      back round       `backAt` after the uppercut got there: the lead foot is brought round to the front past the rear one, which
                       turns on its ball and is drawn as far as it must be, and his centre goes where his own stance puts it
                       `end` metres from the other man, square to him (a legend `turn` degrees further round him)
-   Nothing else he is told is done while it lasts (no guard, no evasion, no walking: the crouch is his defence). A blow puts an
-   end to it (strike), and so does anything that is not its own punches (a parry's reel); his feet are put back under him then
-   (anim/shift.mjs). A legend reads a punch on its way at him and does not start it into it (`read`). */
+   His facing is carried round with the line to the other man as the curve takes him round (shiftTurn, put on before his
+   grade's own following: he keeps his eyes on him). Nothing else he is told is done while it lasts (no guard, no evasion, no
+   walking: the crouch is his defence). A blow puts an end to it (strike), and so does anything that is not its own punches (a
+   parry's reel); his feet are put back under him then (anim/shift.mjs). A legend reads a punch on its way at him and does
+   not start it into it (`read`). */
 const shiftsAt = f => (has(f, 'shift') ? shiftOf(gradeOf(f.skills, 'shift')) : null);
-// (the breath it takes besides the straight's: the step, the hook, the uppercut; and seconds at the most it lasts)
-const SHIFT = { breath: 6 + 8 + 9, most: 1.6 };
+/* (the breath it takes besides the straight's: the steps, the hook, the uppercut; seconds at the most it lasts; and metres a
+   second at the most that the curve's anchor follows the other man at) */
+const SHIFT = { breath: 10 + 8 + 9, most: 1.6, chase: 1.5 };
+// (radians off his facing past which a man stunned cannot turn to face the other man: a cell's edge, game/bearing.mjs; face)
+export const PINNED = (22.5 * Math.PI) / 180;
 // (where the ball of his rear foot is in his own stance, and where a ball of his is on the canvas now)
 const BALL_R = (() => {
   const b = M.app(M.ry(GUARD.feet.R.yaw), FOOT.ball);
@@ -501,6 +511,12 @@ const ball = (f, side) => {
   const p = at(f, side === 'L' ? 'LeftToeBase' : 'RightToeBase');
   return [p[0], p[2]];
 };
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// (a spot brought in toward another to no further from it than `most`)
+const brought = (p, o, most) => {
+  const d = apart(p, o);
+  return d > most ? [o[0] + ((p[0] - o[0]) * most) / d, o[1] + ((p[1] - o[1]) * most) / d] : p;
+};
 function shiftBegin(bout, f, other, sv) {
   const dx = other.x - f.x,
     dz = other.z - f.z,
@@ -508,124 +524,184 @@ function shiftBegin(bout, f, other, sv) {
     fa = [dx / d, dz / d];
   f.stamina = Math.max(0, f.stamina - SHIFT.breath);
   bout.events.push({ type: 'shift', who: bout.fighters.indexOf(f) });
-  return { id: 'shift' + ++f.serial, at: bout.t, sv, from: [f.x, f.z], fa, right: [-fa[1], fa[0]], R0: f.pose ? ball(f, 'R') : null, Lst: f.pose ? ball(f, 'L') : [f.x, f.z], R1: null, C: null, L0: null, got: {}, pressed: {}, back: null, shell: !!f.shell, landed: false, t: 0, off: null };
+  const feet = { L: f.pose ? ball(f, 'L') : [f.x, f.z], R: f.pose ? ball(f, 'R') : [f.x, f.z] },
+    // (①, ② and ③: the foot each moves; and the left drawn in once ③ is down)
+    moves = [{ side: 'R' }, { side: 'L' }, { side: 'R' }, { side: 'L', draw: true }].map((m, i) => Object.assign(m, { i, from: null, to: null, down: false }));
+  return { id: 'shift' + ++f.serial, at: bout.t, sv, from: [f.x, f.z], fa, right: [-fa[1], fa[0]], O: [other.x, other.z], O3: null, feet, moves, T: null, C: null, got: {}, pressed: {}, back: null, shell: !!f.shell, t: 0, off: null, go: null, turned: 0, L0: null, Rb: null };
 }
-// where the shift takes his centre, from where the other man is now
-function shiftTarget(f, other) {
-  const s = f.shift,
-    sv = s.sv,
-    th = (sv.at[1] * Math.PI) / 180,
-    C = [other.x + sv.at[0] * (-Math.cos(th) * s.fa[0] + Math.sin(th) * s.right[0]), other.z + sv.at[0] * (-Math.cos(th) * s.fa[1] + Math.sin(th) * s.right[1])],
-    go = [C[0] - s.from[0], C[1] - s.from[1]],
-    l = Math.hypot(go[0], go[1]),
-    to = l > sv.most ? [s.from[0] + (go[0] * sv.most) / l, s.from[1] + (go[1] * sv.most) / l] : C,
-    // (and no wider a stance than `long`, from the rear foot's spot to the lead foot, which stays where it is)
-    R = shiftFootAt(s, to),
-    d = [R[0] - s.Lst[0], R[1] - s.Lst[1]],
-    k = Math.hypot(d[0], d[1]);
-  return k > sv.long ? [to[0] - d[0] * (1 - sv.long / k), to[1] - d[1] * (1 - sv.long / k)] : to;
+// (each movement's moments: when it leaves the canvas and when it is down, seconds after the press)
+const goOf = (s, m) => (m.draw ? s.T[3] : s.T[m.i] + s.sv.steps[m.i].wait);
+const landOf = (s, m) => (m.draw ? s.T[3] + s.sv.draw : s.T[m.i + 1]);
+/* (where each foot in the air, or still to go, is to come down, with the curve round him anchored at O: ① and ② by where his
+   centre is to be as ② comes down, ③ and the draw by where it is to be as ③ does; each no wider from the foot down than
+   `long`) */
+function shiftSpots(s, O) {
+  const sv = s.sv,
+    [b2, r2] = sv.path[1],
+    [b3, r3] = sv.path[2],
+    C2 = around(s, O, b2, r2),
+    C3 = around(s, O, b3, r3),
+    R1 = s.moves[0].down ? s.feet.R : brought(spotOf(s, C2, b2, sv.feet.lead), s.feet.L, sv.long[0]),
+    L2 = s.moves[1].down ? s.feet.L : brought(spotOf(s, C2, b2, sv.feet.trail), R1, sv.long[1]),
+    R3 = s.moves[2].down ? s.feet.R : brought(spotOf(s, C3, b3, sv.feet.third), L2, sv.long[2]),
+    Ld = brought(spotOf(s, C3, b3, sv.feet.drawn), R3, sv.long[3]);
+  return [R1, L2, R3, Ld];
 }
-// (the rear foot's spot, put by where his centre is going)
-const shiftFootAt = (s, C) => [C[0] + s.sv.foot[0] * s.right[0] + s.sv.foot[1] * s.fa[0], C[1] + s.sv.foot[0] * s.right[1] + s.sv.foot[1] * s.fa[1]];
-/* Each step, before he moves: what of it has got where, the punches it presses, and coming back round; or the end of it. */
+// (would the feet take the curve anchored at O: the foot in the air, or the next to go, no wider from the one down than `long`)
+function shiftFits(s, O, t) {
+  const sv = s.sv,
+    [b2, r2] = sv.path[1],
+    [b3, r3] = sv.path[2];
+  if (!s.T || t < s.T[1]) return apart(spotOf(s, around(s, O, b2, r2), b2, sv.feet.lead), s.feet.L) <= sv.long[0] + 1e-9;
+  if (t < s.T[2]) return apart(spotOf(s, around(s, O, b2, r2), b2, sv.feet.trail), s.feet.R) <= sv.long[1] + 1e-9;
+  if (t < s.T[3]) return apart(spotOf(s, around(s, O, b3, r3), b3, sv.feet.third), s.feet.L) <= sv.long[2] + 1e-9;
+  return apart(O, s.O3) <= sv.follow + 1e-9;
+}
+/* Each step, before he moves: what of it has got where, the punches it presses, the feet, where his centre is to be, and
+   coming back round; or the end of it. */
 function shiftStep(bout, f, who) {
   const s = f.shift,
     sv = s.sv,
     t = bout.t - s.at,
     other = bout.fighters[1 - who],
-    a = f.action;
+    a = f.action,
+    dt = t - s.t;
   // (over: down, stopped, doing something that is not its own, or its punches never came)
   if (f.down || f.stun > 0 || (a && !a.shifted) || t > SHIFT.most) return void (f.shift = null);
   s.t = t;
   // (each of its punches, as it got there: landed, blocked or gone by)
   if (a && a.shifted && a.chain && (a.struck || a.chain.thrownAt >= 0 || a.chain.phase === 'recover' || a.chain.phase === 'done') && s.got[a.name] === undefined) s.got[a.name] = bout.t;
-  /* (the rear foot goes once the straight has got there, or, his grade's `with`, as its shoulder fires: the punch and the step
-     one movement; out of the shell, once it has got there, whatever his grade: he is down in his crouch already) */
-  if (s.off === null && (s.got.cross !== undefined || (sv.with === 'shoulder' && !s.shell && a && a.name === 'cross' && a.chain && a.chain.on[3])) && t >= sv.off - 1e-9) s.off = t;
-  const cut = s.shell ? sv.shell : 0,
-    press = (name, when) => {
-      if (s.pressed[name] || bout.t < when - 1e-9) return;
-      s.pressed[name] = true;
-      (f.want = ['power', name, { tech: 'shift', body: name === 'shiftHook' }]), (f.wantAge = 0), (f.wantAt = bout.t);
-    };
-  if (s.got.cross !== undefined) press('shiftHook', s.got.cross + sv.hookGo - cut);
-  if (s.got.shiftHook !== undefined) press('upperIn', s.got.shiftHook + sv.upperGo);
-  // (his centre: where the step takes him, the rear foot's spot with it until it comes down)
+  /* (the rear foot goes as the straight's shoulder is turned through, his grade's `with`: the trunk of its chain fired (phys/
+     chain.mjs LINKS), the punch and the step one movement, out of the shell too (where the knees and the hips are let no
+     further down until it has got there: anim/shift.mjs, skill.mjs shift.first); or once it has got there) */
+  if (s.off === null && (s.got.cross !== undefined || (sv.with === 'shoulder' && a && a.name === 'cross' && a.chain && a.chain.on[2])) && t >= sv.off - 1e-9) (s.off = t), (s.T = shiftTimes(sv, t, s.shell));
+  // (his centre sets off once the straight has got there: carried sideways before then, the glove would be swept along with him)
+  if (s.go === null && s.T && s.got.cross !== undefined) s.go = Math.max(s.off, s.got.cross - s.at);
+  const press = name => {
+    if (s.pressed[name]) return;
+    s.pressed[name] = true;
+    (f.want = ['power', name, { tech: 'shift', body: name === 'shiftHook' }]), (f.wantAge = 0), (f.wantAt = bout.t);
+  };
+  const O = [other.x, other.z];
+  s.turned = roundOf(s, O, [f.x, f.z])[0];
   if (!s.back) {
-    const C = s.landed ? s.C : shiftTarget(f, other);
-    s.C = C;
-    if (!s.landed) s.R1 = shiftFootAt(s, C);
-    if (s.off !== null && t >= s.off + sv.step - 1e-9 && !s.landed) {
-      /* (down: the lead foot, behind him now, drawn in on its ball as the weight comes down between the feet, to no further
-         than `rear` metres from where his centre is going) */
-      s.landed = true;
-      s.Ls = ball(f, 'L');
-      const d = [s.Ls[0] - C[0], s.Ls[1] - C[1]],
-        l = Math.hypot(d[0], d[1]),
-        k = l > sv.rear ? sv.rear / l : 1;
-      s.Lin = [C[0] + d[0] * k, C[1] + d[1] * k];
-      s.inAt = t;
+    /* (the curve's anchor: after the other man, if he has gone, as far as the feet take it, and no faster than SHIFT.chase; once
+       ③ is down, `follow` metres on from where he was then) */
+    if (s.T && t >= s.T[3] && !s.O3) s.O3 = s.O.slice();
+    if (apart(O, s.O) > 1e-6 && s.got.shiftHook === undefined && shiftFits(s, s.O, t)) {
+      const go = (k, x) => [s.O[0] + (O[0] - s.O[0]) * k, s.O[1] + (O[1] - s.O[1]) * k];
+      let lo = 0,
+        hi = 1;
+      if (shiftFits(s, O, t)) lo = 1;
+      else
+        for (let n = 0; n < 10; n++) {
+          const mid = (lo + hi) / 2;
+          if (shiftFits(s, go(mid), t)) lo = mid;
+          else hi = mid;
+        }
+      const to = go(lo),
+        far = apart(to, s.O),
+        most = SHIFT.chase * Math.max(dt, 0);
+      s.O = far > most ? [s.O[0] + ((to[0] - s.O[0]) * most) / far, s.O[1] + ((to[1] - s.O[1]) * most) / far] : to;
     }
+    // (the feet: each as it goes, where it is to come down while it is in the air, and fixed there as it comes down)
+    if (s.T) {
+      const spots = shiftSpots(s, s.O);
+      for (const m of s.moves) {
+        if (m.down || t < goOf(s, m) - 1e-9) continue;
+        if (!m.from) m.from = m.draw ? s.feet.L.slice() : ball(f, m.side);
+        m.to = spots[m.i].slice();
+        if (t >= landOf(s, m) - 1e-9) (m.down = true), (s.feet[m.side] = m.to.slice());
+      }
+    }
+    // (his centre: where he started until the rear foot goes, then on the curve round him; no further than `most` from the start)
+    const C = s.T && s.go !== null ? pathAt(s, s.O, t) : s.from;
+    s.C = brought(C, s.from, sv.most);
+    /* (once the hook has got there, after him along the line to him only, if he goes on back, to as far off him as he was as it
+       got there, until the uppercut has: `follow` metres on at the most; not round him, which would carry the uppercut across
+       into his guard) */
+    if (s.got.shiftHook !== undefined) {
+      if (!s.hooked) s.hooked = { C: [f.x, f.z], r: apart([f.x, f.z], O) };
+      if (s.got.upperIn === undefined) {
+        const u = [f.x - O[0], f.z - O[1]],
+          l = Math.hypot(u[0], u[1]) || 1;
+        s.C = brought([O[0] + (u[0] / l) * s.hooked.r, O[1] + (u[1] / l) * s.hooked.r], s.hooked.C, sv.follow);
+      } else s.C = s.hooked.C2 || (s.hooked.C2 = [f.x, f.z]);
+    }
+    // (the body hook, once ② is down and he is round into the cell at his side; not there in time, back round without it)
+    if (s.moves[1].down && s.turned >= sv.press - 1e-9 && !s.pressed.shiftHook) press('shiftHook');
+    if (!s.pressed.shiftHook && s.T && t >= s.T[3] + sv.late - 1e-9) s.back = shiftBack(bout, f, other);
   }
+  if (s.got.shiftHook !== undefined && bout.t >= s.got.shiftHook + sv.upperGo - 1e-9) press('upperIn');
   // back round, once the uppercut has got there
-  if (!s.back && s.got.upperIn !== undefined && bout.t >= s.got.upperIn + sv.backAt - 1e-9) {
-    /* (where his own stance puts him, square to the other man, `end` metres from him: of all those, the one whose rear foot is
-       nearest where his right foot is, which turns on its ball and is drawn there as the lead foot comes round; a legend
-       `turn` degrees further round him, away from the line the other man faced him on) */
-    const R = ball(f, 'R'),
-      O = [other.x, other.z],
-      from = Math.atan2(f.z - O[1], f.x - O[0]),
-      stand = (r, psi) => {
-        const C = [O[0] + r * Math.cos(psi), O[1] + r * Math.sin(psi)],
-          g = M.app(M.ry((Math.atan2(O[0] - C[0], O[1] - C[1]) * 180) / Math.PI), BALL_R);
-        return { C, psi, r, cost: Math.hypot(C[0] + g[0] - R[0], C[1] + g[2] - R[1]) };
-      };
-    let best = null;
+  if (!s.back && s.got.upperIn !== undefined && bout.t >= s.got.upperIn + sv.backAt - 1e-9) s.back = shiftBack(bout, f, other);
+  if (s.back && bout.t - s.back.at >= sv.back - 1e-9) f.shift = null;
+}
+/* (back round: where his own stance puts him, square to the other man, `end` metres from him, on the side of him he is on (his
+   lead-hand side, as the other man faces now: not back across his front, under his guard); of all those, the one whose rear
+   foot is nearest where his right foot is, which turns on its ball and is drawn there as the lead foot comes round; a legend
+   `turn` degrees further round him, away from the line the other man faced him on) */
+function shiftBack(bout, f, other) {
+  const s = f.shift,
+    sv = s.sv,
+    R = ball(f, 'R'),
+    O = [other.x, other.z],
+    from = Math.atan2(f.z - O[1], f.x - O[0]),
+    stand = (r, psi) => {
+      const C = [O[0] + r * Math.cos(psi), O[1] + r * Math.sin(psi)],
+        g = M.app(M.ry((Math.atan2(O[0] - C[0], O[1] - C[1]) * 180) / Math.PI), BALL_R);
+      return { C, psi, r, cost: Math.hypot(C[0] + g[0] - R[0], C[1] + g[2] - R[1]) };
+    };
+  let best = null;
+  const side = C => wrap(Math.atan2(C[0] - O[0], C[1] - O[1]) - other.yaw) >= 0;
+  for (const one of [true, false]) {
     for (let r = sv.end[0]; r <= sv.end[1] + 1e-9; r += 0.02)
       for (let k = -30; k <= 30; k++) {
         const c = stand(r, from + (k * Math.PI) / 90);
-        if (!best || c.cost < best.cost) best = c;
+        if ((!one || side(c.C)) && (!best || c.cost < best.cost)) best = c;
       }
-    if (sv.turn) {
-      const off = psi => Math.abs(Math.atan2(Math.sin(psi - Math.atan2(-s.fa[1], -s.fa[0])), Math.cos(psi - Math.atan2(-s.fa[1], -s.fa[0])))),
-        r = (sv.turn * Math.PI) / 180,
-        psi = off(best.psi + r) > off(best.psi - r) ? best.psi + r : best.psi - r;
-      best = stand(best.r, psi);
-    }
-    s.back = { at: bout.t, from: [f.x, f.z], to: best.C };
-    s.L0 = ball(f, 'L');
-    s.Rb = R;
+    if (best) break;
   }
-  if (s.back && bout.t - s.back.at >= sv.back - 1e-9) f.shift = null;
+  if (sv.turn) {
+    const off = psi => Math.abs(Math.atan2(Math.sin(psi - Math.atan2(-s.fa[1], -s.fa[0])), Math.cos(psi - Math.atan2(-s.fa[1], -s.fa[0])))),
+      r = (sv.turn * Math.PI) / 180,
+      psi = off(best.psi + r) > off(best.psi - r) ? best.psi + r : best.psi - r;
+    best = stand(best.r, psi);
+  }
+  s.L0 = ball(f, 'L');
+  s.Rb = R;
+  return { at: bout.t, from: [f.x, f.z], to: best.C };
 }
 // how fast the shift is taking his centre over the canvas this step: [x, z] metres a second
 function shiftTravel(f, dt) {
-  if (!f.shift.C) return [0, 0];
   const s = f.shift,
     sv = s.sv,
-    t = s.t,
     e = u => ((u = Math.max(0, Math.min(1, u))), u * u * u * (10 + u * (6 * u - 15))),
-    want = s.back
-      ? M.lerp([...s.back.from, 0], [...s.back.to, 0], e((t - (s.back.at - s.at)) / sv.back))
-      : s.off === null
-        ? [...s.from, 0]
-        : M.lerp([...s.from, 0], [...s.C, 0], e((t - s.off - sv.go[0]) / (sv.go[1] - sv.go[0])));
+    want = s.back ? M.lerp([...s.back.from, 0], [...s.back.to, 0], e((s.t - (s.back.at - s.at)) / sv.back)) : s.C ? [...s.C, 0] : [f.x, f.z, 0];
   return [(want[0] - f.x) / dt, (want[1] - f.z) / dt];
 }
-// what his body is told of it (view.shift), in his own terms
+// (how fast the line to the other man is turning as the shift takes him round: radians a second, + to his left)
+function shiftTurn(f, other, dt) {
+  const rx = other.x - f.x,
+    rz = other.z - f.z,
+    vx = (f.x - f.px) / dt,
+    vz = (f.z - f.pz) / dt;
+  return (rz * -vx - rx * -vz) / (rx * rx + rz * rz || 1);
+}
+// what his body is told of it (view.shift), in his own terms as he is this step (he has moved since he was last drawn: leapView)
 function shiftView(bout, f) {
   const s = f.shift,
     sv = s.sv,
     t = bout.t - s.at,
-    mineXZ = p => (p ? mine(f, [p[0], 0, p[1]]) : null);
+    now = { place: { R: M.ry((f.yaw * 180) / Math.PI), p: [f.x, 0, f.z] }, pose: f.pose },
+    mineXZ = p => (p ? mine(now, [p[0], 0, p[1]]) : null);
   return {
-    id: s.id, t, sv, shell: s.shell,
-    step: s.off === null ? null : (t - s.off) / sv.step,
-    off: s.off,
+    id: s.id, t, sv, shell: s.shell, lift: sv.lift,
+    off: s.off, go: s.go,
+    // (each of ①, ②, ③ and the draw: how far through it is (null, not yet gone), from where and to where, how long in the air)
+    moves: s.moves.map(m => ({ side: m.side, draw: !!m.draw, u: s.T && m.from ? (t - goOf(s, m)) / (landOf(s, m) - goOf(s, m)) : null, air: s.T ? landOf(s, m) - goOf(s, m) : 0, lift: m.draw ? 0 : sv.steps[m.i].lift, lag: m.draw ? 0 : sv.steps[m.i].lag || 0, from: mineXZ(m.from), to: mineXZ(m.to) })),
     back: s.back ? (bout.t - s.back.at) / sv.back : null,
-    in: s.Lin ? (t - s.inAt) / sv.draw : null,
-    Ls: mineXZ(s.Ls), Lin: mineXZ(s.Lin),
-    R0: mineXZ(s.R0), R1: mineXZ(s.R1), L0: mineXZ(s.L0), Rb: mineXZ(s.Rb)
+    L0: mineXZ(s.L0), Rb: mineXZ(s.Rb)
   };
 }
 /* ---- The leaping hook (anim/leap.mjs, docs/leaping-hook.md): a power press that names it (game/techniques.mjs leapHook: his
@@ -1290,11 +1366,17 @@ function face(f, other, dt) {
     else if (off < 1.5) f.pivoting = false;
     if (!f.pivoting) want = f.yaw;
   }
-  // a boxer who has thrown his weight into a punch cannot swing round with it
-  const rate = RULES.turnRate * (punching(f) ? 0.35 : f.stun > 0 ? 0.2 : 1),
+  /* a boxer who has thrown his weight into a punch cannot swing round with it, and one stunned by a blow turns slowly; and a man
+     stunned does not turn at all to face a man who has got more than a cell round him (PINNED: 22.5 degrees off his facing),
+     which his feet would have to do, his feet tied (the user's answer of 2026-11-28 to the card bearing-pinned: "묶인 발은 아예
+     못 돎"; docs/shift-rework-plan.md §5; within the cell he follows with his body as he did) */
+  const pinned = f.stun > 0 && Math.abs(wrap(Math.atan2(other.x - f.x, other.z - f.z) - f.yaw)) > PINNED,
+    rate = RULES.turnRate * (pinned ? 0 : punching(f) ? 0.35 : f.stun > 0 ? 0.2 : 1),
     // (going round him in the wave, his facing is carried round with the line to him: anim/clean.mjs)
-    round = f.wave && dt > 0 ? waveTurn(f, other, dt) : 0;
-  f.turn = Math.max(-rate, Math.min(rate, round + wrap(want - f.yaw) * 14));
+    round = f.wave && dt > 0 ? waveTurn(f, other, dt) : 0,
+    // (and in the Tyson shift, the turn of the line to him as it takes him round is put on first: he keeps his eyes on him)
+    path = f.shift && dt > 0 ? shiftTurn(f, other, dt) : 0;
+  f.turn = path + Math.max(-rate, Math.min(rate, round + wrap(want - f.yaw) * 14));
   f.yaw = wrap(f.yaw + f.turn * dt);
 }
 

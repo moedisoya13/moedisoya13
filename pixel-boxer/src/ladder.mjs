@@ -448,13 +448,17 @@ export const ENTRY = MOVING.flatMap(m =>
    started with a power punch), at `at` of the loop, from 1.0 m at an amateur who keeps his guard up and only takes it (no blow
    to his liver puts him down: f.stands). Out of the shell: the same (the other man with a pro's guard: `his`), crouched in his
    peek-a-boo shell (he carries it too) from `shell` of the loop until he presses it, as his head may pick it there
-   (game/techniques.mjs shell). Each loop is a fresh bout (he ends somewhere else). The card's numbers: the three punches' impulses, how long from the first getting there to the body
-   hook getting there (on the bout's clock), and where he ends: metres from the other man and degrees off the line the other
-   man faced him on. */
+   (game/techniques.mjs shell). At a man it lands on (docs/shift-rework-plan.md §10): the same, at a pro who has his guard
+   down as the straight comes and puts it up `guard` seconds after the press, once it has landed on him: what is left him of
+   his side while he is stunned. Each loop is a fresh bout (he ends somewhere else). The card's numbers: how far round he
+   is as ③ comes down (degrees off the line the other man faced him on), the bearing the other man has let him keep as the
+   body hook gets there, how long from the first punch getting there to the body hook getting there (on the bout's clock),
+   and the three punches' impulses. */
 export const SHIFT_FROM = 1.0;
 export const SHIFT_ROWS = [
   { id: 'shift', name: '타이슨 시프트', en: 'The Tyson shift', at: 0.5, loop: 2.4, his: { all: '2' } },
-  { id: 'shift-shell', name: '타이슨 시프트 · 셸에서', en: 'The Tyson shift, out of the shell', shell: 0.3, at: 0.62, loop: 2.5, his: { all: '2', cover: '3' } }
+  { id: 'shift-shell', name: '타이슨 시프트 · 셸에서', en: 'The Tyson shift, out of the shell', shell: 0.3, at: 0.62, loop: 2.5, his: { all: '2', cover: '3' } },
+  { id: 'shift-hit', name: '타이슨 시프트 · 맞은 상대에게', en: 'The Tyson shift, at a man it lands on', at: 0.5, loop: 2.4, his: { all: '3' }, guard: 0.15 }
 ];
 export const SHIFT_LEVELS = ['4m', '5m'];
 export const shiftCue = row => (bout, t) => {
@@ -478,7 +482,7 @@ export const SHIFTING = SHIFT_ROWS.flatMap(row =>
     view: { yaw: 0.9, pitch: 0.35 },
     me: t => (t === 0 ? HOME : null),
     him: t => (t === 0 ? [HOME[0] + SHIFT_FROM, HOME[1]] : null),
-    hisCover: () => true,
+    hisCover: row.guard === undefined ? () => true : t => t >= row.at + row.guard - 1e-9,
     setup: b => {
       b.fighters[0].skills = { all: lv };
       b.fighters[0].techniques = row.shell !== undefined ? ['shift', 'shell'] : ['shift'];

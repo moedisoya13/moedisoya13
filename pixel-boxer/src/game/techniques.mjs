@@ -88,6 +88,19 @@ export function observe(mem, bout, who) {
   }
 }
 
+/* (metres from a man to the ropes the way his lead hand is, square to his facing: where the Tyson shift would take the other
+   man round him, docs/shift-rework-plan.md §7; and whether the ropes nearest him are on that side: within 45 degrees of it) */
+export function leadRopes(f) {
+  const d = [Math.cos(f.yaw), -Math.sin(f.yaw)],
+    to = (p, v) => (Math.abs(v) < 1e-9 ? Infinity : ((v > 0 ? RING.half : -RING.half) - p) / v);
+  return Math.max(0, Math.min(to(f.x, d[0]), to(f.z, d[1])));
+}
+export function ropesLead(f) {
+  const n = Math.abs(f.x) >= Math.abs(f.z) ? [Math.sign(f.x) || 1, 0] : [0, Math.sign(f.z) || 1],
+    b = Math.atan2(Math.sin(Math.atan2(n[0], n[1]) - f.yaw), Math.cos(Math.atan2(n[0], n[1]) - f.yaw)) * (180 / Math.PI);
+  return b >= 45 && b <= 135;
+}
+
 /* The situation, as his head reads it. mind: the brain or the rival (mem, used, rehearse); o: { coming (the punch on its way
    at him, bout.mjs incoming), range (metres he wants to be at), side (his way round), iq (0..1), plan (his plan's id),
    roll (the bout's dice) }. */
@@ -112,6 +125,8 @@ export function situation(bout, who, mind, o) {
     rocked: bout.t - mind.mem.hurtAt <= ROCKED.last,
     ropes: ropes(me), // metres to the ropes behind him (the nearer side), and behind the other man
     hisRopes: ropes(him),
+    leadRopes: leadRopes(him), // (metres to the ropes the way the other man's lead hand is, and whether his nearest are there)
+    ropesLead: ropesLead(him),
     // (how fast the other man is going away from him, straight back, metres a second: what a leaping hook reads)
     backing: (him.gx * (him.x - me.x) + him.gz * (him.z - me.z)) / (far || 1),
     resting: mind.rest > 0, // (between combinations, not yet ready to start the next)
@@ -261,14 +276,19 @@ define('blockFire', {
   counter: () => ({ power: true, tech: 'blockFire' })
 });
 
+// (metres to the ropes the way the other man's lead hand is, under which the shift is not picked)
+export const SHIFT_ROPES = 1.05;
 define('shift', {
   name: '타이슨 시프트', section: '§4.4', open: CLEAN, ready: true,
-  /* (built, stage G2: game/bout.mjs f.shift, anim/shift.mjs, skill.mjs shift, moves.mjs shiftHook. One press meant as it is all
-     of it: the rear hand's straight, the rear foot through past the lead one and the stance changed over, down low, the body
-     hook and the uppercut the bout presses, and back round into his own stance; out of the shell, the crouch is there already) */
-  // at 0.9-1.05 m with his breath (45%) for it, the other man rocked, covered up, or near the ropes: the shift, as one press
+  /* (built, stage G2, built again in stage S: game/bout.mjs f.shift, anim/shift.mjs, skill.mjs shift, moves.mjs shiftHook;
+     docs/shift-rework-plan.md. One press meant as it is all of it: the rear hand's straight, the feet round the other man two
+     cells to his lead-hand side and the stance changed over, down low, the body hook and the uppercut the bout presses, and
+     back round into his own stance; out of the shell, the crouch is there already) */
+  /* at 0.9-1.05 m with his breath (45%) for it, the other man rocked, covered up, or near the ropes (not those the way his lead
+     hand is): the shift, as one press; never with the ropes within 1.05 m the way the other man's lead hand is, where it would
+     take him (the plan's §7: he would stand 0.76 m round there, and the ropes take the speed out of his feet from 0.25 m) */
   combination: {
-    when: s => s.far >= 0.9 && s.far <= 1.05 && s.breath >= 0.45 && (s.rocked || s.guarded || s.hisRopes < 1.2),
+    when: s => s.far >= 0.9 && s.far <= 1.05 && s.breath >= 0.45 && s.leadRopes >= SHIFT_ROPES && (s.rocked || s.guarded || (s.hisRopes < 1.2 && !s.ropesLead)),
     weight: s => (0.15 + 0.35 * s.iq) * (s.plan === 'pressure' || s.plan === 'allin' ? 1.5 : 1),
     burst: () => [{ power: true, tech: 'shift', next: 0.3 }]
   }
@@ -290,8 +310,9 @@ define('shell', {
     const e = [s.mem.by, s.mem.kept].find(e => since(s, e, 0.25));
     return e ? 'shell:' + e.at : null;
   },
-  // the hook and the body uppercut out of the crouch; or, carrying it, the shift by its own chance (out of the crouch: stage G2)
-  counter: s => (offered(s, 'shift') && s.roll() < TECHNIQUES.shift.combination.weight(s) ? { power: true, tech: 'shift' } : { power: true, tech: 'shell' })
+  /* the hook and the body uppercut out of the crouch; or, carrying it, the shift by its own chance (out of the crouch: stage
+     G2), the ropes not where it would take him and with breath (30%) for it (docs/shift-rework-plan.md §7) */
+  counter: s => (offered(s, 'shift') && s.leadRopes >= SHIFT_ROPES && s.breath >= 0.3 && s.roll() < TECHNIQUES.shift.combination.weight(s) ? { power: true, tech: 'shift' } : { power: true, tech: 'shell' })
 });
 
 define('crossArm', {

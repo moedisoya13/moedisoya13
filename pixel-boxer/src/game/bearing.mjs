@@ -30,7 +30,7 @@
                             taking his line back after a move of the other man's (§4) are the next stage's
    A cell is something read off where they are, not a place: the men always stand somewhere continuous, and the cells are a
    scale laid over it. No step of a bout reads any of this. */
-import { RULES } from './bout.mjs';
+import { RULES, PINNED } from './bout.mjs';
 import { MOVES } from '../anim/moves.mjs';
 import { levelOf } from '../anim/skill.mjs';
 import { waveTurn } from '../anim/clean.mjs';
@@ -146,8 +146,16 @@ export function begin(tr, bout, who) {
 /* How fast he turns to face the other man this step, as the bout turns him (bout.mjs face), from what is on him now and
    without changing it: a man down, or getting up, does not turn; his grade's footwork (anim/skill.mjs stance.travel) follows
    late (face: seconds) or lets him get so far round and turns all at once (pivot: degrees); a man who has thrown his weight
-   into a punch turns at 0.35 of the rate, one stunned at 0.2; going round in the wave, his facing is carried round with the
-   line to him (anim/clean.mjs waveTurn). s: { dt }. */
+   into a punch turns at 0.35 of the rate, one stunned at 0.2, and not at all to face a man more than a cell round him (his feet
+   tied: the card bearing-pinned, bout.mjs PINNED); going round in the
+   wave, his facing is carried round with the line to him (anim/clean.mjs waveTurn), and in the Tyson shift the turn of that
+   line is put on first (bout.mjs shiftTurn). s: { dt }. */
+// (how fast the line to the other man turns with his own going: radians a second, + to his left; bout.mjs shiftTurn)
+const lineTurn = (f, other, dt) => {
+  const rx = other.x - f.x,
+    rz = other.z - f.z;
+  return (rz * -((f.x - f.px) / dt) - rx * -((f.z - f.pz) / dt)) / (rx * rx + rz * rz || 1);
+};
 export function turnOf(f, other, s) {
   const dt = s.dt;
   if (f.down || (f.action && MOVES[f.action.name].floor)) return { turn: 0, faceTo: f.faceTo, pivoting: f.pivoting };
@@ -166,7 +174,9 @@ export function turnOf(f, other, s) {
     if (!pivoting) want = f.yaw;
   }
   const punching = !!f.action && !!MOVES[f.action.name].punch,
-    rate = RULES.turnRate * (punching ? 0.35 : f.stun > 0 ? 0.2 : 1),
-    round = f.wave && dt > 0 ? waveTurn(f, other, dt) : 0;
-  return { turn: Math.max(-rate, Math.min(rate, round + wrap(want - f.yaw) * 14)), faceTo, pivoting };
+    pinned = f.stun > 0 && Math.abs(wrap(Math.atan2(other.x - f.x, other.z - f.z) - f.yaw)) > PINNED,
+    rate = RULES.turnRate * (pinned ? 0 : punching ? 0.35 : f.stun > 0 ? 0.2 : 1),
+    round = f.wave && dt > 0 ? waveTurn(f, other, dt) : 0,
+    path = f.shift && dt > 0 ? lineTurn(f, other, dt) : 0;
+  return { turn: path + Math.max(-rate, Math.min(rate, round + wrap(want - f.yaw) * 14)), faceTo, pivoting };
 }

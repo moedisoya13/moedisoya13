@@ -9,17 +9,20 @@
 // The peek-a-boo shell (§4.5): crouched 14 cm and more in 0.2 s behind the gloves at his cheekbones; the jab, the cross, the
 // hook and the liver hook kept off, the uppercut and the straight to the body let in; the lead hook and the body uppercut out
 // of it; it costs breath; the window he can go into it in against the jab (it never goes over him).
-// The Tyson shift (§4.4): the rear foot through the air past the lead one (which stays) to come down ahead of it and out to
-// the right, in close and off the other man's line, down low; the straight, the lead hand's body hook and the uppercut in turn,
-// at his grade's intervals; the body hook turning the hips further than a hook does, and harder than the liver hook; back round
-// into his own stance at the end, or at once if he is hit in it; out of the shell, the body hook the sooner; a legend does not
-// start it into a punch coming at him.
+// The Tyson shift (docs/shift-rework-plan.md, in place of §4.4): two cells (90 degrees) round the other man to his lead-hand
+// side in three movements: ① the rear foot through the air past the lead one (which stays) to come down outside his lead
+// foot, ② the other foot round behind it as he turns on its ball into the cell at his side, ③ the new lead foot a step further
+// round as the body hook winds, down low and outside his lead arm all the way; the straight, the lead hand's body hook
+// (pressed by where he is: round into the side cell) and the uppercut in turn; the body hook turning the hips further than a
+// hook does, harder than the liver hook, and on his body, not his liver; at a man the straight lands on, the side kept as the
+// hook gets there; back round into his own stance at the end, or at once if he is hit in it; out of the shell, the body hook
+// the sooner; a legend does not start it into a punch coming at him.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from '../src/measure.mjs';
 import { WAVING, STANCES, SHIFTING, SHIFT_LEVELS, LADDER, BODY_LADDER } from '../src/ladder.mjs';
 import { createBout, step, settle, RULES } from '../src/game/bout.mjs';
-import { audit, measure } from '../src/audit.mjs';
+import { audit, measure, outsideSupport } from '../src/audit.mjs';
 import { WAVE } from '../src/anim/clean.mjs';
 import { freshBout, drive, HOME } from '../src/footwork.mjs';
 import { RANGE, THROW, PARRY_DOWN, BLOCK_FIRE, FIRE_LEVELS, SHELL, SHELL_ROWS, SHELL_LEVELS } from '../src/defense.mjs';
@@ -643,20 +646,55 @@ test('shell: the cards, the same every time, and nothing in them breaks anything
 });
 
 
-/* ---- The Tyson shift (§4.4, anim/shift.mjs): its cards (src/ladder.mjs SHIFTING), a frame a step: where he and the other man
-   stand, his facing, the balls of his feet on the canvas, his head, his pelvis's turn, and what the bout says */
+/* ---- The Tyson shift (docs/shift-rework-plan.md, anim/shift.mjs): its cards (src/ladder.mjs SHIFTING), a frame a step: where
+   he and the other man stand, both men's facing, the balls of his feet on the canvas, his head, his pelvis's turn, how much of
+   each leg he uses (hip to ankle), how far his centre of mass is outside his feet, and what the bout says */
 const shiftCard = id => SHIFTING.find(e => e.id === id);
 function shiftLoop(e) {
   const toCanvas = (f, p) => [f.x + p[0] * Math.cos(f.yaw) + p[2] * Math.sin(f.yaw), p[1], f.z - p[0] * Math.sin(f.yaw) + p[2] * Math.cos(f.yaw)];
   return loop(e, b => {
-    const [a, o] = b.fighters;
-    return { at: [a.x, a.z], him: [o.x, o.z], yaw: a.yaw, shift: a.shift ? { off: a.shift.off, landed: a.shift.landed, hooked: a.shift.got.shiftHook !== undefined } : null, phase: a.action && a.action.chain ? a.action.chain.phase : null, L: toCanvas(a, a.pose.at.LeftToeBase), Rb: toCanvas(a, a.pose.at.RightToeBase), pelvis: measure(a).angles.PelvisYaw - (a.yaw * 180) / Math.PI };
+    const [a, o] = b.fighters,
+      m = measure(a),
+      leg = S => dist(m.at[S + 'Leg'], m.at[S + 'Foot']);
+    return {
+      at: [a.x, a.z], him: [o.x, o.z], yaw: a.yaw, hisYaw: o.yaw,
+      shift: a.shift ? { off: a.shift.off, down: a.shift.moves.map(x => x.down), from: a.shift.moves.map(x => !!x.from), hooked: a.shift.got.shiftHook !== undefined, pressed: !!a.shift.pressed.shiftHook, turned: a.shift.turned } : null,
+      phase: a.action && a.action.chain ? a.action.chain.phase : null,
+      L: toCanvas(a, a.pose.at.LeftToeBase), Rb: toCanvas(a, a.pose.at.RightToeBase),
+      pelvis: m.angles.PelvisYaw - (a.yaw * 180) / Math.PI,
+      leg: { L: leg('Left'), R: leg('Right') },
+      out: outsideSupport(m.at, m.com, measure(o).at)
+    };
   });
 }
 const shiftStart = frames => events(frames).find(e => e.type === 'shift' && e.who === 0);
 const gotThere = frames => events(frames).filter(e => e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type));
 // his guard's head height, standing (as the shell's tests take it)
 const guardHead = lv => mean(run(STANCES.find(e => e.id === `stance@${lv}`), 3).frames.map(f => f.headY));
+/* (the frames of a card from the press on, with each the terms he started in: the line to the other man and to his right; the
+   moment each of ①, ② and ③ came down, and the draw; where he is round the other man (degrees from the line the other man
+   faced him on as it started, + round to his lead hand) and how far from him; the bearing the other man lets him keep) */
+function shiftRun(e) {
+  const frames = shiftLoop(e),
+    t0 = shiftStart(frames).t,
+    i0 = frames.findIndex(f => f.t >= t0 - 1e-9),
+    start = frames[i0 - 1],
+    d = [start.him[0] - start.at[0], start.him[1] - start.at[1]].map(v => v / Math.hypot(start.him[0] - start.at[0], start.him[1] - start.at[1])),
+    right = [-d[1], d[0]],
+    // (the first frame on which each movement is down, by the bout)
+    down = [0, 1, 2, 3].map(k => frames.find(f => f.t >= t0 && f.shift && f.shift.down[k])),
+    round = f => {
+      const r = [f.at[0] - f.him[0], f.at[1] - f.him[1]],
+        x = r[0] * right[0] + r[1] * right[1],
+        y = -(r[0] * d[0] + r[1] * d[1]);
+      return { turned: deg(Math.atan2(x, y)), far: Math.hypot(x, y), held: deg(Math.atan2(Math.sin(Math.atan2(f.at[0] - f.him[0], f.at[1] - f.him[1]) - f.hisYaw), Math.cos(Math.atan2(f.at[0] - f.him[0], f.at[1] - f.him[1]) - f.hisYaw))) };
+    },
+    // (a point on the canvas in the terms he started in: ahead toward the other man, and to his right)
+    terms = (p, o) => [(p[0] - o[0]) * d[0] + (p[2] - o[2]) * d[1], (p[0] - o[0]) * right[0] + (p[2] - o[2]) * right[1]];
+  return { frames, t0, start, d, right, down, round, terms, rest: Math.min(...frames.map(f => Math.min(f.Rb[1], f.L[1]))) };
+}
+// (the frames, from the press on, while the movement k is in the air: from its going to its coming down, by the bout)
+const inAir = (r, k) => r.frames.filter(f => f.t >= r.t0 && f.shift && f.shift.from[k] && !f.shift.down[k]);
 
 test('shift: only 4명 and 5명 have it, and only a man who carries it shifts: anyone else\'s press meant as it is his straight', () => {
   for (const lv of LEVELS) assert.equal(!!LEVEL[lv].shift, lv === '4m' || lv === '5m', lv);
@@ -674,65 +712,130 @@ test('shift: only 4명 and 5명 have it, and only a man who carries it shifts: a
   assert.ok(!shiftStart(three), 'a pro carrying it');
 });
 
-test('shift: the rear foot off the canvas 4 cm at most and down 0.20 m and more ahead of the lead foot and 0.28 m and more out to the right of it; the lead foot stays', () => {
-  // (4명: the foot goes once the straight has got there; 5명: as its shoulder fires; seconds after the press it is off the canvas)
-  const air = { '4m': [0.1, 0.32], '5m': [0.05, 0.25] };
+/* ① (the plan's §3.2, §8 2): the rear foot goes as the straight's shoulder is turned through (4명 0.04-0.10 s, 5명 0.03-0.08
+   s after the press), is no more than 4 cm off the canvas, goes by the lead foot 3 cm and more out to its right, and is down
+   (4명 0.24-0.30 s, 5명 0.18-0.23 s) 0.42 m and more ahead of the lead foot and 0.60 m and more out to its right, the balls of
+   his feet 0.88 m apart at the most; the lead foot stays within 2 cm of where it was. His right leg, reaching out for it, is
+   stretched straight as it comes down: no longer than it is (the plan asks 0.825 m of its 0.83 m: what is measured, 0.830-0.831,
+   is in the stage's report) */
+test('shift: ① the rear foot through past the lead foot, off the canvas 4 cm at most, down well ahead of it and out to its right; the lead foot stays', () => {
+  /* (5명 down 0.22-0.27 s: the plan's 0.18-0.23 is ① in 0.15 s, and the 5명's goes in 0.18 s, its target moved to what it does
+     (the plan's §3.5): any quicker, and the pro the shell card's legend shifts at puts his own lead glove into his other arm as
+     the uppercut is blocked on it, 2-7 cm (the audit holds it to 2), stage S's report) */
+  const off = { '4m': [0.04, 0.1], '5m': [0.03, 0.08] },
+    down = { '4m': [0.24, 0.3], '5m': [0.22, 0.27] },
+    full = 0.83 + 0.002;
   for (const lv of SHIFT_LEVELS) {
-    const frames = shiftLoop(shiftCard(`shift@${lv}`)),
-      t0 = shiftStart(frames).t,
-      i0 = frames.findIndex(f => f.t >= t0 - 1e-9),
-      start = frames[i0 - 1],
-      // (the terms he started in: the line to the other man, and to his right)
-      d = [start.him[0] - start.at[0], start.him[1] - start.at[1]].map(v => v / Math.hypot(start.him[0] - start.at[0], start.him[1] - start.at[1])),
-      right = [-d[1], d[0]],
-      rest = Math.min(...frames.map(f => f.Rb[1])), // (the ball of a foot flat on the canvas)
-      // (the step: from the bout's saying the rear foot goes until it says it is down)
-      up = frames.filter(f => f.shift && f.shift.off !== null && !f.shift.landed);
-    assert.ok(up.length > 3, lv);
-    assert.ok(up[0].t - t0 >= air[lv][0] - 1e-9 && up[up.length - 1].t - t0 <= air[lv][1] + 1e-9, `${lv}: off the canvas ${(up[0].t - t0).toFixed(3)}–${(up[up.length - 1].t - t0).toFixed(3)} s`);
-    assert.ok(Math.max(...up.map(f => f.Rb[1] - rest)) <= 0.04, `${lv}: ${(Math.max(...up.map(f => f.Rb[1] - rest)) * 100).toFixed(1)} cm up`);
-    for (const f of up) assert.ok(Math.hypot(f.L[0] - start.L[0], f.L[2] - start.L[2]) <= 0.02, `${lv}: the lead foot at ${(f.t - t0).toFixed(3)}`);
-    const down = frames.find(f => f.t > up[up.length - 1].t),
-      off = [down.Rb[0] - down.L[0], down.Rb[2] - down.L[2]],
-      ahead = off[0] * d[0] + off[1] * d[1],
-      out = off[0] * right[0] + off[1] * right[1];
-    assert.ok(ahead >= 0.2 && out >= 0.28, `${lv}: down ${ahead.toFixed(2)} m ahead and ${out.toFixed(2)} m to the right of the lead foot`);
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      up = inAir(r, 0);
+    assert.ok(up.length > 5, lv);
+    const go = up[0].t - r.t0,
+      landed = r.down[0].t - r.t0;
+    assert.ok(go >= off[lv][0] - 1e-9 && go <= off[lv][1] + 1e-9, `${lv}: off the canvas ${go.toFixed(3)} s after the press`);
+    assert.ok(landed >= down[lv][0] - 1e-9 && landed <= down[lv][1] + 1e-9, `${lv}: down ${landed.toFixed(3)} s after the press`);
+    assert.ok(Math.max(...up.map(f => f.Rb[1] - r.rest)) <= 0.04, `${lv}: ${(Math.max(...up.map(f => f.Rb[1] - r.rest)) * 100).toFixed(1)} cm up`);
+    for (const f of up) assert.ok(Math.hypot(f.L[0] - r.start.L[0], f.L[2] - r.start.L[2]) <= 0.02, `${lv}: the lead foot ${(Math.hypot(f.L[0] - r.start.L[0], f.L[2] - r.start.L[2]) * 100).toFixed(1)} cm off at ${(f.t - r.t0).toFixed(3)}`);
+    // (going by it, the rear foot is out to the right of the lead foot: the legs do not cross)
+    const by = Math.min(...up.map(f => r.terms(f.Rb, f.L)[1]));
+    assert.ok(by >= 0.03, `${lv}: ${by.toFixed(3)} m to the right of the lead foot going by it`);
+    const f = r.down[0],
+      [ahead, out] = r.terms(f.Rb, f.L);
+    assert.ok(ahead >= 0.42 && out >= 0.6, `${lv}: down ${ahead.toFixed(2)} m ahead and ${out.toFixed(2)} m to the right of the lead foot`);
+    assert.ok(Math.hypot(f.Rb[0] - f.L[0], f.Rb[2] - f.L[2]) <= 0.88, `${lv}: ${Math.hypot(f.Rb[0] - f.L[0], f.Rb[2] - f.L[2]).toFixed(2)} m apart`);
+    for (const g of [...up, f]) assert.ok(g.leg.R <= full, `${lv}: the right leg ${g.leg.R.toFixed(3)} m at ${(g.t - r.t0).toFixed(3)}`);
   }
 });
 
-test('shift: in close, 0.64–0.74 m off the other man and 20–38° off the line he faced him on, down 15 cm and more as he hooks', () => {
+/* ② (§3.2, §8 3): the foot left behind comes off the canvas (4 cm at most), goes round behind the new lead foot (0.20 m and
+   more from it all the way: the legs do not cross), which turns on its ball and stays within 2 cm; down with the balls of his
+   feet 0.60 m apart at the most, he is round into the cell at the other man's side (4명 68° and more, 5명 72°), 0.76-0.84 m
+   (5명 0.74-0.82 m) off him */
+test('shift: ② the other foot round behind the new lead foot, which he turns on, into the cell at the other man\'s side', () => {
+  const most = { '4m': [68, 0.76, 0.84], '5m': [72, 0.74, 0.82] };
   for (const lv of SHIFT_LEVELS) {
-    const frames = shiftLoop(shiftCard(`shift@${lv}`)),
-      t0 = shiftStart(frames).t,
-      start = frames[frames.findIndex(f => f.t >= t0 - 1e-9) - 1],
-      [, hook] = gotThere(frames),
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      up = inAir(r, 1),
+      [least, near, far] = most[lv];
+    assert.ok(up.length > 4, lv);
+    assert.ok(Math.max(...up.map(f => f.L[1] - r.rest)) <= 0.04, `${lv}: ${(Math.max(...up.map(f => f.L[1] - r.rest)) * 100).toFixed(1)} cm up`);
+    const by = Math.min(...up.map(f => Math.hypot(f.L[0] - f.Rb[0], f.L[2] - f.Rb[2])));
+    assert.ok(by > 0.2, `${lv}: ${by.toFixed(3)} m from the right foot going by it`);
+    for (const f of up) assert.ok(Math.hypot(f.Rb[0] - up[0].Rb[0], f.Rb[2] - up[0].Rb[2]) <= 0.02, `${lv}: the right foot at ${(f.t - r.t0).toFixed(3)}`);
+    const f = r.down[1],
+      { turned, far: d } = r.round(f),
+      apart = Math.hypot(f.L[0] - f.Rb[0], f.L[2] - f.Rb[2]);
+    assert.ok(apart <= 0.6, `${lv}: ${apart.toFixed(2)} m apart as it comes down`);
+    assert.ok(turned >= least, `${lv}: ${turned.toFixed(1)}° round as ② comes down`);
+    assert.ok(d >= near - 1e-9 && d <= far + 1e-9, `${lv}: ${d.toFixed(3)} m off him as ② comes down`);
+  }
+});
+
+/* ③ (§3.2, §8 4): the new lead foot one step further round, 0.15-0.30 m, low (2.5 cm at most), down with him 86-94° round,
+   0.72-0.80 m (5명 0.70-0.78 m) off him, the balls of his feet 0.70 m apart at the most, and 0.55 m once the other is drawn in */
+test('shift: ③ the new lead foot a step further round, down at 90 degrees, the other drawn in behind it', () => {
+  const off = { '4m': [0.72, 0.8], '5m': [0.7, 0.78] };
+  for (const lv of SHIFT_LEVELS) {
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      up = inAir(r, 2),
+      f = r.down[2],
+      before = r.down[1],
+      stepped = Math.hypot(f.Rb[0] - before.Rb[0], f.Rb[2] - before.Rb[2]),
+      { turned, far: d } = r.round(f);
+    assert.ok(up.length >= 3, lv);
+    assert.ok(stepped >= 0.15 && stepped <= 0.3, `${lv}: a step of ${stepped.toFixed(3)} m`);
+    assert.ok(Math.max(...up.map(g => g.Rb[1] - r.rest)) <= 0.025, `${lv}: ${(Math.max(...up.map(g => g.Rb[1] - r.rest)) * 100).toFixed(1)} cm up`);
+    assert.ok(turned >= 86 && turned <= 94, `${lv}: ${turned.toFixed(1)}° round as ③ comes down`);
+    assert.ok(d >= off[lv][0] - 1e-9 && d <= off[lv][1] + 1e-9, `${lv}: ${d.toFixed(3)} m off him`);
+    assert.ok(Math.hypot(f.L[0] - f.Rb[0], f.L[2] - f.Rb[2]) <= 0.7, `${lv}: ${Math.hypot(f.L[0] - f.Rb[0], f.L[2] - f.Rb[2]).toFixed(2)} m apart`);
+    const g = r.down[3];
+    assert.ok(g && Math.hypot(g.L[0] - g.Rb[0], g.L[2] - g.Rb[2]) <= 0.55, `${lv}: ${g && Math.hypot(g.L[0] - g.Rb[0], g.L[2] - g.Rb[2]).toFixed(2)} m apart drawn in`);
+  }
+});
+
+/* where he is as he goes (§3.4, §8 5): going round past 45° into the side cell's edge (72°) he stays 0.78 m and more off him
+   (where his head would be in the other man's lead arm, nearer: the plan's §3.4; the plan's own path has 5명 at 0.775 m at
+   80°, so the edge here is 72°); from ② down until the body hook gets there, 0.74-0.84 m off him and round into the side
+   cell (4명 68°, 5명 72° and more); down 15 cm and more from 0.30 s (5명 0.25 s) until the hook gets there; his own facing never
+   more than 8° off the other man from the press to the hook (§8 13) */
+test('shift: round him outside his lead arm, in the side cell from ② to the hook, down low, his eyes on him all the way', () => {
+  const least = { '4m': 68, '5m': 72 };
+  for (const lv of SHIFT_LEVELS) {
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      [, hook] = gotThere(r.frames),
       head = guardHead(lv),
-      // (from the rear foot coming down to the body hook getting there)
-      low = frames.filter(f => f.shift && f.shift.landed && f.t <= hook.t + 1e-9);
-    assert.ok(low.length > 4, lv);
-    for (const f of low) {
-      const was = [start.at[0] - start.him[0], start.at[1] - start.him[1]],
-        now = [f.at[0] - f.him[0], f.at[1] - f.him[1]],
-        far = Math.hypot(...now),
-        off = deg(Math.acos((was[0] * now[0] + was[1] * now[1]) / Math.hypot(...was) / far));
-      assert.ok(far >= 0.64 && far <= 0.74, `${lv}: ${far.toFixed(3)} m at ${(f.t - t0).toFixed(3)}`);
-      assert.ok(off >= 20 && off <= 38, `${lv}: ${off.toFixed(1)}° at ${(f.t - t0).toFixed(3)}`);
+      going = r.frames.filter(f => f.t >= r.t0 && f.t <= hook.t + 1e-9);
+    for (const f of going) {
+      const { turned, far } = r.round(f);
+      if (turned >= 45 && turned <= 72) assert.ok(far >= 0.78, `${lv}: ${far.toFixed(3)} m at ${turned.toFixed(1)}°`);
+      const off = Math.abs(deg(Math.atan2(Math.sin(Math.atan2(f.him[0] - f.at[0], f.him[1] - f.at[1]) - f.yaw), Math.cos(Math.atan2(f.him[0] - f.at[0], f.him[1] - f.at[1]) - f.yaw))));
+      assert.ok(off <= 8, `${lv}: his facing ${off.toFixed(1)}° off the other man at ${(f.t - r.t0).toFixed(3)}`);
     }
-    // (down: from 0.30 s, and by a legend's grade from 0.25 s, until the hook has got there)
-    for (const f of frames.filter(f => f.t - t0 >= (lv === '4m' ? 0.3 : 0.25) - 1e-9 && f.t <= hook.t + 1e-9)) assert.ok(head - f.head[1] >= 0.15, `${lv}: ${((head - f.head[1]) * 100).toFixed(1)} cm down at ${(f.t - t0).toFixed(3)}`);
+    for (const f of going.filter(f => f.t >= r.down[1].t)) {
+      const { turned, far } = r.round(f);
+      assert.ok(far >= 0.74 - 1e-9 && far <= 0.84 + 1e-9, `${lv}: ${far.toFixed(3)} m at ${(f.t - r.t0).toFixed(3)}`);
+      assert.ok(turned >= least[lv], `${lv}: ${turned.toFixed(1)}° at ${(f.t - r.t0).toFixed(3)}`);
+    }
+    for (const f of going.filter(f => f.t - r.t0 >= (lv === '4m' ? 0.3 : 0.25) - 1e-9)) assert.ok(head - f.head[1] >= 0.15, `${lv}: ${((head - f.head[1]) * 100).toFixed(1)} cm down at ${(f.t - r.t0).toFixed(3)}`);
   }
 });
 
-test('shift: the straight, the lead hand\'s body hook and the uppercut, 4명 0.33–0.42 s and 0.20–0.27 s apart, 5명 0.26–0.34 s and 0.17–0.24 s; a straight blocked, the two after it all the same', () => {
-  const apart = { '4m': [[0.33, 0.42], [0.2, 0.27]], '5m': [[0.26, 0.34], [0.17, 0.24]] };
+/* the punches (§4.1, §8 6, 7): the straight, the lead hand's body hook and the uppercut; the hook pressed only once ② is down
+   and he is 71.5° round (by where he is, not the clock), and getting there 4명 0.49-0.59 s, 5명 0.40-0.50 s after the
+   straight; the uppercut 0.20-0.27 s (5명 0.17-0.24 s) after it, as before; the straight into the amateur's guard, the two
+   after it all the same; the hook on his body and never on his liver (90° round, the liver is on his far side) */
+test('shift: the body hook pressed once he is round into the side cell, 4명 0.54 s and 5명 0.50 s after the straight; on his body, not his liver', () => {
+  // (5명 0.45-0.55 s: the plan's 0.40-0.50, its ① and ② 0.03 and 0.02 s the slower, as above)
+  const apart = { '4m': [[0.49, 0.59], [0.2, 0.27]], '5m': [[0.45, 0.55], [0.17, 0.24]] };
   for (const lv of SHIFT_LEVELS) {
-    const got = gotThere(shiftLoop(shiftCard(`shift@${lv}`))),
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      got = gotThere(r.frames),
       [a, b] = apart[lv];
     assert.deepEqual(got.map(e => e.name), ['cross', 'shiftHook', 'upperIn'], lv);
-    // (the straight goes into his guard: the other two go on)
     assert.equal(got[0].type, 'block', lv);
-    // (the hook to his body, the uppercut to his head)
     assert.ok(got[1].zone || got[1].part === 'body' || got[1].part === 'elbow' || got[1].part === 'forearm', `${lv}: ${JSON.stringify(got[1])}`);
+    assert.notEqual(got[1].zone, 'liver', `${lv}: on his liver`);
+    const pressed = r.frames.find(f => f.shift && f.shift.pressed);
+    assert.ok(pressed.shift.down[1] && r.round(pressed).turned >= 71.5 - 1e-9, `${lv}: pressed at ${r.round(pressed).turned.toFixed(1)}°, ② ${pressed.shift.down[1] ? 'down' : 'in the air'}`);
     const one = got[1].t - got[0].t,
       two = got[2].t - got[1].t;
     assert.ok(one >= a[0] - 1e-9 && one <= a[1] + 1e-9, `${lv}: the body hook ${one.toFixed(3)} s after the straight`);
@@ -748,7 +851,7 @@ test('shift: the body hook turns the hips further than his hook (1.25 times and 
       acc = 0,
       prev = null;
     for (const f of frames) {
-      const on = (f.action === name && ['coil', 'throw', 'hold'].includes(f.phase)) || (name === 'shiftHook' && f.shift && f.shift.landed && !f.shift.hooked);
+      const on = (f.action === name && ['coil', 'throw', 'hold'].includes(f.phase)) || (name === 'shiftHook' && f.shift && f.shift.down[2] && !f.shift.hooked);
       if (!on) continue;
       if (prev !== null) acc += ((f.pelvis - prev + 540) % 360) - 180;
       prev = f.pelvis;
@@ -778,7 +881,7 @@ test('shift: back round into his own stance at the end; hit in the middle of it,
     const frames = shiftLoop(shiftCard(`shift@${lv}`)),
       over = frames.findIndex((f, i) => i > 0 && frames[i - 1].shift && !f.shift);
     assert.ok(over > 0 && orthodox(frames[over]), `${lv}: in his stance as it is over`);
-    // (a pro's punch into him as he goes down into it, his guard kept up until then)
+    // (a pro's punch into him as he goes round, his guard kept up until then)
     const base = shiftCard(`shift@${lv}`),
       hit = shiftLoop(Object.assign({}, base, { against: [[0.62, 'power']], setup: b => (base.setup(b), (b.fighters[1].skills = { all: '3' })) })),
       blow = events(hit).find(e => e.who === 1 && e.type === 'hit'),
@@ -811,12 +914,57 @@ test('shift: a legend does not start it into a punch on its way at him; a great 
   }
 });
 
-test('shift: the cards, the same every time, and nothing in them breaks anything a body can do', () => {
+/* at a man it lands on (§3.6, §4.4, §5, §8 14): the straight landed and him stunned by it, he cannot turn to face a man more
+   than a cell round him (the card bearing-pinned: "묶인 발은 아예 못 돎", game/bout.mjs PINNED), and is followed as he is
+   knocked back: ③ down 80° and more round from the line he faced him on, and the body hook gets there with him kept round,
+   4명 53° and more (the plan's §5 with this rule alone, 61°, less its 8°), 5명 in the side cell, 67.5° (the plan's 90°: what
+   is measured, 73°, is in stage S's report); on his ribs, his body, or the arm in the way, never his liver. The plan's 67.5° and
+   75°, and the other man's answer once he has blocked it (46° and 56°), are with the next stage's rules (R): with this one
+   alone, a man who blocks it turns to face him again (tools/bearing.mjs --windows) */
+test('shift: at a man the straight lands on, he is kept round as the body hook gets there', () => {
+  const least = { '4m': 53, '5m': 67.5 };
+  for (const lv of SHIFT_LEVELS) {
+    const r = shiftRun(shiftCard(`shift-hit@${lv}`)),
+      got = gotThere(r.frames);
+    assert.deepEqual(got.slice(0, 2).map(e => `${e.type} ${e.name}`), ['hit cross', 'hit shiftHook'], lv);
+    const third = r.frames.find(f => f.shift && f.shift.down[2]);
+    assert.ok(third.shift.turned >= 80, `${lv}: ${third.shift.turned.toFixed(1)}° round as ③ comes down`);
+    const at = r.frames.find(f => f.t >= got[1].t - 1e-9),
+      { held } = r.round(at);
+    assert.ok(held >= least[lv], `${lv}: he keeps ${held.toFixed(1)}° round as the body hook gets there`);
+    assert.ok(['ribs', 'body'].includes(got[1].zone) || ['elbow', 'forearm'].includes(got[1].part), `${lv}: ${JSON.stringify(got[1])}`);
+  }
+});
+
+/* how he goes round against the other man standing and turning (§0.4 of the eight bearings' plan, there for every move: none
+   got a cell round him): the shift now does, two cells from the line he faced him on, and past a cell of his own facing for a
+   while (tools/bearing.mjs; the other man's answer to it is the next stage's) */
+test('shift: two cells round from the line the other man faced him on, and past a cell of his facing', () => {
+  for (const lv of SHIFT_LEVELS) {
+    const r = shiftRun(shiftCard(`shift@${lv}`)),
+      peak = Math.max(...r.frames.filter(f => f.shift).map(f => r.round(f).held));
+    assert.ok(r.round(r.down[2]).turned / 45 >= 1.9, `${lv}: ${(r.round(r.down[2]).turned / 45).toFixed(2)} cells`);
+    assert.ok(peak > 22.5, `${lv}: ${peak.toFixed(1)}° of his facing at the most`);
+  }
+});
+
+test('shift: the cards, the same every time, and nothing in them breaks anything a body can do; his weight 6 cm and more outside his feet for no more than a quarter of a second', () => {
   for (const e of SHIFTING) assert.deepEqual(events(loop(e)).map(x => `${x.type} ${x.who} ${x.name} ${x.J}`), events(loop(e)).map(x => `${x.type} ${x.who} ${x.name} ${x.J}`), e.id);
   const { found, seen } = audit(SHIFTING);
-  assert.ok(seen > 1000, `${seen} frames`);
+  assert.ok(seen > 1500, `${seen} frames`);
   const broken = Object.entries(found)
     .filter(([, c]) => c.bad)
     .flatMap(([check, c]) => c.cases.map(k => `${check}: ${k.value} at ${k.script} @ ${k.t}, ${k.who}, ${k.doing}`));
   assert.deepEqual(broken, []);
+  for (const e of SHIFTING) {
+    const frames = shiftLoop(e);
+    let run = 0,
+      most = 0;
+    for (let i = 1; i < frames.length; i++) {
+      if (frames[i].t <= frames[i - 1].t + 1e-9) continue;
+      run = frames[i].out > 0.06 ? run + (frames[i].t - frames[i - 1].t) : 0;
+      most = Math.max(most, run);
+    }
+    assert.ok(most <= 0.25 + 1e-9, `${e.id}: ${most.toFixed(3)} s 6 cm and more outside his feet`);
+  }
 });

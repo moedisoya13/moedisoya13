@@ -461,41 +461,52 @@ const FIRE_5M = Object.assign({}, FIRE_4M, { load: 1, wait: 0.13, up: 0.15, foll
 const SHELL_4M = { down: 0.18, up: 0.2, knees: [12, 15], waist: 14, chin: 0, square: 20, lead: [0.04, 0.04, -0.12], rear: [-0.05, 0.05, -0.08], elbow: 0, pole: [0.3, -1, 0], low: [-0.02, -0.14, -0.02], open: 0.3, chase: 0.7, cost: 0.015, within: 0.25, inside: 0.74, load: 0.7, wait: 0.05, follow: 0.03, loadBody: 0.7, u: null, period: 0.8, away: null };
 const SHELL_5M = Object.assign({}, SHELL_4M, { down: 0.14, knees: [14, 17], load: 1, loadBody: 0.7, follow: 0.03, chase: 0.5, rear: [-0.08, 0.07, -0.1], u: null, away: 0.04 });
 
-/* the Tyson shift (anim/shift.mjs; docs/moves-plan-5.md §4.4; game/techniques.mjs shift, his head's to pick): a clean great
-   one's and a clean legend's. The rear hand's straight, the rear foot walked through past the lead one as it goes (the stance
-   changed over), down low in it, the lead hand's hook to the body thrown like a rear hand's, the rear hand's uppercut out of the
-   knees, and back round onto the lead foot. Only 4명 and 5명 have it (`shift` on their lines).
-     with, off    when the rear foot leaves the canvas: once the straight has got there ('arrived': all the way out), or as
-                  its shoulder fires ('shoulder': the punch and the step one movement), and not before `off` seconds after the
-                  press; step: seconds it is in the air
-     lift         metres it clears the canvas by (at most)
-     go           [from, to] seconds after the rear foot goes over which his centre goes where the step takes him
-     at           where he goes: [metres centre to centre from the other man, degrees off the line the other man first faced
-                  him on, out past the other man's lead foot (to the shifting man's right)]; most: metres his centre goes at
-                  the most (a man shoved off by the first punch is followed only so far), and long: metres at the most from
-                  the rear foot's spot to the lead foot (no wider a stance than his legs take)
-     foot         where the rear foot comes down: [metres to his right, ahead] of his centre there, in the terms he started in
-     rear, draw   metres from his centre the lead foot (behind him now) is drawn in to on its ball once the rear one is down,
-                  over `draw` seconds (as the weight comes down between his feet: it pushes the body hook from there)
-     down         [from, to] seconds after the rear foot goes over which he goes down into the crouch (at once out of the shell); knees: [lead (now behind), rear (now in front)]
-                  degrees more; sink: metres the hips are let down besides (the stride is long: a knee alone does not take
-                  them down far over a leg stretched out); seat: metres the hips go back (his head kept out of the other
-                  man's guard, outside whose lead arm he is); waist: degrees over; square: degrees the hips are turned to face him (the stance changed over)
+/* the Tyson shift (anim/shift.mjs; docs/shift-rework-plan.md, which takes the place of docs/moves-plan-5.md §4.4 for it;
+   game/techniques.mjs shift, his head's to pick): a clean great one's and a clean legend's. The rear hand's straight, and with
+   its shoulder the feet go round the other man two cells (90 degrees) to his lead-hand side in three movements: ① the rear
+   foot walked through past the lead one, to come down outside the other man's lead foot (the stance changed over); ② the
+   foot left behind brought round behind the new lead foot, the body turning on that foot's ball (the pivot), into the cell at
+   his side; ③ the new lead foot one step further round as the lead hand's hook to the body (thrown like a rear hand's) winds,
+   the other foot drawn in on its ball behind it; then the rear hand's uppercut out of the knees, and back round onto the lead
+   foot. Only 4명 and 5명 have it (`shift` on their lines).
+     with, off    when the rear foot leaves the canvas: as the straight's shoulder fires ('shoulder': the punch and the step one
+                  movement), or once it has got there ('arrived'), and not before `off` seconds after the press
+     steps        the three movements, in turn: [① the rear foot, ② the other, ③ the new lead foot], each { air: seconds
+                  in the air, lift: metres it clears the canvas by at the most, wait: seconds after the one before is down
+                  that it goes (the weight onto the foot that has come down), lag: how late the foot goes along its way
+                  (eased over u^(1+lag): a long step's foot is not out past what his leg reaches before his body is) }
+     path         where his centre is as each of the three comes down: [degrees round the other man from the line he faced him
+                  on as it started (to his lead hand), metres centre to centre]; wherever the other man is as he goes, on a
+                  smooth curve through them from where he started, and no further than `most` metres from there
+     feet         where each foot comes down, [metres to his right, ahead] of where his centre is going, in the terms of facing
+                  the other man from there: lead (the new lead foot, the right, as ② comes down: ① puts it there), trail (the
+                  other, as ② comes down), third (the right, as ③ comes down) and drawn (the left, drawn in on its ball once
+                  ③ is down, over `draw` seconds: it pushes the body hook from there)
+     long         metres at the most between the balls of his feet as ①, ②, ③ come down and once it is drawn (no wider than
+                  his legs take; the other foot's spot is brought in to it)
+     press        degrees round him past which, ② down, the bout presses the body hook (the side cell's edge, 67.5, and its
+                  margin): it is pressed by where he is, not by the clock; not there within `late` seconds of ③ coming down,
+                  it is not pressed and he comes back round
+     follow       metres his centre follows the other man on, once ③ is down, if he goes on back
+     down         [from, to] seconds after the rear foot goes over which he goes down into the crouch (at once out of the shell);
+                  knees: [left, right] degrees more; sink: metres the hips are let down besides; first: out of the shell,
+                  { knees, sink } until the straight has got there (it is thrown from the shell's crouch); seat: [metres the
+                  hips go back once he sets off, and more as ② goes]; waist: degrees over; square: degrees the hips are
+                  turned, the stance changed over
      hand         [x, y, z] metres on each glove's channels (the other way for the right) as he goes in: drawn in to his chest
-     pivot        degrees the lead foot turns on its ball as the rear one goes by it, and the rear foot turns in the air (out to
-                  point ahead: [lead, rear])
-     hook         seconds after the first punch got there (landed, blocked or gone by) that the lead hand's body hook gets
-                  there, and `hookGo`: seconds after it got there that the bout presses the hook (what makes it so: measured)
+     pivot        degrees each foot is turned as the stance changes over, the right in the air in ①, the left in ② ([left,
+                  right]); the foot down meanwhile turns on its ball with him
      upper        seconds after the hook got there that the uppercut gets there; upperGo: when it is pressed; load: how much of
                   the uppercut's wind-up the crouch has done
-     shell        seconds sooner both go out of the peek-a-boo shell, crouched already
+     shell        seconds shorter ① and ② each are out of the peek-a-boo shell, crouched already (the legs bent: the body hook
+                  the sooner)
      back         seconds to come back round into his own stance (the lead foot round to the front past the rear, which turns
-                  on its ball and is drawn as far as it must be), from `backAt` seconds after the uppercut got there; end:
-                  [nearest, furthest] metres from the other man he ends; turn: degrees further round him at the end (a
-                  legend's, outside the other man's lead side)
+                  on its ball and is drawn as far as it must be, the lead foot `lift` metres off the canvas at the most), from
+                  `backAt` seconds after the uppercut got there; end: [nearest, furthest] metres from the other man he ends;
+                  turn: degrees further round him at the end (a legend's, outside the other man's lead side)
      read         a legend does not start it into a punch on its way at him (it would be a counter) */
-const SHIFT_4M = { with: 'arrived', off: 0, step: 0.17, lift: 0.025, go: [0, 0.22], at: [0.71, 23], most: 0.55, long: 0.55, foot: [0.09, 0.17], rear: 0.32, draw: 0.15, down: [0, 0.2], knees: [24, 28], sink: 0.05, seat: 0.07, waist: 14, square: 26, hand: [-0.04, -0.08, -0.06], pivot: [-35, 40], hook: 0.37, hookGo: 0.19, upper: 0.23, upperGo: 0.14, load: 0.6, shell: 0.07, back: 0.25, backAt: 0.02, end: [0.72, 0.8], turn: 0, read: false };
-const SHIFT_5M = Object.assign({}, SHIFT_4M, { with: 'shoulder', off: 0, step: 0.12, go: [0, 0.16], at: [0.7, 28], foot: [0.09, 0.18], down: [0, 0.16], hook: 0.3, hookGo: 0.13, upper: 0.2, upperGo: 0.12, load: 0.8, shell: 0.06, back: 0.18, backAt: 0, turn: 8, read: true });
+const SHIFT_4M = { with: 'shoulder', off: 0, steps: [{ air: 0.19, lift: 0.02, wait: 0, lag: 1 }, { air: 0.18, lift: 0.02, wait: 0.02 }, { air: 0.1, lift: 0.02, wait: 0.01 }], path: [[34, 0.83], [72, 0.8], [90, 0.76]], feet: { lead: [0, 0.19], trail: [-0.15, -0.25], third: [0.05, 0.19], drawn: [-0.2, -0.24] }, long: [0.84, 0.6, 0.7, 0.55], press: 71.5, late: 0.15, most: 1.7, follow: 0.15, draw: 0.1, down: [0, 0.2], knees: [30, 34], first: { knees: [24, 28], sink: 0.05 }, sink: 0.11, seat: [0.11, 0], waist: 14, square: 26, hand: [-0.04, -0.08, -0.06], pivot: [60, 60], upper: 0.23, upperGo: 0.13, load: 0.7, shell: 0.03, back: 0.25, backAt: 0.02, lift: 0.025, end: [0.72, 0.8], turn: 0, read: false };
+const SHIFT_5M = Object.assign({}, SHIFT_4M, { steps: [{ air: 0.18, lift: 0.015, wait: 0, lag: 1 }, { air: 0.17, lift: 0.02, wait: 0.015 }, { air: 0.08, lift: 0.02, wait: 0.01 }], path: [[36, 0.82], [76, 0.78], [90, 0.76]], long: [0.86, 0.6, 0.7, 0.55], down: [0, 0.16], upper: 0.2, upperGo: 0.12, load: 0.7, shell: 0.025, back: 0.18, backAt: 0, turn: 8, read: true });
 
 /* The leaping hook (도약 훅: anim/leap.mjs; docs/leaping-hook.md §2.3; game/techniques.mjs leapHook, his head's to pick): down
    onto the knees, out of them forward off the ground with the lead hand's hook let go of by the last push, the feet down again

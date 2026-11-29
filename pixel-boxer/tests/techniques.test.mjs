@@ -8,7 +8,8 @@ import { createBrain, think, PLANS } from '../src/game/brain.mjs';
 import { createRival, think as rivalThinks, LEVELS as RIVALS } from '../src/game/ai.mjs';
 import { createMatch, stepMatch } from '../src/game/match.mjs';
 import { loadout, best, SLOTS, blank } from '../src/game/profile.mjs';
-import { TECHNIQUES, BODY, define, gradeOf, opens, has, situation, comboOf, goingOf } from '../src/game/techniques.mjs';
+import { TECHNIQUES, BODY, define, gradeOf, opens, has, situation, comboOf, goingOf, leadRopes, ropesLead, SHIFT_ROPES } from '../src/game/techniques.mjs';
+import { RING } from '../src/world/ring.mjs';
 
 const DT = 1 / 60;
 const GRADES = ['1', '2', '3', '4m', '4a', '5m', '5a'];
@@ -260,6 +261,27 @@ test('techniques: the shift in place of a combination, and the wave for his feet
   me.stamina = me.k.staminaMax;
   const s = situation(bout, 0, mind, { range: 1, side: 1, iq: 0.5, plan: 'steady', roll: () => 0 });
   assert.deepEqual(comboOf(s), [{ power: true, tech: 'shift', next: 0.3 }]);
+  /* (never with the ropes within 1.05 m the way the other man's lead hand is, where it would take him: docs/shift-rework-plan.md
+     §7, §8 16; the ropes the other way, his share as it was; and the ropes near him as the reason for it, only if they are not
+     on that side) */
+  const at0 = [me.x, me.z, him.x, him.z],
+    put = z => ((me.z = him.z = z), (me.x = at0[0]), (him.x = at0[2])),
+    lead = leadRopes(him) > 2 ? 1 : -1; // (which way along z his lead hand is: he faces back along x)
+  put(lead * (RING.half - 1.0));
+  assert.ok(leadRopes(him) < SHIFT_ROPES, `the ropes ${leadRopes(him).toFixed(2)} m the way his lead hand is`);
+  assert.equal(at({}, 1000), 0, 'the ropes where it would take him');
+  put(-lead * (RING.half - 1.0));
+  assert.ok(leadRopes(him) > 3, 'the ropes the other way');
+  near(at({}, 1000), 0.15 + 0.35 * 0.5, 0.05, 'shift with the ropes the other way');
+  him.coverAge = 0.1;
+  put(lead * (RING.half - 1.1));
+  assert.ok(ropesLead(him) && leadRopes(him) >= SHIFT_ROPES, 'his ropes 1.1 m off the way his lead hand is');
+  assert.equal(at({}, 200), 0, 'his ropes near him, but the way his lead hand is');
+  put(-lead * (RING.half - 1.1));
+  assert.ok(!ropesLead(him));
+  near(at({}, 1000), 0.15 + 0.35 * 0.5, 0.05, 'his ropes near him, the other way');
+  him.coverAge = 0.5;
+  put(at0[1]);
   // the wave: wanting to be off at 1.3 m or more, every rest; the jab plan, half of them; never with the ropes at his back
   const wave = (o, n) => {
     let k = 0;

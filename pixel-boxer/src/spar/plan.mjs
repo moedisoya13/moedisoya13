@@ -40,7 +40,7 @@
      for (a liver blow puts a man down whatever his health). The first knockdown ends the round, whoever's it is.
    - What the controls were is all the plan keeps of the choreographers: plan.inputs, and the lanes as the bout showed them. */
 import { createBout, step, incoming, RULES, arenaOf } from '../game/bout.mjs';
-import { TECHNIQUES, opens, has, gradeOf, memory, observe, situation, answerOf, counterOf, openingOf } from '../game/techniques.mjs';
+import { TECHNIQUES, opens, has, gradeOf, memory, observe, situation, answerOf, counterOf, openingOf, leadRopes, SHIFT_ROPES } from '../game/techniques.mjs';
 import { loadout } from '../game/profile.mjs';
 import { LEVEL, LEVELS, levelOf } from '../anim/skill.mjs';
 import { MOVES, TO_BODY } from '../anim/moves.mjs';
@@ -242,10 +242,11 @@ function attackOf(m, me, him, far, band, steer) {
     add(tricks.has('flicker') ? 0.25 : 0, [{ press: { jab: 'flicker' } }, { press: { jab: 'flicker' } }, { press: { jab: 'flicker' } }]);
     add(tricks.has('thumb') ? 0.06 : 0, [{ press: { jab: 'thumb' } }]);
     add(tricks.has('pawDown') && him.cover && him.coverAge > 0.2 ? 0.8 : 0, [{ press: { power: 'pawDown' } }]);
-    /* (the Tyson shift: its body hook is to the liver, so only late in the round, from 0.9 of the target time as the liver
-       hook is (the user's answer of 2026-11-28 to the card spar-shift-early: "끝 무렵에만"; before, at a guard held up 0.3 s
-       too, and seed 2's round was over in 3.02 s, package J) */
-    add(has(me, 'shift') && far >= 0.9 && far <= 1.05 && me.stamina / me.k.staminaMax >= 0.45 && steer.late ? 1.2 : 0, [{ press: { power: true, tech: 'shift' } }]);
+    /* (the Tyson shift: only late in the round, from 0.9 of the target time as the liver hook is (the user's answer of
+       2026-11-28 to the card spar-shift-early: "끝 무렵에만"; before, at a guard held up 0.3 s too, and seed 2's round was over
+       in 3.02 s, package J); and not with the ropes within 1.05 m the way the other man's lead hand is, where it would take
+       him (stage S: docs/shift-rework-plan.md §7, game/techniques.mjs SHIFT_ROPES) */
+    add(has(me, 'shift') && far >= 0.9 && far <= 1.05 && me.stamina / me.k.staminaMax >= 0.45 && leadRopes(him) >= SHIFT_ROPES && steer.late ? 1.2 : 0, [{ press: { power: true, tech: 'shift' } }]);
   } else if (band === 1) {
     add(power, one('hook'));
     add(power * 0.8, one('upper'));

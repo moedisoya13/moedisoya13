@@ -17,18 +17,39 @@
      node tools/bearing.mjs --walk       walking round him with the stick all the way: every grade, at 1.0 and 1.25 m, the
                                          guard down and up: how fast round (m/s, degrees a second, seconds a cell), degrees a
                                          step, and how far round the other man let him get
+     node tools/bearing.mjs --shift      the Tyson shift's cards (docs/shift-rework-plan.md §9), frame by frame: seconds after
+                                         the press, his centre round the other man (degrees from the line he faced him on,
+                                         metres), both balls in the other man's frame (round to his lead hand, ahead of him)
+                                         and whether each is down or up, how far apart, how much of his leg each hip-to-ankle
+                                         uses, how far his centre of mass is outside his feet, hips and head height, his own
+                                         facing error, the bearing the other man has let him keep, and each event
+     node tools/bearing.mjs --windows    the shift at each grade against each grade, the straight landed (his guard up after
+                                         it, or kept down) or blocked: the bearing the other man has let him keep as ③ comes
+                                         down, as the body hook gets there and as the uppercut does, and the seconds past ③ he
+                                         keeps a side cell (67.5) and a cell (22.5) round (the plan's §4.4, measured)
      node tools/bearing.mjs --write      the moves (with each path), the refacing times and the worth (every 22.5 degrees,
-                                         pros), written to src/bearing.data.mjs, which the catalogue draws from
+                                         pros), written to src/bearing.data.mjs, which the catalogue draws from (the shift's
+                                         path as it was before stage S, BEARING.before.shift, is kept as it is)
      node tools/bearing.mjs --json       everything, as JSON
    Every number is the bout's: a fixed step of a sixtieth of a second, the same script the same bout every time. Seconds are
    on the bout's clock (a moment held at a blow is not counted). */
 import { writeFileSync } from 'node:fs';
 import { step, createBout, settle, RULES } from '../src/game/bout.mjs';
 import { freshBout, drive, HOME } from '../src/footwork.mjs';
-import { FOOTWORK, ENTRY, WAVING, SHIFTING, walkRound, WALK_HOLD } from '../src/ladder.mjs';
+import { FOOTWORK, ENTRY, WAVING, SHIFTING, SHIFT_ROWS, walkRound, WALK_HOLD } from '../src/ladder.mjs';
 import { LEVELS, LEVEL } from '../src/anim/skill.mjs';
 import { toWorld } from '../src/anim/pose.mjs';
 import { sole, UP, DOWN } from '../src/measure.mjs';
+import { measure as audited, outsideSupport } from '../src/audit.mjs';
+import { roundOf } from '../src/anim/shift.mjs';
+import { BEARING } from '../src/bearing.data.mjs';
+
+/* (the shift's path at each grade as it was before stage S re-built it (docs/shift-rework-plan.md §10): frozen once, from
+   src/bearing.data.mjs as it was, and kept as it is every time the data is written again; the catalogue draws "before" from
+   it) */
+const BEARING_BEFORE = BEARING.before || {
+  shift: Object.fromEntries(Object.entries(BEARING.moves.shift.levels).map(([lv, m]) => [lv, { turned: m.turned, cells: m.cells, time: m.time, d: m.d, peak: m.peak, window: m.window, side: m.side, path: m.path, feet: m.feet, mark: m.mark }]))
+};
 import { createTracker, track, begin, bearingOf, cellOf, bandOf, BANDS } from '../src/game/bearing.mjs';
 
 const DT = 1 / 60,
@@ -121,8 +142,10 @@ export const ROWS = [
     levels: ['4m', '5m'],
     entry: lv => byId(`shift@${lv}`),
     start: ctx => ctx.events.some(e => e.type === 'shift' && e.who === 0),
-    // (its numbers as the step comes down; and it is over once he is back in his stance)
-    mark: ctx => !!ctx.a.shift && ctx.a.shift.landed,
+    /* (its numbers as ③ comes down, the third of its three movements (docs/shift-rework-plan.md §9), and how far round he was
+       as each of ①, ② and ③ came down; it is over once he is back in his stance) */
+    mark: ctx => !!ctx.a.shift && ctx.a.shift.moves[2].down,
+    marks: [0, 1, 2].map(i => ctx => !!ctx.a.shift && ctx.a.shift.moves[i].down),
     end: ctx => !ctx.a.shift,
     tail: 0.3
   },
@@ -170,6 +193,7 @@ export function measure(row, lv) {
     marked = null,
     ended = null,
     line = 0;
+  const marks = (row.marks || []).map(() => null);
   const frame = (x, z) => {
     // (a point on the canvas in the frame of the line he faced: round to his lead hand, ahead of him)
     const dx = x - b.x,
@@ -187,6 +211,7 @@ export function measure(row, lv) {
     if (!mv && row.start(ctx)) (mv = begin(tr, bout, mover)), (started = bout.t), (line = b.yaw);
     if (!mv) continue;
     if (!marked && row.mark && row.mark(ctx)) marked = snap();
+    (row.marks || []).forEach((m, i) => !marks[i] && m(ctx) && (marks[i] = snap()));
     if (!ended && bout.t - started > 1e-9 && row.end(ctx)) ended = snap();
     const [x, y] = frame(a.x, a.z);
     seen.push([bout.t - started, x, y, wrap(b.yaw - line) * DEG, mv.turned]);
@@ -241,6 +266,7 @@ export function measure(row, lv) {
   for (let i = 6; i < un.length; i++) fastest = Math.max(fastest, Math.abs(un[i][1] - un[i - 6][1]) / (un[i][0] - un[i - 6][0] || 1));
   out.fastest = Math.round(fastest);
   out.steps = feet.filter(f => f[0] <= ended.t + 1e-9).length;
+  if (row.marks) out.marks = marks.map(m => (m ? [r3(m.t), r1(m.turned), r2(m.d)] : null));
   return Object.assign(out, { seen, feet, mark: r3(at.t) });
 }
 
@@ -327,6 +353,92 @@ export function worthTable(o = {}) {
   return Object.fromEntries((o.levels || ['3']).map(lv => [lv, Object.assign({ angles }, Object.fromEntries(['him', 'me'].map(by => [by, Object.fromEntries(WORTH_PUNCHES.map(p => [p, angles.map(be => worth(p, by, be, { level: lv }))]))])))]));
 }
 
+/* ---- the Tyson shift, frame by frame (docs/shift-rework-plan.md §3.3, §9): a card fought as the catalogue fights it, from
+   the press until he is back in his stance. -> [{ t, beta, d, feet: { L: [x, y, down], R }, apart, leg: { L, R }, out, hips,
+   head, error, held, events }]: beta and d his centre round the other man where he is now, from the line he faced him on as
+   it started; feet in that line's frame (x round to his lead hand, y ahead of him); leg: metres hip to ankle; out: cm his
+   centre of mass is outside his feet (src/audit.mjs outsideSupport) */
+export function shiftFrames(entry) {
+  const bout = freshBout(entry),
+    [a, b] = bout.fighters,
+    loop = Math.round(entry.loop / DT),
+    out = [];
+  let s0 = null;
+  for (let tick = 0; tick < loop; tick++) {
+    const n = bout.events.length;
+    step(bout, drive(entry, bout, tick * DT, DT), DT);
+    b.hp = 1000;
+    a.hp = Math.max(a.hp, 50);
+    const evs = bout.events.slice(n);
+    if (!s0 && a.shift) s0 = { fa: a.shift.fa, right: a.shift.right, at: a.shift.at };
+    if (!s0) continue;
+    if (!a.shift && out.length && !out[out.length - 1].shift) break;
+    const m = audited(a),
+      O = [b.x, b.z],
+      fr = p => {
+        const d = [p[0] - O[0], p[2] - O[1]];
+        return [r3(d[0] * s0.right[0] + d[1] * s0.right[1]), r3(-(d[0] * s0.fa[0] + d[1] * s0.fa[1]))];
+      },
+      [beta, d] = roundOf(s0, O, [a.x, a.z]),
+      foot = S => [...fr(m.at[S + 'ToeBase']), sole(a.pose.at, S) < DOWN],
+      L = foot('Left'),
+      R = foot('Right');
+    out.push({
+      t: r3(bout.t - s0.at),
+      shift: !!a.shift,
+      beta: r1(beta),
+      d: r3(d),
+      feet: { L, R },
+      apart: r3(Math.hypot(L[0] - R[0], L[1] - R[1])),
+      leg: Object.fromEntries(['Left', 'Right'].map(S => [S[0], r3(Math.hypot(...[0, 1, 2].map(k => m.at[S + 'Leg'][k] - m.at[S + 'Foot'][k])))])),
+      out: r1(outsideSupport(m.at, m.com, audited(b).at) * 100),
+      hips: r3(m.at.Hips[1]),
+      head: r3(m.at.head[1]),
+      error: r1(Math.abs(bearingOf(b, a))),
+      held: r1(bearingOf(a, b)),
+      events: evs.filter(e => ['punch', 'hit', 'block', 'whiff', 'graze'].includes(e.type)).map(e => `${e.type} ${e.who} ${e.name}${e.J !== undefined ? ' ' + Math.round(e.J) : ''}${e.zone ? ' ' + e.zone : e.part ? ' ' + e.part : ''}`)
+    });
+  }
+  return out;
+}
+/* ---- the shift against each grade (the plan's §4.4, measured): `lv` shifting at a man of grade `his` 1.0 m off, who stands
+   there (f.stands) and takes the straight on his guard ('block'), or with it down ('bare'), or with it down and up 0.15 s after
+   the press, once it has landed ('hit'). -> the bearing he keeps as ③ comes down, as the body hook gets there and as the
+   uppercut does (null: it never did), how far round he is from the line as ③ comes down, and the seconds past ③ the bearing
+   was past 67.5 and past 22.5 */
+export const WINDOW_STATES = ['hit', 'bare', 'block'];
+export function shiftWindow(lv, his, state) {
+  const base = SHIFTING.find(e => e.id === `shift@${lv}`),
+    at = SHIFT_ROWS.find(r => r.id === 'shift').at,
+    entry = Object.assign({}, base, { hisCover: state === 'block' ? () => true : state === 'hit' ? t => t >= at + 0.15 - 1e-9 : () => false, setup: bt => (base.setup(bt), (bt.fighters[1].skills = { all: his })) }),
+    bout = freshBout(entry),
+    [a, b] = bout.fighters,
+    o = { straight: null, third: null, turned: null, hook: null, upper: null, side: 0, cell: 0 };
+  let three = false;
+  for (let tick = 0; tick < Math.round(entry.loop / DT); tick++) {
+    const n = bout.events.length,
+      was = bout.t;
+    step(bout, drive(entry, bout, tick * DT, DT), DT);
+    b.hp = 1000;
+    a.hp = Math.max(a.hp, 50);
+    const held = bearingOf(a, b),
+      dt = bout.t - was;
+    for (const e of bout.events.slice(n))
+      if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type)) {
+        if (e.name === 'cross' && !o.straight) o.straight = `${e.type} ${Math.round(e.J ?? 0)}`;
+        if (e.name === 'shiftHook' && o.hook === null) (o.hook = r1(held)), (o.hookBy = `${e.type} ${Math.round(e.J ?? 0)} ${e.zone || e.part || ''}`);
+        if (e.name === 'upperIn' && o.upper === null) o.upper = r1(held);
+      }
+    if (!three && a.shift && a.shift.moves[2].down) (three = true), (o.third = r1(held)), (o.turned = r1(a.shift.turned));
+    if (three && (a.shift || o.upper === null)) {
+      if (Math.abs(held) > 67.5) o.side += dt;
+      if (Math.abs(held) > 22.5) o.cell += dt;
+    }
+  }
+  return Object.assign(o, { side: r2(o.side), cell: r2(o.cell) });
+}
+export const windowTable = (levels = ['4m', '5m'], his = LEVELS) => Object.fromEntries(levels.map(lv => [lv, Object.fromEntries(WINDOW_STATES.map(st => [st, Object.fromEntries(his.map(h => [h, shiftWindow(lv, h, st)]))]))]));
+
 /* ---- walking round him: every grade, at 1.0 and 1.25 m, the guard down and up */
 export function walk(lv, r, cover) {
   const row = Object.assign({}, ROWS.find(x => x.id === 'walk'), { entry: l => walkRound(l, { r, cover }) }),
@@ -366,6 +478,21 @@ function printWorth(t) {
       console.log('punch     ' + both.angles.map(a => String(a).padStart(7)).join(''));
       for (const [p, row] of Object.entries(both[by])) console.log(p.padEnd(10) + row.map(w => said(w).padStart(7)).join(''));
     }
+}
+function printShift(id, frames) {
+  console.log(`\n${id}: t s   centre (deg, m)   L (x, y)  R (x, y)   apart  leg L/R   out cm  hips  head   my error  his held   events`);
+  for (const f of frames)
+    console.log(
+      `${f.t.toFixed(3).padStart(6)}  ${sign(f.beta).padStart(6)} ${f.d.toFixed(2)}   ${f.feet.L.slice(0, 2).map(x => x.toFixed(2)).join(',').padStart(10)}${f.feet.L[2] ? ' ' : '^'} ${f.feet.R.slice(0, 2).map(x => x.toFixed(2)).join(',').padStart(10)}${f.feet.R[2] ? ' ' : '^'}  ${f.apart.toFixed(2)}  ${f.leg.L.toFixed(3)}/${f.leg.R.toFixed(3)}  ${String(f.out).padStart(5)}  ${f.hips.toFixed(2)}  ${f.head.toFixed(2)}  ${String(f.error).padStart(7)}  ${sign(f.held).padStart(8)}   ${f.events.join(', ')}`
+    );
+  console.log('(feet: ^ off the canvas; x round to the other man\'s lead hand, y ahead of him, in the line he faced him on as it started)');
+}
+function printWindows(t) {
+  for (const [lv, byState] of Object.entries(t)) {
+    console.log(`\n${label(lv)} shifting: the bearing he keeps as ③ comes down / as the body hook gets there / as the uppercut does, seconds past ③ in a side cell (67.5) and in a cell (22.5)`);
+    console.log('state  ' + LEVELS.map(h => label(h).padEnd(26)).join(''));
+    for (const [st, byHis] of Object.entries(byState)) console.log(st.padEnd(7) + Object.values(byHis).map(w => `${w.third ?? '-'}/${w.hook ?? '-'}/${w.upper ?? '-'} ${w.side}/${w.cell}  `.padEnd(26)).join(''));
+  }
 }
 function printWalk(t) {
   console.log('grade  r m   guard  m/s round  deg/s   s a cell  deg a step  his peak  my error');
@@ -414,6 +541,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       refacing = refaceTable(),
       worthOf = worthTable();
     const d = data(moves, refacing, worthOf);
+    // (the shift's path as it was before stage S, frozen once: the catalogue's before-and-after; kept as it is)
+    d.before = BEARING_BEFORE;
     if (json) console.log(JSON.stringify(Object.assign({ walk: walkTable() }, d)));
     else (printMoves(moves), printReface(refacing), printWorth(worthOf));
     if (flag('write')) {
@@ -434,6 +563,13 @@ export const BEARING = ${JSON.stringify(d)};\n`
       );
       console.log('wrote src/bearing.data.mjs');
     }
+  } else if (flag('shift')) {
+    const rows = SHIFTING.filter(e => !opt('only') || opt('only').split(',').includes(e.id));
+    if (json) console.log(JSON.stringify(Object.fromEntries(rows.map(e => [e.id, shiftFrames(e)]))));
+    else for (const e of rows) printShift(e.id, shiftFrames(e));
+  } else if (flag('windows')) {
+    const t = windowTable();
+    json ? console.log(JSON.stringify(t)) : printWindows(t);
   } else if (flag('reface')) {
     const t = refaceTable();
     json ? console.log(JSON.stringify(t)) : printReface(t);
