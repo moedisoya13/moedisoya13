@@ -68,7 +68,7 @@
 | 한 라운드 스파링 | https://claude.ai/artifact/QSaHbvPFewiH2uLYoWD4t1 | v12 | `spar.html`, `src/spar.mjs`, `src/spar/`, `src/mute.mjs` | e18c54d | 2026-11-29 재게시(단계 S 다시 짜기: 시프트 90° · 파도 옆모습 뒷걸음질) |
 | 모션 카탈로그 | https://claude.ai/artifact/GGHUZQ9rFWLoRojwCzaK3N | v47 | `catalog.html`, `src/catalog.mjs` | e18c54d | 2026-11-29 재게시(단계 S 다시 짜기: 시프트 90° · 파도 옆모습 뒷걸음질) |
 | 타격음 오디션 | https://claude.ai/artifact/92ZDBLW3TVC2M3XJ6bwgeQ | v3 | `sfx.html`, `src/sfx.mjs`, `src/mute.mjs` | 95a554b | 2026-11-29 재게시(수정 라운드 3 · N2 · N2b · 카탈로그의 시프트 · 파도 질문까지) |
-| **미결 카탈로그 (새)** | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v7 | `open.html`, `src/open.mjs`, `src/open.data.mjs`, `src/open.clips.mjs`, `src/open.old.mjs`, `src/open.old.data.mjs`, `docs/ref/open/` | (11-30 인계 커밋) | 2026-11-30 v7: 멈춘 작업의 질문 8장과 빌드 비교 영상 16개(`tools/opensheets.mjs`), 11-29 채팅 답, 파기 후보 넷 |
+| **미결 카탈로그 (새)** | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v7 | `open.html`, `src/open.mjs`, `src/open.data.mjs`, `src/open.clips.mjs`, `src/open.old.mjs`, `src/open.old.data.mjs`, `docs/ref/open/` | c34fa3e (페이지의 "빌드 c34fa3e+": 인계 커밋 e0e22a6 직전의 작업 트리, 그 사이 바뀐 것은 문서 둘뿐) | 2026-11-30 v7: 멈춘 작업의 질문 8장과 빌드 비교 영상 16개(`tools/opensheets.mjs`), 11-29 채팅 답, 파기 후보 넷 |
 | 미결 카탈로그 (옛) | https://claude.ai/artifact/UEM19aKseUxnixVYkrnAzd | v36 | (파일은 11-28에 지움) | 54592a0 | 파기 승인됨(`del-art-pending-old`). 11-28에 읽으면 404이고 아티팩트 목록에 없음: 지울 것 없음 |
 | 타격 이펙트 시안 | https://claude.ai/artifact/5tZd5Xyp7iiRxCuftpNwL6 | v9 (11-24) | `fxlab.html`, `src/fxlab.mjs` | 37fb302 | 파기 승인됨(`del-art-fxlab`). 11-28에 읽으면 404이고 목록에 없음: 지울 것 없음(파일은 둠) |
 

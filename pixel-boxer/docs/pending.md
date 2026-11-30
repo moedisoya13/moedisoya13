@@ -1206,3 +1206,16 @@ V로 넘기는 것(점검이 잰 것): **대본 밖의 쓰러짐은 이 고침 �
 - 11-29의 세 작업(SS2 · SW3 · SR)은 주간 한도로 멈춤 → 패치 · 보고서 · 지시서를 `docs/wip-2026-11-30/`에 보존(917a247), 합치지 않음. `handoff.md` §12.
 - 미결 카탈로그 v7: 새 묶음 "멈춘 작업에서 나온 것" 8장(`wip-wave-near` `wip-wave-count` `wip-shift-upper` `wip-roll-count` `pinned-turn` `leap-values` `late-rise-prone` `wave-liver`), 빌드 비교 영상 여섯 그룹 16개(`shift-top` · `shift-side` · `wave-top` · `wave-side`: 다시 짜기 전 / 지금 / 다듬는 중, `roll`: 지금 / 다듬는 중, `leap`: N2 / 지금; 모두 193×186, 새 도구 `tools/opensheets.mjs`), 11-29 채팅으로 답한 `wave-read`(옆모습) · `wave-other-side`(방향 고정)를 정해진 것으로, 파기 후보 넷(`del-session-1130` `del-ref-open-done` `del-input-mjs` `del-wip-patches`). npm test 609/609.
 - `handoff.md`를 다시 씀: §1.1 수, §2 규칙 더함(도구는 Opus, 사용량 한도, 같은 너비의 비교 영상, 컨테이너 재시작), §5 미결, §7 파기 표, §8 시작 순서와 개시 프롬프트, §12 멈춘 작업. 새 세션 제목(제안): "프로 복서 · 단계 S 다듬기부터".
+
+
+## 새 세션이 이어받음: 확인한 상태 (2026-12-01 UTC, 세션 `session_01Juyi5HKJwRxxNvDSUtamBC`, 제목 "프로 복서 · 단계 S 다듬기부터")
+
+- **브랜치 · HEAD**: `claude/vibrant-ritchie-xornhd`, 받은 HEAD `e0e22a6`(인계 커밋), 작업 트리 깨끗함, stash 없음. 이 세션에 지정된 브랜치(`…-46246b`)는 쓰지 않음(사용자의 개시 프롬프트).
+- **npm test**: **608/609**(11분 7초). 떨어진 하나는 `tests/records.test.mjs`의 "every published artifact has its current version and that version's commit in the publishing record": `handoff.md` §3의 미결 카탈로그 (새) 줄에 게시 커밋 대신 "(11-30 인계 커밋)"이라는 글이 있었음(인계 커밋에서 생긴 문서의 빈칸; 코드 · 동작은 아님). 그 칸을 페이지가 보여 주는 빌드 `c34fa3e`로 채움 → 그 시험 파일만 다시 돌려 통과. 시험은 고치지 않음. (첫 실행은 조정자가 제한 시간을 10분으로 잡아 중간에 끊겨 다시 돌림.)
+- **아티팩트**(페이지의 "빌드"와 갱신 날짜로 대조; 도구는 판 번호를 보여 주지 않음): 미결 카탈로그 `c34fa3e+` 11-30(v7), 스파링 `e18c54d` 11-29(v12), 모션 카탈로그 `e18c54d` 11-29(v47), 오디션 `95a554b` 11-29(v3) — `handoff.md` §3과 같음. `docs/artifact-history.md`에 11-29~30의 현행 판 표를 더함(그 사이 판들은 적혀 있지 않았음).
+- **지켜보기**: 미결 카탈로그(HybxKJu7…)에 등록함("제출"과 재게시가 이 세션을 깨움).
+- **받은 답**: `picks/open` version 357, 마지막 답 2026-11-28 21:54 UTC(둘째 제출) — **v7(11-30) 이후의 새 답 없음**. 열린 카드 8 + 4 + 2 + 파기 4 + 자유 메모는 모두 답 없음. 모션 카탈로그 메모 27건 그대로(새 메모 없음).
+- **멈춘 작업**: `docs/wip-2026-11-30/`의 `SS2` · `SW3` · `SR` 패치는 각각 지금 HEAD에 `git apply --check`로 깨끗이 얹힘(하나씩; 셋을 겹쳐 얹는 것은 §12대로 차례로).
+- **한도**: 주간 한도 "허용" 상태, 다음 초기화 2026-12-07 23:00 UTC.
+- **파기**: 승인받은 것 없음 → 아무것도 지우지 않음.
+- 다음: 미결 브리핑 → 자체 점검(에이전트 10, Opus · high) **제안** → 사용자 승인 뒤에 띄움.

@@ -24,5 +24,16 @@
 | 타격음 오디션 | https://claude.ai/artifact/92ZDBLW3TVC2M3XJ6bwgeQ | v2 | 4 (`--since 85417ad`): 소리 · 음소거 단추 |
 | 미결 카탈로그 (새) | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v5 | 95 (`--since e6f0bb4`, 지운 것 null 포함): 11-28 답을 "정해진 것"으로, 새 카드(수정 라운드에서 나온 것), 옛 파일 이름 바뀜 |
 
+## 2026-11-29 ~ 30의 현행 판 (2026-12-01에 새 세션이 페이지의 "빌드" 표시로 확인해 적음)
+
+그 사이의 판(스파링 v9~v11, 모션 카탈로그 v45~v46, 미결 카탈로그 v6)은 이 문서에 적히지 않았다: 판 번호는 `docs/handoff.md` §3의 것이고, 도구는 번호를 보여 주지 않아 게시 커밋과 갱신 날짜로만 대조했다.
+
+| 이름 | 주소 | 현행 | 페이지의 빌드 | 갱신 |
+|---|---|---|---|---|
+| 한 라운드 스파링 | https://claude.ai/artifact/QSaHbvPFewiH2uLYoWD4t1 | v12 | e18c54d | 2026-11-29 |
+| 모션 카탈로그 | https://claude.ai/artifact/GGHUZQ9rFWLoRojwCzaK3N | v47 | e18c54d | 2026-11-29 |
+| 타격음 오디션 | https://claude.ai/artifact/92ZDBLW3TVC2M3XJ6bwgeQ | v3 | 95a554b | 2026-11-29 |
+| 미결 카탈로그 (새) | https://claude.ai/artifact/HybxKJu7LtBsGHs7M1rYpz | v7 | c34fa3e+ | 2026-11-30 |
+
 아티팩트 목록 전체는 새 세션에서 `Artifact` 도구의 `list`로 확인한다(이 밖에 땀 시안 등 이전 게시본이 있을 수 있다).
 
