@@ -1,0 +1,334 @@
+<title>BB 미결 카탈로그 · H2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* layout: one reading column of decision cards grouped by area, a sticky submit bar at the bottom.
+   Single dark look on purpose: it matches the game page it decides about (clay figure on a night grey). */
+:root {
+  color-scheme: dark;
+  --bg: #13131c;
+  --panel: #1b1b26;
+  --panel-2: #232331;
+  --line: #2f2f40;
+  --text: #ecebe8;
+  --muted: #a5a3ad;
+  --clay: #dc9a5c;
+  --clay-ink: #1a1208;
+  --ok: #7fc49a;
+  --warn: #e2b55c;
+  --bad: #e07a6e;
+  --focus: #ffd08a;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+html, body { background: var(--bg); color: var(--text); }
+body { font: 15px/1.6 var(--sans); }
+*, *::before, *::after { box-sizing: border-box; }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 120px; }
+header.top { display: grid; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; color: var(--clay); text-transform: uppercase; }
+h1 { font-size: 26px; line-height: 1.25; margin: 0; text-wrap: balance; font-weight: 700; }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 12px/1.5 var(--mono); color: var(--muted); }
+.meta b { color: var(--text); font-weight: 500; }
+.meta a { color: var(--clay); }
+.progress { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--clay); transition: width 160ms ease-out; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+nav.toc a { font-size: 13px; color: var(--text); text-decoration: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+nav.toc a:hover { border-color: var(--clay); }
+section.group { margin-top: 34px; display: grid; gap: 14px; }
+section.group > h2 { font-size: 18px; margin: 0; display: flex; align-items: baseline; gap: 10px; }
+section.group > h2 small { font: 500 12px var(--mono); color: var(--muted); }
+section.group > p { margin: -6px 0 0; color: var(--muted); font-size: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.card.answered { border-color: #4a3a2a; }
+.card .head { display: flex; gap: 10px; align-items: flex-start; }
+.id { flex: none; font: 500 12px/1 var(--mono); color: var(--clay-ink); background: var(--clay); border-radius: 4px; padding: 5px 6px; margin-top: 2px; }
+.card h3 { font-size: 16px; line-height: 1.4; margin: 0; font-weight: 700; text-wrap: balance; }
+.card .why { margin: 0; color: var(--muted); font-size: 14px; }
+.card .why b { color: var(--text); font-weight: 500; }
+.media { display: grid; gap: 6px; margin: 0; }
+.media img { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 6px; background: #0d0d14; image-rendering: pixelated; }
+.media figcaption { font-size: 12.5px; color: var(--muted); }
+.opts { display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; text-align: left; width: 100%;
+       background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+       font: inherit; font-size: 14px; cursor: pointer; }
+.opt:hover { border-color: #565670; }
+.opt:focus-visible, textarea:focus-visible, .submit:focus-visible, nav.toc a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.opt .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #6a6a80; margin-top: 3px; }
+.opt[aria-pressed="true"] { border-color: var(--clay); background: #2b2419; }
+.opt[aria-pressed="true"] .dot { border-color: var(--clay); background: radial-gradient(circle, var(--clay) 45%, transparent 50%); }
+.opt .lab { display: grid; gap: 2px; min-width: 0; }
+.opt .lab span { color: var(--muted); font-size: 13px; }
+.rec { font: 500 11px/1 var(--mono); color: var(--clay); margin-left: 6px; letter-spacing: 0.04em; }
+textarea { width: 100%; min-height: 40px; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; }
+textarea::placeholder { color: #75737e; }
+.decided { margin: 0; font-size: 13px; color: var(--muted); }
+.decided ul { margin: 6px 0 0; padding-left: 18px; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: rgba(19, 19, 28, 0.94); border-top: 1px solid var(--line);
+        padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+        padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.foot .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.foot .state { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+.foot .state b { color: var(--text); font-weight: 500; }
+.foot .state.ok b { color: var(--ok); } .foot .state.err b { color: var(--bad); }
+.submit { flex: none; border: 0; border-radius: 8px; padding: 11px 18px; background: var(--clay); color: var(--clay-ink); font: 700 15px var(--sans); cursor: pointer; }
+.submit[disabled] { opacity: 0.5; cursor: default; }
+.note-legal { font-size: 12.5px; color: var(--muted); margin-top: 28px; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">인계 H2 · 2026-11-30</div>
+    <h1>BB 미결 카탈로그</h1>
+    <p class="lede">「BB 필드 테스트」를 새 세션으로 넘기기 전에 정할 것들입니다. 항목마다 하나를 고르고, 필요하면 메모를 남긴 뒤 아래 <b>응답 제출</b>을 누르세요. 고르는 즉시 임시 저장되고, 제출하면 새 세션이 그대로 읽어 갑니다.</p>
+    <div class="meta">
+      <span>브랜치 <b>claude/affectionate-cray-hqislz</b></span>
+      <span>코드 <b>1ff55e6</b></span>
+      <span>게임 페이지 <b>4번째 버전</b> · <a href="https://claude.ai/artifact/Md4Q7ddBch5zQZduezkmPs" target="_blank" rel="noopener">BB 필드 테스트</a></span>
+      <span>테스트 <b>273 passed</b></span>
+    </div>
+    <div class="progress"><span id="count">0 / 0 응답</span><div class="bar" aria-hidden="true"><i id="fill"></i></div></div>
+    <nav class="toc" aria-label="분류">
+      <a href="#g-R">반응성</a><a href="#g-M">동작</a><a href="#g-V">화면·밀도</a><a href="#g-P">파쿠르</a><a href="#g-O">운영</a><a href="#g-D">파기 승인</a>
+    </nav>
+  </header>
+  <main id="groups"></main>
+  <p class="decided" id="decided"></p>
+  <p class="note-legal">비교 애니메이션은 같은 장면, 같은 입력, 같은 너비로 찍었습니다. iPhone 화면은 Chromium에서 흉내 낸 것이며 실제 기기 결과와 다를 수 있습니다.</p>
+</div>
+
+<div class="foot">
+  <div class="in">
+    <div class="state" id="state">불러오는 중…</div>
+    <button class="submit" id="submit" type="button" disabled>응답 제출</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  // ---------------------------------------------------------------- the catalogue (ids match docs/HANDOFF.md §6, §7)
+  const GROUPS = [
+    { key: "R", title: "반응성", sub: "스틱·키를 눌렀을 때 얼마나 빨리 따라오는가", items: [
+      { id: "R1", title: "출발 반응이 느려졌습니다", why: "사람처럼 체중을 옮긴 뒤 첫발을 내딛는 새 출발 동작 때문에, D를 누른 뒤 <b>몸이 1픽셀 움직이기까지 0.15초 → 0.37초</b>, <b>걷기 80% 속도까지 0.18초 → 0.37초</b>가 되었습니다(아래 영상 그대로 프레임 단위 측정, 데스크톱). 처음 0.23초 동안은 몸이 6mm 뒤로 물러납니다. 자연스러움과 즉답성이 부딪친 곳입니다.",
+        media: { src: "media/c5_start.gif", cap: "같은 입력(D 누름)에서 출발 — 왼쪽 이전(×3), 오른쪽 현재(×2). 칸 위 숫자는 누른 뒤 지난 시간" },
+        opts: [ ["a", "짧은 출발 클립 추가", "누르면 곧장 한 발을 내딛는 빠른 버전. 오래 누르면 지금의 자연스러운 출발. 스프라이트 렌더 추가(추정 10~15분)", true],
+                ["b", "출발 클립 앞부분을 빠르게 재생", "렌더 없이 페이지만 고침. 체중 이동이 빨라 보여 살짝 부자연스러울 수 있음"],
+                ["c", "지금 그대로", "자연스러움 우선"] ] },
+      { id: "R2", title: "스틱을 떼고 완전히 서기까지 약 0.9~1.2초", why: "지금은 걸음 주기의 정해진 지점까지 간 뒤 멈춤 동작이 나옵니다. 달리다 떼면 <b>1.2초 동안 2.4m를 더 가서</b> 섭니다(측정). 멈춤 전용 급정지 클립을 넣으면 <b>약 0.45초</b>로 줄어들 것으로 추정합니다.",
+        media: { src: "media/c6_stop.gif", cap: "현재: 달리다 손을 뗀 뒤 서기까지. 칸 위 숫자는 뗀 뒤 지난 시간" },
+        opts: [ ["a", "멈춤용 급정지 클립 추가", "걷기 4곳·달리기 8곳에서 들어가는 짧은 멈춤. 약 1,900프레임 렌더(×2라 추정 15~20분)", true],
+                ["b", "지금 그대로", ""] ] },
+      { id: "R3", title: "걷기↔달리기 바꾸는 데 평균 0.6~0.9초", why: "전환 동작이 걸음 주기의 반 바퀴마다만 시작됩니다. 진입점을 ¼ 주기마다 두면 평균 약 0.45초로 줄어들 것으로 추정합니다.",
+        opts: [ ["a", "전환 진입점을 ¼ 주기마다", "약 1,300프레임 추가 렌더", true], ["b", "지금 그대로", ""] ] },
+      { id: "R4", title: "크게 돌 때 제자리 회전이 딱딱합니다", why: "지금은 45° 방향 그림을 빠르게 넘겨서 돌립니다. 90°·180° 전용 회전 동작을 넣으면 보기가 나아지지만, 숫자상 반응 시간은 거의 같습니다.",
+        opts: [ ["a", "90°·180° 회전 클립 추가", "약 1,500프레임"], ["b", "보류", "반응성(R1·R2) 먼저", true] ] },
+      { id: "R5", title: "통합 때 느슨하게 바꾼 느린 테스트 기준 3개", why: "새 걷기·달리기 때문에 기준을 넘자, 통합 agent가 원인을 고치지 않고 기준을 완화했습니다(전환 각도 13→14°, 걷다 J 0.45→0.6초, 서서 달리기 0.6→0.9초).",
+        opts: [ ["a", "원인을 고친 뒤 원래 기준으로", "R1·R3 작업과 함께", true], ["b", "완화한 채 유지", ""] ] },
+    ] },
+    { key: "M", title: "동작", sub: "걷기·달리기·원투가 자연스러운가", items: [
+      { id: "M1", title: "걷기·달리기의 남은 어색함", why: "관절 곡선은 사람 기준 범위 안에 대부분 들어왔습니다. 다만 착지 직후 무릎 굽힘, 발끝 1cm 처짐 같은 부분이 남았고, agent는 <b>계산으로 만드는 동작이 한계에 가깝다</b>고 판단했습니다. 옆에서 3~5m 떨어져 찍은 짧은 휴대폰 영상(걷기·달리기 몇 걸음)이 있으면 실제 동작으로 옮겨 올 수 있습니다.",
+        media: { src: "media/c3_walk.gif", cap: "걷기 — 왼쪽 이전, 오른쪽 현재 (×2 크기 확대)" },
+        media2: { src: "media/c4_run.gif", cap: "달리기 — 왼쪽 이전, 오른쪽 현재" },
+        opts: [ ["a", "영상을 찍어 올리겠습니다", "새 세션에서 첨부. 모캡으로 옮긴 뒤 비교"], ["b", "지금 상태로 진행", "필요하면 나중에 영상", true] ] },
+      { id: "M2", title: "달리기에서 팔뚝이 가끔 앞을 똑바로 가리켜 잽처럼 보임", why: "벙어리장갑 손이 커서 더 그렇게 읽힙니다.",
+        opts: [ ["a", "팔 궤적 수정", "앞으로 갈 때 팔꿈치를 더 굽힘", true], ["b", "유지", ""] ] },
+      { id: "M3", title: "달리기 위아래 출렁임이 작음 (2.9cm, 사람 5~9cm)", why: "작은 화면에서는 '미끄러지듯 달린다'로 보일 수 있습니다.",
+        opts: [ ["a", "출렁임 키우기", "발이 닿는 순간 무릎 흡수를 조금 깊게", true], ["b", "유지", ""] ] },
+      { id: "M4", title: "원투를 옮겨 오면서 생긴 튐", why: "카탈로그 원본에는 없고 BB로 옮기는 과정에서 생긴 것입니다: 손 회전이 툭 튀는 프레임, 잽의 어깨 비틀림이 절반으로 줄어듦, 정강이 튐.",
+        media: { src: "media/c7_onetwo.gif", cap: "현재: 달리다 J → 급정지 원투 → 원투 연타" },
+        opts: [ ["a", "수정", "가져오기 단계에서 고침. 원투 클립과 그 스프라이트만 다시", true], ["b", "유지", ""] ] },
+      { id: "M5", title: "급정지 원투에서 한 프레임 앞으로 쏠림 (최대 8.7cm)", why: "잽 발이 섞여 들어오는 순간 몸 위치가 한 번에 많이 움직입니다.",
+        opts: [ ["a", "수정", "", true], ["b", "유지", ""] ] },
+    ] },
+    { key: "V", title: "화면·밀도", sub: "픽셀 크기와 iPhone 화면", items: [
+      { id: "V1", title: "×2 밀도 확정", why: "×2(BB 약 32px)로 낮추면서 용량이 10.3MB → 5.8MB, 휴대폰 메모리와 로딩이 약 절반이 되었습니다. 파쿠르를 넣을 여유도 커졌습니다.",
+        media: { src: "media/c1_density.gif", cap: "iPhone 15 세로, 같은 장면 — 왼쪽 ×3(48px), 오른쪽 ×2(32px)" },
+        opts: [ ["a", "×2 확정", "", true], ["b", "×3으로 돌아가기", "용량·메모리 두 배, 파쿠르 여유 작음"] ] },
+      { id: "V2", title: "iPhone 배율: 아트 픽셀 1개를 화면 픽셀 4개로 vs 5개로", why: "4개면 BB 43pt, 보이는 맵 폭 약 11.8m. 5개면 BB 53pt로 크고 또렷하지만 맵이 9.5m 폭만 보입니다.",
+        media: { src: "media/c2_zoom.gif", cap: "iPhone 15 세로, 게임 화면 전체 — 왼쪽 4배, 오른쪽 5배" },
+        opts: [ ["a", "4배 (넓게 보기)", "", true], ["b", "5배 (크게 보기)", ""] ] },
+      { id: "V3", title: "데스크톱 좁은 창(폭 1050px 미만)에서 BB가 32px로 작아짐", why: "넓은 창에서는 96px로 보입니다. 창 폭에 따라 배율이 한 단계 바뀌는 경계 때문입니다.",
+        opts: [ ["a", "배율 규칙 보정", "", true], ["b", "유지", "주로 휴대폰으로 볼 때"] ] },
+      { id: "V4", title: "맵 다듬기", why: "고원 아래 가장자리 1px 들쭉날쭉, 경사면 위 격자선이 점선처럼 끊김, 연못 북쪽 둑의 그림자 줄무늬.",
+        opts: [ ["a", "다듬기", "맵만 다시 굽기(약 6분)"], ["b", "보류", "그레이박스라 우선순위 낮음", true] ] },
+      { id: "V5", title: "실제 iPhone에서 확인", why: "말씀하신 '화면 잘림'은 여기서 재현하지 못했습니다. 안전 영역 여백이 두 번 들어가던 문제는 고쳤습니다. 지금 버전에서 잘리면 스크린샷이 가장 빠른 단서입니다.",
+        opts: [ ["a", "스크린샷을 올리겠습니다", "기종도 함께"], ["b", "지금은 잘 보입니다", "", true], ["c", "생략", ""] ] },
+    ] },
+    { key: "P", title: "파쿠르", sub: "설계 완료(docs/parkour/SPEC.md) · 구현 전", items: [
+      { id: "P1", title: "다음 큰 작업 순서", why: "파쿠르 동작은 걷기·달리기에서 이어지므로, 출발·멈춤 반응성을 먼저 정리하면 파쿠르 진입도 같이 좋아집니다.",
+        opts: [ ["a", "반응성(R1·R2) 먼저, 그다음 파쿠르", "", true], ["b", "파쿠르 먼저", ""], ["c", "동시에(파일을 나눠 agent 둘)", "합칠 때 충돌 위험"] ] },
+      { id: "P2", title: "파쿠르를 시험할 맵", why: "설계서는 높이별 시험용 코스를 별도 맵으로 두고(기준 바로 아래·위 높이 포함), 기존 맵에는 길 위 0.65m 울타리와 2.4m 망루만 더하자고 제안합니다.",
+        opts: [ ["a", "별도 테스트 코스 + 기존 맵 추가물", "", true], ["b", "테스트 코스만", ""], ["c", "기존 맵에만", ""] ] },
+      { id: "P3", title: "BB의 점프 높이 가정", why: "리그로는 잴 수 없어 일반 성인 기준으로 <b>제자리 0.40m, 달리며 0.50m</b>로 가정했습니다. 이 값이 매달려 오르기 가능한 최대 높이(2.4m)를 정합니다.",
+        opts: [ ["a", "그대로", "", true], ["b", "더 높게 (게임답게)", "메모에 원하는 높이"], ["c", "더 낮게 (현실적으로)", ""] ] },
+    ] },
+    { key: "O", title: "운영", sub: "세션·스킬·브랜치", items: [
+      { id: "O1", title: "새 세션 시작 점검 (Opus high)", why: "읽기 전용 agent가 버그와 게임성을 10가지 관점으로 봅니다: 상태 기계, 조작감, 합성·가림, iPhone, 동작, 전환, 게임성, 빌드, 테스트, 문서.",
+        opts: [ ["a", "10회", "", true], ["b", "5회 (버그 위주)", ""], ["c", "생략", ""] ] },
+      { id: "O2", title: "스킬 zip 다시 올리기", why: "quad-gaussian-model 스킬이 여러 번 갱신되었습니다. zip은 git 밖이라 새 세션에서 만들어 드립니다. claude.ai 설정 → Skills에 올리면 됩니다.",
+        opts: [ ["a", "새 세션에서 zip 받은 뒤 올림", "", true], ["b", "이미 올렸습니다", ""] ] },
+      { id: "O3", title: "니케 시기 미결 28건", why: "이전 카탈로그(니케 미결 카탈로그)가 지금은 열리지 않고 응답 기록도 읽을 수 없습니다. 니케 작업은 BB 작업에 밀려 멈춘 상태입니다.",
+        opts: [ ["a", "다시 정리해서 묻기", ""], ["b", "보류", "BB 우선", true], ["c", "폐기", ""] ] },
+      { id: "O4", title: "작업 브랜치를 master로", why: "모든 작업이 claude/affectionate-cray-hqislz에만 있고 master에는 없습니다.",
+        opts: [ ["a", "브랜치 유지", "", true], ["b", "PR 만들기", "새 세션에서 요청 시"] ] },
+    ] },
+    { key: "D", title: "파기 승인", sub: "승인한 것만, 새 세션에서 지웁니다", items: [
+      { id: "D1", title: "out/의 시험 폴더 (약 560MB)", why: "채택본(play6, map_45x2, bb2, onetwo4)을 뺀 이전 맵·빌드·렌더. 새 컨테이너에는 애초에 없으므로 이전 세션 컨테이너에서만 의미가 있습니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", ""] ] },
+      { id: "D2", title: "×3 맵 bake (out/map_45x3, 107MB)", why: "V1에서 ×2를 확정하면 쓰지 않습니다.",
+        opts: [ ["a", "승인 (V1이 ×2일 때)", "", true], ["b", "보류", ""] ] },
+      { id: "D3", title: "scratchpad 두 곳 (시험 렌더, 측정 스크립트, agent 중간 결과)", why: "필요한 설계서·그래프·원본 추출본은 repo로 옮겼습니다(확인). 세션이 끝나면 함께 사라집니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", ""] ] },
+      { id: "D4", title: "로컬 브랜치 3개와 worktree 폴더", why: "play5c-iphone-touch, worktree-agent-a6be…, worktree-agent-aecaea… — 모두 현재 브랜치에 병합된 것을 확인했습니다. 원격에는 없습니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", ""] ] },
+      { id: "D5", title: "원격 브랜치 claude/vibrant-dijkstra-2srtrd (니케 시기)", why: "현재 브랜치에 이미 포함된 것을 확인했습니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", "니케 작업 표시로 남김"] ] },
+      { id: "D6", title: "artifact 「병사 모션 뷰어」", why: "초기 동작 뷰어입니다. 지금은 「BB 필드 테스트」가 같은 역할을 합니다. 지우면 링크가 영구히 끊깁니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", ""] ] },
+      { id: "D7", title: "이 세션 보관(archive)", why: "새 세션이 인계 문서와 이 카탈로그를 읽은 것을 확인한 뒤에 보관합니다. 보관하면 읽기 전용이 됩니다.",
+        opts: [ ["a", "승인", "", true], ["b", "보류", ""] ] },
+      { id: "D8", title: "니케 시기 옛 이미지 2장 (docs/images)", why: "nike_soft_vs_app.png, nike_side.png — README가 쓰는지 확인한 뒤 지웁니다.",
+        opts: [ ["a", "승인", ""], ["b", "보류", "O3과 같이", true] ] },
+    ] },
+  ];
+  const DECIDED = ["파쿠르는 자동 발동(걸어서 다가가면 조심스럽게, 달려서 다가가면 역동적으로)",
+                   "오르기·뛰어넘기는 규격 높이에서만, 낙하는 어떤 높이든(걷기 2.2m, 달리기 1.8m까지)",
+                   "파쿠르 2단계까지, 용량 약 17MB까지 허용", "손목 범위 '사람 수준', 맵 카메라 45°"];
+
+  // ---------------------------------------------------------------- render (static text from the list above only)
+  const $ = (id) => document.getElementById(id);
+  const ALL = GROUPS.flatMap((g) => g.items);
+  const answers = {};                      // id -> {choice, label, note}
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+  function figure(m) {
+    const f = el("figure", "media"), img = el("img");
+    img.src = m.src; img.alt = m.cap; img.loading = "lazy"; img.decoding = "async";
+    f.append(img, el("figcaption", "", m.cap));
+    return f;
+  }
+  for (const g of GROUPS) {
+    const s = el("section", "group"); s.id = "g-" + g.key;
+    s.append(el("h2", "", g.title + " <small>" + g.items.length + "건</small>"), el("p", "", g.sub));
+    for (const it of g.items) {
+      const c = el("article", "card"); c.id = "card-" + it.id;
+      const head = el("div", "head"); head.append(el("span", "id", it.id), el("h3", "", it.title));
+      c.append(head, el("p", "why", it.why));
+      if (it.media) c.append(figure(it.media));
+      if (it.media2) c.append(figure(it.media2));
+      const opts = el("div", "opts"); opts.setAttribute("role", "group"); opts.setAttribute("aria-label", it.id + " 선택지");
+      for (const [k, label, sub, rec] of it.opts) {
+        const b = el("button", "opt"); b.type = "button"; b.dataset.k = k; b.setAttribute("aria-pressed", "false");
+        b.id = "opt-" + it.id + "-" + k;
+        b.innerHTML = '<i class="dot" aria-hidden="true"></i><span class="lab"><b>' + label + (rec ? '<em class="rec">추천</em>' : "") + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</span>";
+        b.addEventListener("click", () => choose(it, k, label));
+        opts.append(b);
+      }
+      const ta = el("textarea"); ta.id = "note-" + it.id; ta.rows = 1; ta.placeholder = "메모 (선택)";
+      ta.addEventListener("input", () => { (answers[it.id] = answers[it.id] || { choice: null, label: null, note: "" }).note = ta.value; changed(); });
+      c.append(opts, ta);
+      s.append(c);
+    }
+    $("groups").append(s);
+  }
+  $("decided").innerHTML = "<b>이미 정한 것</b> (다시 묻지 않음)<ul>" + DECIDED.map((d) => "<li>" + d + "</li>").join("") + "</ul>";
+
+  function paint() {
+    let n = 0;
+    for (const it of ALL) {
+      const a = answers[it.id], card = $("card-" + it.id);
+      const picked = a && a.choice;
+      if (picked) n++;
+      card.classList.toggle("answered", !!picked);
+      card.querySelectorAll(".opt").forEach((b) => b.setAttribute("aria-pressed", String(!!picked && b.dataset.k === a.choice)));
+      const ta = $("note-" + it.id);
+      if (a && document.activeElement !== ta && ta.value !== (a.note || "")) ta.value = a.note || "";
+    }
+    $("count").textContent = n + " / " + ALL.length + " 응답";
+    $("fill").style.width = (100 * n / ALL.length).toFixed(1) + "%";
+  }
+  function choose(it, k, label) {
+    const a = answers[it.id] = answers[it.id] || { choice: null, label: null, note: "" };
+    if (a.choice === k) { a.choice = null; a.label = null; } else { a.choice = k; a.label = label; }
+    paint(); changed();
+  }
+
+  // ---------------------------------------------------------------- saving: a local draft always; the shared record when db is there
+  const DRAFT = "bb-h2-draft";
+  let db = null, dirty = false, saveT = 0, lastSubmitted = null;
+  function setState(cls, html) { const s = $("state"); s.className = "state " + (cls || ""); s.innerHTML = html; }
+  function summary() {
+    const lines = [];
+    for (const g of GROUPS) for (const it of g.items) {
+      const a = answers[it.id];
+      if (a && (a.choice || a.note)) lines.push(it.id + " " + it.title + " → " + (a.label || "(선택 없음)") + (a.note ? " · 메모: " + a.note : ""));
+    }
+    return lines.join("\n");
+  }
+  function clean() {
+    const out = {};
+    for (const it of ALL) { const a = answers[it.id]; if (a && (a.choice || a.note)) out[it.id] = { choice: a.choice || null, label: a.label || null, note: a.note || "" }; }
+    return out;
+  }
+  function changed() {
+    dirty = true;
+    try { localStorage.setItem(DRAFT, JSON.stringify(answers)); } catch (_) {}
+    $("submit").disabled = !db;
+    setState("", db ? "임시 저장됨 · <b>응답 제출</b>을 누르면 새 세션이 읽습니다" : "이 기기에만 임시 저장됨");
+    clearTimeout(saveT);
+    if (db) saveT = setTimeout(() => save(false), 1200);     // the draft reaches the shared record too
+  }
+  async function save(final) {
+    if (!db) return;
+    const now = new Date().toISOString();
+    const doc = { answers: clean(), text: summary(), updatedAt: now, final: !!final, catalog: "H2" };
+    if (final) doc.submittedAt = now;
+    try {
+      await db.doc("responses/current").set(final || !lastSubmitted ? doc : Object.assign(doc, { submittedAt: lastSubmitted }));
+      if (final) {
+        await db.doc("submissions/" + now.replace(/[:.]/g, "-")).set(doc);
+        lastSubmitted = now; dirty = false;
+        setState("ok", "<b>제출됨</b> " + new Date(now).toLocaleString("ko-KR") + " · 고친 뒤 다시 제출해도 됩니다");
+      }
+    } catch (e) {
+      setState("err", "<b>저장하지 못했습니다</b> · 이 기기에는 남아 있습니다. 잠시 뒤 다시 눌러 주세요");
+    }
+  }
+  $("submit").addEventListener("click", () => { clearTimeout(saveT); save(true); });
+
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d) Object.assign(answers, d); } catch (_) {}
+  paint();
+  setState("", "불러오는 중…");
+  (async () => {
+    const timer = setTimeout(() => { if (!db) setState("", "기록 저장소에 닿지 않습니다 · 이 기기에만 임시 저장됩니다"); }, 10000);
+    try {
+      db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+    } catch (_) { db = null; }
+    clearTimeout(timer);
+    if (!db) { setState("", "기록 저장소를 쓸 수 없는 화면입니다 · 이 기기에만 임시 저장됩니다"); return; }
+    try {
+      const snap = await db.doc("responses/current").get();
+      const cur = snap && (snap.data ? snap.data() : snap);
+      if (cur && cur.answers) {
+        for (const [id, a] of Object.entries(cur.answers)) if (!answers[id] || !answers[id].choice) answers[id] = a;
+        lastSubmitted = cur.submittedAt || null;
+        paint();
+      }
+      $("submit").disabled = false;
+      setState(lastSubmitted ? "ok" : "", lastSubmitted ? "<b>제출됨</b> " + new Date(lastSubmitted).toLocaleString("ko-KR") + " · 고친 뒤 다시 제출할 수 있습니다"
+                                                    : "고르면 임시 저장됩니다 · 다 고르면 <b>응답 제출</b>");
+    } catch (_) {
+      $("submit").disabled = false;
+      setState("", "고르면 임시 저장됩니다 · 다 고르면 <b>응답 제출</b>");
+    }
+  })();
+})();
+</script>

@@ -27,7 +27,7 @@
 | 코드 기준 커밋 | `1ff55e6` (×2 빌드). 이 문서를 넣은 인계 커밋은 그 바로 다음 커밋 | `git log --oneline -3` |
 | 테스트 | 273 passed, 6 deselected(느린 테스트). 느린 테스트는 `PLAY_BUILD=out/play6 -m slow`로 6 passed | §5 |
 | 게임 페이지 | 「BB 필드 테스트」 https://claude.ai/artifact/Md4Q7ddBch5zQZduezkmPs · **4번째 버전**(version id `1795867362-79e3`) · 소스 `out/play6` | `Artifact read` |
-| 미결 카탈로그 | 「BB 미결 카탈로그 · H2」. URL은 §6에 적고, 응답은 그 DB에 저장 | `ArtifactData get` |
+| 미결 카탈로그 | 「BB 미결 카탈로그 · H2」 https://claude.ai/artifact/3SjqQBZPDTVxb1ut4m2yuv · 1번째 버전(`1796080908-5dac`) · 소스 `docs/catalog/bb-h2.html`(비교 GIF는 artifact 안에만 있음) | `ArtifactData get` |
 | 스킬 | `.claude/skills/quad-gaussian-model/` (repo 안). zip은 git 밖이라 새로 만들어야 함. H2 zip sha256 앞자리 `691483efc169d892` | §5 |
 | 보존 입력 | `models/bb2/soldier_splats.pt` (sha256 앞자리 `6122afb71e36a097`), `models/clips/onetwo_5m.npz` (`61e13d99241dfdc8`), `onetwo_5a.npz` (`52a2f9cc6a1f4f01`) | `sha256sum` |
 
@@ -127,7 +127,7 @@ cd /home/user/moedisoya13/.claude/skills && mkdir -p ../../skill-zips && zip -qr
 
 ## 6. 미결 사항 (카탈로그와 같은 ID)
 
-**카탈로그**: 「BB 미결 카탈로그 · H2」 — URL: (아래 §6 끝에 기록)
+**카탈로그**: 「BB 미결 카탈로그 · H2」 — https://claude.ai/artifact/3SjqQBZPDTVxb1ut4m2yuv
 
 - **응답 읽는 법**:
   1. `ArtifactData`를 ToolSearch로 로드합니다.
@@ -137,8 +137,8 @@ cd /home/user/moedisoya13/.claude/skills && mkdir -p ../../skill-zips && zip -qr
 
 | ID | 미결 | 선택지(→ 제안) |
 |---|---|---|
-| R1 | 출발 반응이 느려짐(0.02 → 0.17초, 걷기 80% 속도까지 0.23 → 0.5초) | → 짧은 출발 클립 추가 / 출발 클립 앞부분 빠르게 재생 / 유지 |
-| R2 | 스틱을 떼고 서기까지 약 0.9~1.2초 | → 멈춤용 급정지 클립 추가(0.45초 예상) / 유지 |
+| R1 | 출발 반응이 느려짐(D 누른 뒤 1px 이동 0.15 → 0.37초, 걷기 80% 속도 0.18 → 0.37초, 처음 0.23초는 6mm 뒤로 물러남 — 카탈로그 C5 측정) | → 짧은 출발 클립 추가 / 출발 클립 앞부분 빠르게 재생 / 유지 |
+| R2 | 손을 떼고 서기까지 약 0.9~1.2초(달리다 떼면 1.2초에 2.4m 더 감) | → 멈춤용 급정지 클립 추가(0.45초 예상) / 유지 |
 | R3 | 걷기↔달리기 전환 대기(평균 0.6~0.9초) | → 전환 진입점을 ¼ 주기마다 / 유지 |
 | R4 | 크게 돌 때 제자리 회전이 딱딱함 | 90°/180° 회전 클립 추가 / → 보류 |
 | R5 | 통합 때 완화한 느린 테스트 기준 3개 | → 원인 고친 뒤 되돌림 / 완화 유지 |
@@ -253,7 +253,7 @@ cd /home/user/moedisoya13/.claude/skills && mkdir -p ../../skill-zips && zip -qr
 - **스틱**:
   - 180° 반대로 꺾기 83 ms
   - 방향 경계 깜빡임 초당 0.75회
-  - 서 있다가 움직이기 시작 167 ms, 걷기 80% 속도까지 500 ms (R1)
+  - 출발(데스크톱, 카탈로그 C5): 1px 이동 367 ms, 걷기 80% 속도 367 ms (이전 빌드 150/183 ms) (R1)
 - **고원 뒤 가림**: 그려지면 안 되는 위치·방향 조합이 967쌍에서 0쌍으로 줄었습니다.
 - **원투 프레임 끊김**(반복/건너뜀): 48/47회에서 0/0회가 되었습니다.
 
