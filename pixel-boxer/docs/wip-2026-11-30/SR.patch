@@ -1,0 +1,603 @@
+diff --git a/pixel-boxer/docs/shoulder-roll-plan.md b/pixel-boxer/docs/shoulder-roll-plan.md
+new file mode 100644
+index 0000000..1c537c4
+--- /dev/null
++++ b/pixel-boxer/docs/shoulder-roll-plan.md
+@@ -0,0 +1,9 @@
++# 숄더 롤 연속 기획 (2026-11-29, 단계 Q의 일부를 앞당김)
++
++## 0. 사용자 글 (2026-11-29, 그대로)
++
++> 숄더 롤: 숙련이 오를 수록 1회 연속 사용 횟수가 올리갑니다. 내민 어깨를 좌우로(대칭 모션이 아니라 한 어깨를 움직임) 서너 번까지 기울이며 공격을 모두 흘립니다.
++
++앞선 것: 2026-11-22 답 "숄더 롤 연속 4단계 2번 · 5단계 3번: 확인"(`docs/pending.md` "메모 해석에 대한 사용자 답"), 6차 기획 N13(`docs/moves-plan-6.md` §3.2: "어깨를 움직이며 흘리고, 연속 공격 두세 개를 빗나가게"), 5차 기획 §4A.4 · §4A.7(`docs/moves-plan-5.md`), 허리 기획 ㉣(`docs/waist-more-plan.md`), 카드 답 `roll-counter-weak` = 수용.
++
++(측정 표는 아래 §2 · §3 · §6에 채움)
+diff --git a/pixel-boxer/src/anim/animator.mjs b/pixel-boxer/src/anim/animator.mjs
+index 3d2c74c..8a4f87f 100644
+--- a/pixel-boxer/src/anim/animator.mjs
++++ b/pixel-boxer/src/anim/animator.mjs
+@@ -407,8 +407,11 @@ function tauntReach(move, at, size) {
+   return { L: [c.lx, c.ly, c.lz], R: [c.rx, c.ry, c.rz] };
+ }
+ const ROOM_LOOKS = 24;
+-// (a straight rolled off a shoulder: how far its fist goes on, over it, in his own terms: moves.mjs rolled, game/bout.mjs)
+-const ROLLED = [0, 0.03, 0.08];
++/* (a punch rolled off a shoulder: how far its fist goes on, over it, in his own terms: moves.mjs rolled, game/bout.mjs; and,
++   turned off it (the bout says which way: action.rolled.off, square to the way it went and away from his head), `slide`
++   metres that way, on past his head on the outside: docs/shoulder-roll-plan.md) */
++const ROLLED = [0, 0.03, 0.08],
++  ROLLED_OFF = { on: [0, 0.01, 0] };
+ /* (his grade's way of covering up with the cross-arm guard he holds put in its place, for body.mjs coverLow: the same object
+    when they are the same, as they are for the dirty great ones' default) */
+ const LOW_GUARDS = new Map();
+@@ -651,12 +654,19 @@ export function createAnimator(seed) {
+   let later = [];
+   // and of each glove on its own, metres (in his terms, as the hand channels are): a glove that has met a punch
+   const knock = { L: [0, 1, 2].map(() => ({ x: 0, v: 0 })), R: [0, 1, 2].map(() => ({ x: 0, v: 0 })) };
++  // (the upper chest bent over to his right in a shoulder roll, show.mjs: on any trunk he is drawn by, and the hands are held to)
++  const bendOver = spine => {
++    if (Math.abs(rollBend[0]) > 1e-3) spine.Chest = [spine.Chest[0], spine.Chest[1], spine.Chest[2] + rollBend[0]];
++    return spine;
++  };
+   let edge = 0, // a foot rolled onto its inside edge by a blow across him: + the right foot (a blow to his left), - the left
+     leadOut = 1, // how far out a dirty man's lead hand is (put out in the other man's face, unless a punch is coming)
+     showDown = 1, // how far down a show-off's lead hand is let (show.mjs)
+     hung = null, // where it was as the taunt he is in began: { id, from } (a taunt takes it up out of that, and lets it down)
+     hammering = false, // a show-off's rear fist coming down on a punch, his guard put up fresh (show.mjs)
+     shrug = 0, // metres his lead shoulder is shrugged up (the cross-arm guard, the shoulder roll: show.mjs)
++    clavicle = 0, // and degrees its collarbone is swung forward across his chin (the shoulder roll's tilt: show.mjs)
++    rollBend = [0, 0], // and, in the roll, degrees his upper chest is bent over to his right, and metres his rear shoulder is raised to stay put
+     crossHeld = null, // the cross-arm guard he held last frame, if it was up (what a block on its lead forearm sags)
+     hooked = 0, // how far his rear glove has gone back to the ear for a lead hook (the cross-arm guard's)
+     knockRate = 1, // how quickly a knocked glove comes back, times (his guard's grade: a block, or a parry)
+@@ -1541,9 +1551,13 @@ export function createAnimator(seed) {
+         const knees = form.dip > 0 ? 0 : 1,
+           height = ch => (ch === 'hy' || ch === 'lkf' || ch === 'rkf' ? knees : 1),
+           // (of the punch's waist, what his waist turns on its own; his chest turns the rest with itself: his grade's, chain.mjs)
+-          own = chain.own ?? 1;
++          own = chain.own ?? 1,
++          /* (out of a shoulder roll, the roll & counter: the roll turned nothing but his lead shoulder, so the wind-up it has
++             done (loaded) is turned into while the weight comes forward, from where the roll left him, not there at once:
++             skill.mjs ROLL counter, docs/shoulder-roll-plan.md) */
++          wound = action.loaded && action.loaded.rolled && chain.wait > 0 ? smooth(clamp(chain.t / chain.wait, 0, 1)) : 1;
+         for (const ch in move.coil) {
+-          const v = move.coil[ch] * chain.coil.q * (ch === 'lc' || ch === 'le' || ch === 'rc' || ch === 're' || ((ch === 'twist' || ch === 'waist') && move.chain.locked) || (ch === 'yaw' && move.arm === 'swing') ? 1 : chain.shown ?? 1) * height(ch);
++          const v = wound * move.coil[ch] * chain.coil.q * (ch === 'lc' || ch === 'le' || ch === 'rc' || ch === 're' || ((ch === 'twist' || ch === 'waist') && move.chain.locked) || (ch === 'yaw' && move.arm === 'swing') ? 1 : chain.shown ?? 1) * height(ch);
+           // (a man who turns all of a piece winds up all of a piece: what his chest and his waist would add to the wind-up goes
+           // with his hips, all of it, the waist's share his chest would carry as well as the share his waist turns on its own)
+           if ((ch === 'twist' || ch === 'waist') && !form.sep) c.yaw += v;
+@@ -1670,7 +1684,7 @@ export function createAnimator(seed) {
+           const since = chain.t - action.rolled.at;
+           sampleMove(MOVES.rolled, since, c);
+           const on = smooth(since / 0.1) * (chain.phase === 'recover' ? 1 - smooth(chain.since / 0.12) : chain.phase === 'done' ? 0 : 1);
+-          if (on > 0) extra[me] = M.add(extra[me] || [0, 0, 0], M.scale(ROLLED, on));
++          if (on > 0) extra[me] = M.add(extra[me] || [0, 0, 0], M.scale(action.rolled.off ? ROLLED_OFF.on : ROLLED, on));
+         }
+         if (foul) {
+           const n = form.dirty - 1;
+@@ -1796,10 +1810,12 @@ export function createAnimator(seed) {
+          for as long as it lasts even if he holds none (the lead forearm down across him, the rear glove at the chin), and turns
+          him away behind the lead shoulder. */
+       shrug = 0;
++      clavicle = 0;
++      rollBend = [0, 0];
+       let crossK = 0;
+       const shape = xc || (rolling && rolling.shape) || null;
+       {
+-        const r = rolling ? shoulderRoll(c, rolling.roll, rolling.t, rolling.out) : null;
++        const r = rolling ? shoulderRoll(c, rolling.roll, rolling, rolling.out) : null;
+         crossK = shape ? Math.max(xc ? cover : 0, r && !xc ? r.w : 0) : 0;
+         /* (how much it is on its way up, or down, followed, for the way the lead hand goes into it and out: but not a hammer
+            put up fresh, show.mjs crossGuard) */
+@@ -1808,7 +1824,7 @@ export function createAnimator(seed) {
+         crossDown += ((crossK < crossWas - 1e-6 ? 1 : 0) - crossDown) * (1 - Math.exp(-dt * 20));
+         crossWas = crossK;
+         if (crossK > 0.002) shrug += crossGuard(c, shape, crossK, crossUp, crossDown);
+-        if (r) shrug += r.shrug;
++        if (r) (shrug += r.shrug), (clavicle += r.swing), (rollBend = [r.bend, r.rear]);
+         // (a lead hook coming: the rear glove back to the ear, so long after it starts, in 0.04 s, and back as it goes)
+         const want = shape && crossK > 0.5 && view.hook !== null && view.hook !== undefined ? smooth((view.hook - shape.ear) / 0.04) : 0;
+         hooked += (want - hooked) * (want > hooked ? 1 : 1 - Math.exp(-dt * 12));
+@@ -2770,8 +2786,13 @@ export function createAnimator(seed) {
+       /* (and both of them shrugged straight up, a shrug: the sh channel, on top of that on the lead side and mirrored on the
+          rear) */
+       const both = Math.max(0, c.sh);
+-      if (shrug + both > 1e-4) spine.LeftShoulder = [0, -SHRUG.ahead * (shrug / SHRUG.most), (Math.asin(clamp((shrug + both) / SHRUG.arm, 0, 0.9)) * 180) / Math.PI];
+-      if (both > 1e-4) spine.RightShoulder = [0, 0, -(Math.asin(clamp(both / SHRUG.arm, 0, 0.9)) * 180) / Math.PI];
++      /* (and, in a shoulder roll, swung forward across his chin, or back out, about the upright: the tilt, the lead shoulder's
++         alone, show.mjs) */
++      if (shrug + both > 1e-4 || Math.abs(clavicle) > 1e-3) spine.LeftShoulder = [0, -SHRUG.ahead * (Math.max(0, shrug) / SHRUG.most) - clavicle, (Math.asin(clamp((shrug + both) / SHRUG.arm, 0, 0.9)) * 180) / Math.PI];
++      if (both + rollBend[1] > 1e-4 || rollBend[1] < -1e-4) spine.RightShoulder = [0, 0, -(Math.asin(clamp((both + rollBend[1]) / SHRUG.arm, -0.25, 0.9)) * 180) / Math.PI];
++      /* (in a shoulder roll, the upper chest bent over to his right under the lead shoulder, the chin behind it, the rear
++         shoulder raised by its collarbone as far as that drops it: it stays where it was, show.mjs) */
++      bendOver(spine);
+       // (the knees: the hips brought down over the planted feet as far as they say, a foot in the air folded up)
+       /* (what a legend's going bends the knees by is a bend of the leg he stands on: a foot in the air is not folded up by it,
+          legend.mjs) */
+@@ -2811,7 +2832,7 @@ export function createAnimator(seed) {
+       }
+       /* the hands go where the head goes: a guard is held to the face, not to the room (but only so far where a blow throws
+          the head, SNAP: the gloves are on the arms, which are not thrown with it, and are knocked about by it on their own) */
+-      const head = Math.abs(snap.hp) + Math.abs(snap.hw) + Math.abs(snap.hr) > 0.01 ? headOf(hips, trunk(Object.assign({}, c, { hp: c.hp - snap.hp * SNAP, hw: c.hw - snap.hw * SNAP, hr: c.hr - snap.hr * SNAP }), gaze)) : headOf(hips, spine),
++      const head = Math.abs(snap.hp) + Math.abs(snap.hw) + Math.abs(snap.hr) > 0.01 ? headOf(hips, bendOver(trunk(Object.assign({}, c, { hp: c.hp - snap.hp * SNAP, hw: c.hw - snap.hw * SNAP, hr: c.hr - snap.hr * SNAP }), gaze))) : headOf(hips, spine),
+         carried = M.sub(head, REST),
+         hands = {};
+       /* A punch is written to land at a nominal spot in front of the guard. With a head to hit, the hand is carried off
+diff --git a/pixel-boxer/src/anim/show.mjs b/pixel-boxer/src/anim/show.mjs
+index 1a0bfa9..af120a4 100644
+--- a/pixel-boxer/src/anim/show.mjs
++++ b/pixel-boxer/src/anim/show.mjs
+@@ -12,7 +12,8 @@
+                                the lead shoulder is shrugged up. A technique (game/techniques.mjs: crossArm): whoever carries
+                                it from 3 up holds his grade's (skill.mjs: CROSS), and by default the dirty great ones do
+      ear(c, cross, k)          its rear glove taken back to the ear as a lead hook comes (§4A.3)
+-     shoulderRoll(c, roll, t)  the shoulder roll (§4A.4) t seconds after it started; -> { shrug, w, done }
++     shoulderRoll(c, roll, s, out)   the shoulder roll (docs/shoulder-roll-plan.md), the lead shoulder tilted at each punch
++                               of a combination in turn; -> { shrug, swing, w, done }; tiltAt, rollEnd
+      hammer(c, h, t)           the hammering parry (§5.5): the rear fist's stroke t seconds after the guard went up; -> whether
+                                it is coming down now (what the bout judges a parry by)
+      choose(table, when, forced, u)   which trick a press turns into (§5.2), or null: the plain punch
+@@ -103,36 +104,49 @@ export function ear(c, cross, k) {
+   c.rx += cross.to[2] * k;
+ }
+ 
+-/* The shoulder roll, t seconds after it started. roll (skill.mjs: ROLL[grade]): in its first `set` seconds he is laid back
+-   `lean` degrees and bent away to his right `side` (the lead shoulder up, the head away from the punch), sat on the rear leg
+-   (`knee`: [lead, rear] degrees, the lead knee straightened and the rear one bent, the weight going back over the rear foot;
+-   the hips `back` metres back), the chin `chin` degrees down behind the lead shoulder as it is shrugged `shoulder` metres more
+-   into the punch's way, the rear glove tucked in under the chin behind it (`tuck`: [x, z] metres), and a great one's lead
+-   forearm lifted `lift` off his belly; and from `lag` seconds in, over `go`, the chest is turned further away from him, to his
+-   right (the hips `turn[0]` degrees and the chest `turn[1]` more), turning hardest as the punch gets there. Held `hold`, and
+-   unwound over `home`. -> { shrug: metres more the lead shoulder is up, w: how much of the roll there is (0..1), done }. The
+-   bout judges it: a punch that meets the lead shoulder while the chest is turning away is rolled off it (game/bout.mjs).
+-   out: seconds since the roll & counter went out of it (§4A.7; the roll held where it was, t): the roll let go of over
++/* The shoulder roll (docs/shoulder-roll-plan.md), the lead shoulder's alone: s = { t: seconds since it started, tilts: [{ at:
++   seconds into it that a punch was rolled at, kind: tiltOf's }] }. roll (skill.mjs: ROLL[grade]): in its first `set` seconds
++   the lead shoulder is shrugged `shoulder` metres up, the chin `chin` degrees down behind it, the rear glove tucked in under
++   the chin (`tuck`: [x, z] metres) and a great one's lead forearm lifted `lift` off his belly; and for each tilt, `lag`
++   seconds after it, over `go`, the collarbone is swung its kind's `in` degrees forward across the chin (negative: back, out)
++   and the shoulder its `up` metres further up (negative: down), the chin its `chin` degrees further down, held `hold`, and
++   let back over `back`; a tilt that comes while the last is still out takes the shoulder on from wherever it is. Nothing
++   else of him turns, bends or sits: the rear shoulder, the head and the guard stay as they are. Unwound over `home` once
++   the last tilt is back. -> { shrug: metres more the lead shoulder is up, swing: degrees the collarbone is swung forward,
++   w: how much of the roll there is (0..1), done }. The bout judges it: a punch that meets the lead shoulder while it is
++   moving is rolled off it (game/bout.mjs).
++   out: seconds since the roll & counter went out of it (§4A.7; the roll held where it was, s.t): the roll let go of over
+    roll.counter.unwind as the rear hand's wind-up (the punch's own, loaded: moves.mjs hookR) takes over from it, the weight
+    coming forward off the rear leg, and a dirty one going in after it (roll.counter.in, metres, kept while he throws it). */
+-export function shoulderRoll(c, roll, t, out) {
+-  const going = out === undefined || out === null ? 1 : 1 - smooth(out / roll.counter.unwind),
+-    home = smooth((t - roll.lag - roll.go - roll.hold) / roll.home),
+-    turn = smooth((t - roll.lag) / roll.go) * (1 - home) * going,
+-    w = smooth(t / roll.set) * (1 - home) * going;
++// (how far the rear shoulder is out from the middle of the chest, metres: how much it drops for the chest bent over)
++const REAR = 0.21;
++export function tiltAt(roll, tilts, t) {
++  const v = { in: 0, up: 0, bend: 0, chin: 0, tip: 0 };
++  for (const x of tilts) {
++    const to = roll.tilt[x.kind] || null,
++      k = smooth((t - x.at - roll.lag) / roll.go),
++      b = smooth((t - x.at - roll.lag - roll.go - roll.hold) / roll.back);
++    if (k <= 0) continue;
++    for (const key in v) v[key] = v[key] * (1 - k) + ((to && to[key]) || 0) * k * (1 - b);
++  }
++  return v;
++}
++// (seconds into the roll that its last tilt is all the way back)
++export const rollEnd = (roll, tilts) => (tilts.length ? tilts[tilts.length - 1].at : 0) + roll.lag + roll.go + roll.hold + roll.back;
++export function shoulderRoll(c, roll, s, out) {
++  const t = s.t,
++    going = out === undefined || out === null ? 1 : 1 - smooth(out / roll.counter.unwind),
++    home = smooth((t - rollEnd(roll, s.tilts)) / roll.home),
++    w = smooth(t / roll.set) * (1 - home) * going,
++    v = tiltAt(roll, s.tilts, t);
+   if (going < 1 && roll.counter.in) c.hz += roll.counter.in * smooth(out / (roll.counter.wait + 0.1));
+-  c.yaw += roll.turn[0] * turn;
+-  c.twist += roll.turn[1] * turn;
+-  c.lean -= roll.lean * w;
+-  c.side += roll.side * w;
+-  c.lkf += roll.knee[0] * w;
+-  c.rkf += roll.knee[1] * w;
+-  c.hz -= roll.back * w;
+-  c.hp += roll.chin * w;
++  c.hp += (roll.chin + v.chin) * w;
++  c.hr += (roll.tip + v.tip) * w;
+   c.ly += roll.lift * w;
+   c.rx += roll.tuck[0] * w;
+   c.rz += roll.tuck[1] * w;
+-  return { shrug: roll.shoulder * w, w, done: t >= roll.lag + roll.go + roll.hold + roll.home };
++  // (the upper chest bent over to his right, and the rear shoulder kept where it was by its own collarbone: REAR)
++  return { shrug: (roll.shoulder + v.up) * w, swing: v.in * w, bend: v.bend * w, rear: REAR * Math.sin((v.bend * w * Math.PI) / 180), w, done: t >= rollEnd(roll, s.tilts) + roll.home };
+ }
+ 
+ /* The hammering parry: the guard put up fresh is a stroke of the rear fist, its underside brought down on the glove coming in.
+diff --git a/pixel-boxer/src/anim/skill.mjs b/pixel-boxer/src/anim/skill.mjs
+index aab8f92..75f7717 100644
+--- a/pixel-boxer/src/anim/skill.mjs
++++ b/pixel-boxer/src/anim/skill.mjs
+@@ -273,25 +273,39 @@ export const CROSS = {
+   '5m': Object.assign({}, CROSS_5A, { L: [CROSS_5A.L[0], CROSS_5A.L[1] + 0.035, CROSS_5A.L[2], 0], R: CROSS_5A.R, arrive: 0.03, parry: 'meet', hammer: null, head: 0.4 }),
+   '5a': CROSS_5A
+ };
+-/* The shoulder roll (anim/show.mjs: shoulderRoll; docs/moves-plan-5.md §4A.4): at a cross coming at his head, in `set`
+-   seconds he lies back (`lean`), bends away to his right (`side`), sits on his rear leg (`knee`, and the hips `back` metres),
+-   shrugs the lead shoulder `shoulder` metres more into the punch's way and buries the chin behind it, the rear glove tucked
+-   in (`tuck`); and from `lag` seconds in he turns his chest further away (`turn`: [yaw, twist] degrees to his right, over
+-   `go` seconds), so that it is turning hardest as the punch meets the shoulder; held `hold`, and unwound over `home`. A
+-   great one's is the big roll, the lead forearm lifted `lift` metres off his belly as he goes (his left ribs open); a
+-   legend's turns less and quicker, as far as it has to. Only 4 and 5 have it, meaning it (game/techniques.mjs: rollCounter).
+-   (The plan's roll starts as the cross's shoulder fires; here that is about 25 ms before it lands, too late for anything, so
+-   the head has it start four frames or so before, as a slip does.)
++/* The shoulder roll (anim/show.mjs: shoulderRoll; docs/moves-plan-5.md §4A.4, docs/shoulder-roll-plan.md): the guard put up
++   meant as it, at a jab or a cross coming at his head. Only 4 and 5 have it, meaning it (game/techniques.mjs: rollCounter).
++   (The head presses it as the punch's legs drive, a few frames before it lands, as a slip is pressed.)
+    counter: the roll & counter (§4A.7), a power press meant as rollCounter once a punch has been rolled off the shoulder: the
+-   rear hook (right up close, the rear uppercut), the chest turned away behind the shoulder its wind-up, `load` of it done
+-   already (a great one's 0.7, a legend's all of it), and `wait` seconds of the weight coming forward off the rear leg before it
+-   goes (the rear foot onto its ball, the rear elbow up, the arm set): it lands 0.22 s (4) and 0.16 s (5) after the shoulder
+-   met the punch. The roll is let go of over `unwind` seconds as it does, and a dirty one goes in after it `in` metres. */
+-const ROLL_4 = { turn: [-10, -10], set: 0.05, lag: 0.03, go: 0.1, hold: 0.04, home: 0.16, lean: 6, side: -20, knee: [-8, 10], back: 0.02, shoulder: 0.05, chin: 6, lift: 0.06, tuck: [-0.05, -0.06], counter: { load: 0.7, wait: 0.135, unwind: 0.14, in: 0 } };
++   rear hook (right up close, the rear uppercut), `load` of its wind-up done already (a great one's 0.7, a legend's all of
++   it), and `wait` seconds of the weight coming forward off the rear leg before it goes (the rear foot onto its ball, the rear
++   elbow up, the arm set), in which the chest turns away into that wind-up from where the roll left it (anim/animator.mjs:
++   the roll turns nothing but the lead shoulder): it lands 0.22 s (4) and 0.16 s (5) after the shoulder met the punch. The
++   roll is let go of over `unwind` seconds as it does, and a dirty one goes in after it `in` metres. */
++/* (2026-11-29, the user: "숙련이 오를 수록 1회 연속 사용 횟수가 올라갑니다. 내민 어깨를 좌우로(대칭 모션이 아니라 한 어깨를
++   움직임) 서너 번까지 기울이며 공격을 모두 흘립니다"; docs/shoulder-roll-plan.md.) The roll is the lead shoulder's alone, and
++   it goes on: once he is rolling, every punch that comes at his head is met by the lead shoulder tilted toward the line it
++   comes in on, up to `most` of them (a great one two, a legend three or four), and the rear shoulder, his head and his guard
++   stay where they are. In its first `set` seconds the guard takes the cross-arm shape if he holds none, the lead shoulder
++   goes `shoulder` metres up and the chin `chin` degrees down behind it, the rear glove tucked in under the chin (`tuck`), a
++   great one's lead forearm lifted `lift` off his belly (his left ribs open as he rolls). Then, for each punch (tilt[kind]:
++   the punch's kind, by the hand that throws it, game/bout.mjs tiltOf), `lag` seconds after it is seen the collarbone is
++   swung `in` degrees forward across the chin (negative: back and out, toward a rear hook coming round at the lead side) and
++   the shoulder `up` metres further up (negative: down, onto an uppercut coming up under it), the chin `chin` degrees further
++   down, over `go`, held `hold`, and let back over `back` unless the next punch takes it on from where it is (anim/show.mjs).
++   A roll he gets no punch on for `end` seconds after the last he rolled is over: what his head counters at (game/techniques.mjs
++   rollCounter). Each tilt costs `cost` of his breath. Unwound over `home` once the last tilt is back. */
++const TILT_4 = {
++  jab: { in: 0, up: 0.07, bend: 18, chin: 0, tip: -15, lead: 0.01 },
++  straight: { in: 0, up: 0.05, bend: 16, chin: 0, tip: -20, lead: 0.05 },
++  hook: { in: 12, up: -0.02, bend: -10, chin: 0, tip: 10, lead: 0.05 },
++  hookR: { in: -15, up: 0.05, bend: 8, chin: 0, tip: 0, lead: 0.11 },
++  upper: { in: 15, up: 0.05, bend: 8, chin: 0, tip: -15, lead: 0.065 }
++};
++const ROLL_4 = { most: 2, set: 0.05, shoulder: 0.03, chin: 6, tip: 0, lift: 0.06, tuck: [-0.05, -0.06], tilt: TILT_4, lag: 0, go: 0.08, hold: 0.05, back: 0.12, end: 0.22, home: 0.16, cost: 0.02, counter: { load: 0.7, wait: 0.135, unwind: 0.14, in: 0 } };
+ const ROLL_4A = Object.assign({}, ROLL_4, { counter: Object.assign({}, ROLL_4.counter, { in: 0.04 }) });
+-const ROLL_5A = Object.assign({}, ROLL_4, { turn: [-6, -7], go: 0.07, hold: 0.06, side: -18, lift: 0, tuck: [-0.02, -0.06], counter: { load: 1, wait: 0.1, unwind: 0.12, in: 0.06 } });
+-// (a clean legend stands taller in it, his head over his feet: he bends the further away to get his head behind the shoulder)
+-const ROLL_5M = Object.assign({}, ROLL_5A, { side: -22, tuck: [-0.05, -0.06], counter: Object.assign({}, ROLL_5A.counter, { in: 0 }) });
++const ROLL_5A = Object.assign({}, ROLL_4, { most: 4, go: 0.06, hold: 0.04, back: 0.1, end: 0.2, lift: 0, tuck: [-0.02, -0.06], counter: { load: 1, wait: 0.1, unwind: 0.12, in: 0.06 } });
++const ROLL_5M = Object.assign({}, ROLL_5A, { most: 3, tuck: [-0.05, -0.06], counter: Object.assign({}, ROLL_5A.counter, { in: 0 }) });
+ export const ROLL = { '4m': ROLL_4, '4a': ROLL_4A, '5m': ROLL_5M, '5a': ROLL_5A };
+ 
+ /* The cross counter (anim/over.mjs: the body; moves.mjs crossOver; game/bout.mjs: when it goes; docs/cross-counter-plan.md §3,
+diff --git a/pixel-boxer/src/defense.mjs b/pixel-boxer/src/defense.mjs
+index 2405f63..e0c8491 100644
+--- a/pixel-boxer/src/defense.mjs
++++ b/pixel-boxer/src/defense.mjs
+@@ -8,8 +8,8 @@
+    the bout gives, sixtieths of a second after the press that throws the punch (tools/windows.mjs measures them, in these
+    same drills: the boxer is a pro, whose head moves of its own accord, so the windows are his). */
+ import { HOME } from './footwork.mjs';
+-import { getUp } from './game/bout.mjs';
+-import { LEVELS, CROSS } from './anim/skill.mjs';
++import { getUp, incoming } from './game/bout.mjs';
++import { LEVELS, CROSS, ROLL } from './anim/skill.mjs';
+ import { MOVES } from './anim/moves.mjs';
+ import { WINDOWS } from './windows.data.mjs';
+ 
+@@ -327,6 +327,42 @@ export const ROLLING = ROLL_LEVELS.map(lv => {
+   });
+ });
+ 
++/* The shoulder roll going on (docs/shoulder-roll-plan.md; the user's of 2026-11-29: "숙련이 오를 수록 1회 연속 사용 횟수가
++   올라갑니다 ... 서너 번까지 기울이며 공격을 모두 흘립니다"): the same pro throws a combination of four at his head, the jab,
++   the cross, the lead hook and the cross (CHAIN.throws: by name, each `gap` seconds after the last, from `range`), and the
++   boxer, who carries the cross-arm guard and the roll, answers each as his head would (game/techniques.mjs rollCounter: the
++   guard put up meant as the roll as a straight's legs drive, and once he is rolling as the next one starts), his lead shoulder tilted at
++   each in turn while his grade has a tilt left (skill.mjs ROLL most: a great one two, a legend three or four); the rest are
++   taken on his guard. And once the roll is over (his last tilt, or nothing more coming at him its `end` seconds after the
++   last he rolled), the counter out of it, as his head would: the rear hook. */
++export const CHAIN = { range: 0.95, at: 0.8, gap: 0.25, throws: [['jab'], ['power', 'cross'], ['power', 'hook'], ['power', 'cross']] };
++// (the head's own presses for the roll and the counter out of it, as game/techniques.mjs rollCounter has them, read off the bout)
++export const rolling = bout => {
++  const f = bout.fighters[0],
++    c = incoming(bout.fighters[1]),
++    own = (f.cues = f.cues || {});
++  if (own.countered) return f.roll ? { cover: true } : null;
++  const r = f.roll,
++    rolled = r && r.rolled,
++    last = r && r.tilts[r.tilts.length - 1],
++    // (a hook or an uppercut is read as it starts, a straight as its legs drive)
++    read = c && (c.chain.on[0] || !!r),
++    fresh = c && (!r || (r.n < r.roll.most && c.id !== last.of));
++  if (rolled && rolled.n === r.n && (rolled.n >= r.roll.most || (!c && bout.t - rolled.at >= r.roll.end - 1e-9))) return (own.countered = true), { power: true, tech: 'rollCounter' };
++  if (read && fresh) return { cover: true, tech: 'rollCounter' };
++  return r || c ? { cover: true } : null;
++};
++export const ROLL_CHAIN = ROLL_LEVELS.map(lv => ({
++  id: `rollChain@${lv}`, item: 'rollChain', level: lv, card: 'rollChain', name: '숄더 롤 연속', en: 'The shoulder roll, going on', group: '크로스암', kind: 'roll',
++  loop: 2.8, outcome: 'block', view: { yaw: 0.25, pitch: 0.26 }, most: ROLL[lv].most,
++  me: () => HOME,
++  him: () => [HOME[0] + CHAIN.range, HOME[1]],
++  against: CHAIN.throws.map((x, i) => [CHAIN.at + i * CHAIN.gap, ...x]),
++  punch: ['jab', CHAIN.at],
++  cue: rolling,
++  setup: b => ((b.fighters[0].skills = { all: lv }), (b.fighters[0].techniques = ['crossArm', 'rollCounter']))
++}));
++
+ /* The pull counter (docs/moves-plan-5.md §3.8; game/techniques.mjs pullCounter, anim/evade.mjs PULLED), the three ways out of a
+    sway back, each a row of seven: the same pro throws the same jab as the pull card, at the same moment; the boxer carries
+    the technique and sways back meant as it on the frame in the middle of his window (WINDOWS.pull, the pull card's: the rear
+diff --git a/pixel-boxer/src/game/bout.mjs b/pixel-boxer/src/game/bout.mjs
+index 8a0471c..4013697 100644
+--- a/pixel-boxer/src/game/bout.mjs
++++ b/pixel-boxer/src/game/bout.mjs
+@@ -80,10 +80,10 @@ import { NAMES } from '../rig/skeleton.mjs';
+ import { arenaOf } from '../world/pit.mjs';
+ import { LEN } from '../rig/solve.mjs';
+ import { body, blank, fatigue, COST, loadout } from './profile.mjs';
+-import { asked, has, gradeOf } from './techniques.mjs';
++import { asked, has, gradeOf, forBody } from './techniques.mjs';
+ import { levelOf, CROSS, ROLL, OVER } from '../anim/skill.mjs';
+ import { timeline, evadeTime, progress, LOADED, pullWait, pullTo } from '../anim/evade.mjs';
+-import { choose, THROWS, PAW, COLLAR, ELBOW } from '../anim/show.mjs';
++import { choose, THROWS, PAW, COLLAR, ELBOW, rollEnd } from '../anim/show.mjs';
+ import { patOf, presses, fireOf, shellOf } from '../anim/clean.mjs';
+ import { waveOf, waveTravel, waveTurn, waveBlocked, waveStart, waveView } from '../anim/wave.mjs';
+ import { shiftOf, shiftTimes, around, roundOf, spotOf, pathAt } from '../anim/shift.mjs';
+@@ -833,12 +833,37 @@ function leapView(bout, f) {
+    the dirty great ones) holds his grade's whenever his guard is up (skill.mjs: CROSS, his grade at it being his guard's
+    unless his skills name it). The one place it is decided. -> the shape, or null */
+ export const crossOf = f => (has(f, 'crossArm') ? CROSS[gradeOf(f.skills, 'crossArm').id] || null : null);
+-/* The shoulder roll (§4A.4): a press of the guard meant as rollCounter (game/techniques.mjs; a script names it the same way),
+-   at a grade that opens it, rolls at once; the roll is his grade's (skill.mjs: ROLL). While it lasts his guard is up (a fresh
+-   one neither hammers nor meets the punch: the roll is the answer), and the lead shoulder is in the way whatever guard he
+-   holds, a roll taking the cross-arm shape on for its moment if he holds none. f.roll: { t, roll, rolled (a punch rolled off
+-   it: { at, J }) } */
++/* The shoulder roll (§4A.4; docs/shoulder-roll-plan.md): a press of the guard meant as rollCounter (game/techniques.mjs; a
++   script names it the same way), at a grade that opens it, rolls at once; the roll is his grade's (skill.mjs: ROLL). While it
++   lasts his guard is up (a fresh one neither hammers nor meets the punch: the roll is the answer), and the lead shoulder is in
++   the way whatever guard he holds, a roll taking the cross-arm shape on for its moment if he holds none. It goes on: pressed
++   again while he is in it, at the next punch coming at him (a new one: not the one he tilted at last), it tilts the lead
++   shoulder at that one too, from wherever it is, up to his grade's `most` tilts in all; past that, the guard takes them.
++   f.roll: { t, roll, at, n (tilts so far), tilts: [{ at (seconds into the roll), kind (tiltOf), of (the punch's id) }],
++   rolled (the last punch rolled off it: { at, J, n }) } */
+ const rollOf = f => ROLL[gradeOf(f.skills, 'rollCounter').id] || null;
++/* (which of his grade's tilts a punch coming at him takes: skill.mjs ROLL tilt, by its kind and the hand that throws it; a punch
++   to his body is his arms' to meet and takes none, and with nothing on its way it is the cross the roll was made for) */
++export const tiltOf = action => {
++  const move = action && MOVES[action.name];
++  if (!move) return 'straight';
++  if (forBody(action.name, action)) return 'body';
++  if (move.kind === 'straight') return move.hand === 'L' ? 'jab' : 'straight';
++  if (move.kind === 'hook') return move.hand === 'L' ? 'hook' : 'hookR';
++  return move.kind === 'upper' ? 'upper' : 'straight';
++};
++/* (when a tilt starts, seconds into the roll: timed to the punch it is at, its kind's `lead` seconds after that punch started,
++   or at once if he has read it later than that; with nothing on its way, at once) */
++const leadOf = (roll, coming, t) => {
++  const to = coming && roll.tilt[tiltOf(coming)];
++  return t + (to && to.lead !== undefined ? Math.max(0, to.lead - coming.t) : 0);
++};
++/* (whether his lead shoulder is rolling into the punch: the last tilt on its way up, or just there, not on its way back) */
++const rising = r => {
++  const x = r.tilts[r.tilts.length - 1],
++    u = r.t - x.at - r.roll.lag;
++  return u >= -1e-9 && u <= r.roll.go + r.roll.hold + 1e-9;
++};
+ /* (the roll he is in, if it has rolled a punch off his shoulder and the arm that threw it is still held out there: what the
+    roll & counter goes out of; ROLL_IN: centre to centre, closer than this it is the rear uppercut, §4A.7) */
+ const rolledOf = (f, bout) => (f.roll && f.roll.rolled && bout.t - f.roll.rolled.at <= SHOULDER.tied + 1e-9 ? f.roll : null);
+@@ -855,18 +880,32 @@ function crossedOf(bout, f) {
+   return { load: c.counter.load, at: b.at, part: b.part };
+ }
+ function rollFor(bout, f, input, dt) {
++  const who = bout.fighters.indexOf(f),
++    coming = incoming(bout.fighters[1 - who]);
+   if (f.roll) {
+     f.roll.t += dt;
+-    const r = f.roll.roll;
+-    // (he stays rolled under the arm he has rolled off his shoulder for as long as it is held out there)
+-    if (f.roll.rolled && bout.t - f.roll.rolled.at < SHOULDER.tied) f.roll.t = Math.min(f.roll.t, r.lag + r.go + r.hold);
++    const r = f.roll.roll,
++      last = f.roll.tilts[f.roll.tilts.length - 1];
++    /* (his last tilt, once it has rolled a punch off: he stays tilted under the arm for as long as it is held out there, what
++       the counter goes out of; before it, the shoulder comes back as it would, to be tilted at the next one) */
++    if (f.roll.rolled && f.roll.rolled.n === f.roll.n && f.roll.n >= r.most && bout.t - f.roll.rolled.at < SHOULDER.tied) f.roll.t = Math.min(f.roll.t, last.at + r.lag + r.go + r.hold);
+     // (over once it has unwound, or the moment he does anything else or is stopped by a blow)
+-    if (f.roll.t >= r.lag + r.go + r.hold + r.home || f.action || f.stun > 0) f.roll = null;
++    if (f.roll.t >= rollEnd(r, f.roll.tilts) + r.home || f.action || f.stun > 0) f.roll = null;
+   }
+-  const a = !f.roll && !f.action && f.stun <= 0 && input.cover && asked(f, input);
+-  if (a && a.tech === 'rollCounter' && rollOf(f)) {
+-    f.roll = { t: 0, roll: rollOf(f), at: bout.t, rolled: null };
+-    bout.events.push({ type: 'roll', who: bout.fighters.indexOf(f) });
++  const a = !f.action && f.stun <= 0 && input.cover && asked(f, input);
++  if (!(a && a.tech === 'rollCounter' && rollOf(f))) return;
++  if (!f.roll) {
++    f.roll = { t: 0, roll: rollOf(f), at: bout.t, n: 1, tilts: [{ at: leadOf(rollOf(f), coming, 0), kind: tiltOf(coming), of: coming ? coming.id : null }], rolled: null };
++    f.stamina = Math.max(0, f.stamina - f.roll.roll.cost * f.k.staminaMax);
++    return void bout.events.push({ type: 'roll', who, n: 1, kind: f.roll.tilts[0].kind });
++  }
++  // (on into the next punch coming at him, while he has a tilt left: the lead shoulder at that one, from where it is)
++  const last = f.roll.tilts[f.roll.tilts.length - 1];
++  if (coming && coming.id !== last.of && f.roll.n < f.roll.roll.most) {
++    f.roll.n++;
++    f.roll.tilts.push({ at: leadOf(f.roll.roll, coming, f.roll.t), kind: tiltOf(coming), of: coming.id });
++    f.stamina = Math.max(0, f.stamina - f.roll.roll.cost * f.k.staminaMax);
++    bout.events.push({ type: 'roll', who, n: f.roll.n, kind: tiltOf(coming) });
+   }
+ }
+ /* What of his guard is in the way, for the bout's strike: the cross-arm guard he holds (its forearms; the hammer, a dirty
+@@ -886,19 +925,18 @@ const guardOf = other => {
+   return { cross, hammer: cross && cross.hammer, parries: open && (!cross || cross.parry === 'meet'), rear: open && !!cross && cross.parry !== 'meet' };
+ };
+ /* The lead shoulder (§4A.4): a ball of `r` round the shoulder joint, in the way of a punch while a cross-arm guard is up or a
+-   roll is on. A punch that meets it while his chest is turning away to his right at `rolling` degrees a second or more, in a
+-   roll, is rolled off it: a block (part 'shoulder', roll: true) that lets `soft` of the held guard's share through, and the
+-   arm that threw it is held out where it was stopped for `tied` seconds, carried on after it (moves.mjs rolled). One that
+-   meets a shoulder standing still lets `hard` of it through (roll: false). */
+-const SHOULDER = { r: 0.07, rolling: 200, soft: 0.5, hard: 2, tied: 0.3 };
++   roll is on. A punch that meets it while it is moving, in a roll, `moving` metres a second or more off the top of his spine
++   (the lead shoulder tilted on its own: docs/shoulder-roll-plan.md), is rolled off it: a block (part 'shoulder', roll: true)
++   that lets `soft` of the held guard's share through, and the arm that threw it is held out where it was stopped for `tied`
++   seconds, carried on after it (moves.mjs rolled). He can throw the next punch of his combination out of that; only the last
++   tilt the roller has (his grade's `most`th) ties the man up as well, stopped as long. One that meets a shoulder standing
++   still lets `hard` of it through (roll: false). */
++const SHOULDER = { r: 0.07, moving: 0.3, soft: 0.5, hard: 2, tied: 0.3, off: 0.18, short: 0.1, turn: 0.025, over: 0.7 };
+ const shoulderUp = other => !!other.before && !!other.before.LS && (!!other.roll || (!!crossOf(other) && other.cover && other.animator.covered >= RULES.guardUp));
+-// (how fast his shoulders turned to his right this step, degrees a second: the line from the rear shoulder to the lead one)
+-const turning = (other, dt) => {
+-  const way = p => Math.atan2(p.LS[0] - p.RS[0], p.LS[2] - p.RS[2]);
+-  return (-(((way(other.points) - way(other.before) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180) / Math.PI / dt;
+-};
++// (how fast his lead shoulder moved this step, off the top of his spine, metres a second)
++const tilting = (other, dt) => Math.hypot(...M.sub(M.sub(other.points.LS, other.points.chest), M.sub(other.before.LS, other.before.chest))) / dt;
+ function shouldered(bout, f, other, who, action, blow, J, felt, stop, dt, s) {
+-  const roll = !!other.roll && turning(other, dt) >= SHOULDER.rolling,
++  const roll = !!other.roll && !!other.before.chest && rising(other.roll) && tilting(other, dt) >= SHOULDER.moving,
+     // (and how far his head was from the glove as it met his shoulder, surface to surface: how much room the roll left)
+     margin = Math.hypot(...M.sub(M.lerp(f.before[blow.hand], f.points[blow.hand], s), M.lerp(other.before.head, other.points.head, s))) - RULES.glove - RULES.head;
+   other.hp = Math.max(1, other.hp - J * RULES.damage * other.k.smother * (roll ? SHOULDER.soft : SHOULDER.hard) * other.k.chin);
+@@ -907,13 +945,25 @@ function shouldered(bout, f, other, who, action, blow, J, felt, stop, dt, s) {
+   other.animator.strike({ J: J * 0.25, dir: felt.dir });
+   bout.stop = stop * 0.4;
+   if (roll) {
+-    // (held out where it was stopped, and carried on after it: tied up)
++    // (held out where it was stopped, and carried on after it: tied up; the body behind it stopped with it on his shoulder)
+     action.chain.hold = Math.max(action.chain.hold, SHOULDER.tied);
+-    action.rolled = { at: action.chain.t };
+-    f.stun = Math.max(f.stun, SHOULDER.tied);
+-    other.roll.rolled = { at: bout.t, J };
++    action.chain.v.fill(0);
++    /* (and turned off it, the fist going on past his head on the outside, up and over the lead shoulder it was rolled off: to
++       his lead side and up, SHOULDER.over, square to the way it was going, in the puncher's own terms; the bout's view turns
++       its aim off so, and anim/animator.mjs ROLLED_OFF carries it there) */
++    const w = [Math.cos(other.yaw), SHOULDER.over, -Math.sin(other.yaw)],
++      d = blow.vec,
++      a = w[0] * d[0] + w[1] * d[1] + w[2] * d[2],
++      o = [w[0] - a * d[0], w[1] - a * d[1], w[2] - a * d[2]],
++      ol = Math.hypot(o[0], o[1], o[2]) || 1,
++      [left, ahead] = local(f, o[0] / ol, o[2] / ol);
++    const [dl, da] = local(f, d[0], d[2]);
++    action.rolled = { at: action.chain.t, t: bout.t, off: [left * SHOULDER.off - dl * SHOULDER.short, (o[1] / ol) * SHOULDER.off - d[1] * SHOULDER.short, ahead * SHOULDER.off - da * SHOULDER.short] };
++    // (and the last tilt he has ties the man up)
++    if (other.roll.n >= other.roll.roll.most) f.stun = Math.max(f.stun, SHOULDER.tied);
++    other.roll.rolled = { at: bout.t, J, n: other.roll.n };
+   }
+-  return bout.events.push(Object.assign({ type: 'block' }, blow, { part: 'shoulder', roll, margin: +margin.toFixed(4) }));
++  return bout.events.push(Object.assign({ type: 'block' }, blow, { part: 'shoulder', roll, margin: +margin.toFixed(4) }, other.roll ? { n: other.roll.n } : {}));
+ }
+ 
+ /* ---- The cross counter (docs/cross-counter-plan.md §4.5; stage Y; anim/over.mjs, moves.mjs crossOver): a power press meant
+@@ -1197,7 +1247,7 @@ function decide(bout, f, input, dt, who) {
+         const fromWave = !!f.wave && what === 'jab' && !!f.action && f.action.name === 'wave' && !f.wave.mirror;
+         if (f.wave && !fromWave) f.wave = null;
+         if (shifted && !f.shift) f.shift = shiftBegin(bout, f, other, shifted);
+-        begin(f, name, { counter: f.counter > 0 || !!fired || !!rollOut || (!!crossing && CROSSING.counter !== 'never'), variant: trick, wave: fromWave || undefined, pulled: pulled || undefined, fired: fired || undefined, shelled: shelled || undefined, shifted: shifted ? true : undefined, rollOut: rollOut ? { t: rollOut.t, roll: rollOut.roll, at: bout.t } : undefined, crossed: crossed || undefined, crossing: crossing ? { of: crossing.id, at: bout.t, go: 0 } : undefined, leaping: leaping || undefined }, bout);
++        begin(f, name, { counter: f.counter > 0 || !!fired || !!rollOut || (!!crossing && CROSSING.counter !== 'never'), variant: trick, wave: fromWave || undefined, pulled: pulled || undefined, fired: fired || undefined, shelled: shelled || undefined, shifted: shifted ? true : undefined, rollOut: rollOut ? { t: rollOut.t, roll: rollOut.roll, tilts: rollOut.tilts, n: rollOut.n, at: bout.t } : undefined, crossed: crossed || undefined, crossing: crossing ? { of: crossing.id, at: bout.t, go: 0 } : undefined, leaping: leaping || undefined }, bout);
+         // (set up from LEAP.least or further: nearer, it is thrown where he stands)
+         if (leaping) f.leap = far >= LEAP.least ? leapBegin(bout, f, other, leaping.lv, leaping.wait) : null;
+         if (crossed) f.crossed = null;
+@@ -1504,7 +1554,7 @@ function viewOf(bout, i) {
+       cross: crossOf(f),
+       // (a shoulder roll he is in, and the cross-arm shape it takes on if he holds none: anim/show.mjs)
+       // (and, out of it into the roll & counter, the roll let go of as the counter goes: out, seconds since it started)
+-      roll: f.roll || (f.action && f.action.rollOut) ? Object.assign({ shape: crossOf(f) ? null : CROSS[gradeOf(f.skills, 'rollCounter').id] || null }, f.roll ? { t: f.roll.t, roll: f.roll.roll } : { t: f.action.rollOut.t, roll: f.action.rollOut.roll, out: f.action.t }) : null,
++      roll: f.roll || (f.action && f.action.rollOut) ? Object.assign({ shape: crossOf(f) ? null : CROSS[gradeOf(f.skills, 'rollCounter').id] || null }, f.roll ? { t: f.roll.t, roll: f.roll.roll, tilts: f.roll.tilts } : { t: f.action.rollOut.t, roll: f.action.rollOut.roll, tilts: f.action.rollOut.tilts, out: f.action.t }) : null,
+       hook: null,
+       stun: f.stun > 0,
+       shoved: Math.hypot(f.kx, f.kz),
+@@ -1586,6 +1636,13 @@ function viewOf(bout, i) {
+     // (how far the glove still has to go to meet it: a boxer who times his punches to his feet times them by this)
+     if (glove) view.reach = Math.hypot(h[0] - glove[0], h[1] - glove[1], h[2] - glove[2]) - RULES.glove - RULES.head;
+     if (f.action.aim) view.aim = f.action.aim;
++    /* (rolled off his shoulder: where it is going is turned off with it, SHOULDER.off metres past his head on the outside over
++       SHOULDER.turn seconds, so that a fist steered to the last is not steered on into his head: shouldered) */
++    if (view.aim && f.action.rolled && f.action.rolled.off) {
++      const k = smooth((bout.t - f.action.rolled.t) / SHOULDER.turn),
++        o = f.action.rolled.off;
++      view.aim = [view.aim[0] + o[0] * k, view.aim[1] + o[1] * k, view.aim[2] + o[2] * k];
++    }
+     else if (move.zone && other.points.waist && Math.hypot(side, front) < 1.7 && front > 0.2) {
+       // (a punch to the body: at the middle of its place on his trunk, game/trunk.mjs; committed as a punch at the head is)
+       view.aim = aimFor(f, other.points, f.action.zone || move.spot || move.zone, move.arm, move.hand);
+diff --git a/pixel-boxer/src/game/techniques.mjs b/pixel-boxer/src/game/techniques.mjs
+index 05a2250..c628396 100644
+--- a/pixel-boxer/src/game/techniques.mjs
++++ b/pixel-boxer/src/game/techniques.mjs
+@@ -21,7 +21,8 @@
+                       the same roll: the chance he does something about the punch at all stays what it was), share (0..1 of
+                       it), when(s), control(s) (what he does, each step the punch is coming), once (spent once the punch's trunk
+                       has turned, as a slip is), hold(s) (seconds he keeps at it after the punch has gone by; 0.12), held(s)
+-                      (what he does in them; the guard kept up) }
++                      (what he does in them; the guard kept up), keep(s) (he is in the middle of it and it goes on into this
++                      punch: answered with it without the roll) }
+      opening(s)       an opening it has made that the bout does not mark (a whiff in the sway, a block): a key, the same for as
+                       long as it is the same opening, or null. He rolls once for each, k.counter × plan.counter (the rival:
+                       his level's counter). Left out, a technique that answers a punch opens through the bout's own opening
+@@ -87,7 +88,7 @@ export function observe(mem, bout, who) {
+       if (toBody(e)) mem.bodyAt = bout.t;
+       if (e.J >= ROCKED.J) mem.hurtAt = bout.t;
+     } else if (e.type === 'whiff' && e.who === 1 - who) mem.by = { at: bout.t, name: e.name };
+-    else if (e.type === 'block' && e.on === who) mem.kept = { at: bout.t, name: e.name, part: e.part, roll: !!e.roll };
++    else if (e.type === 'block' && e.on === who) mem.kept = { at: bout.t, name: e.name, part: e.part, roll: !!e.roll, n: e.n };
+   }
+ }
+ 
+@@ -144,6 +145,9 @@ export function situation(bout, who, mind, o) {
+    proportion, at most the whole of it). -> an answer, a technique's id, or null. */
+ export function answerOf(s, roll, shares) {
+   const offers = (s.me.techniques || []).filter(id => TECHNIQUES[id] && TECHNIQUES[id].answer && offered(s, id) && TECHNIQUES[id].answer.when(s));
++  // (one he is in the middle of, that goes on into the next punch, goes on: no dice, answer.keep)
++  const kept = offers.find(id => TECHNIQUES[id].answer.keep && TECHNIQUES[id].answer.keep(s));
++  if (kept) return kept;
+   let lo = 0;
+   for (const [name, share] of shares) {
+     if (roll < lo + share) {
+@@ -371,6 +375,8 @@ define('crossArm', {
+ 
+ // (the rear hook out of a roll, or right up close, centre to centre, the rear uppercut: §4A.7)
+ const ROLLED = { inside: 0.74 };
++// (a roll he is in with a tilt left, game/bout.mjs f.roll: the next punch at his head goes into it, docs/shoulder-roll-plan.md)
++const rollingOn = s => !!s.me.roll && s.me.roll.n < s.me.roll.roll.most && !s.me.action;
+ define('rollCounter', {
+   name: '숄더 롤 & 카운터', section: '§4A.7', open: ['4m', '4a', '5m', '5a'], ready: true,
+   /* (the roll, stage H1: the guard put up meant as rollCounter rolls, game/bout.mjs rollFor, anim/show.mjs shoulderRoll; the
+@@ -378,11 +384,28 @@ define('rollCounter', {
+      rear hook (moves.mjs hookR; the rear uppercut right up close, §4A.7: inside 0.74 m), wound up by the roll as far as his
+      grade's (skill.mjs ROLL counter: 4 0.7, 5 all of it), waiting for his weight to come forward first, and a counter; out of
+      a roll that rolled nothing, the press is the plain punch it names) */
+-  /* a straight at his head within reach: the guard up as a parry's, and rolled (60% of his parries). Rolled as its legs drive:
+-     its trunk fires too late for a roll to be turning as it lands (it makes the punch miss instead), stage H1's measure */
+-  answer: { of: 'parry', share: 0.6, when: s => s.inReach && s.head && s.punch === 'straight', control: s => (s.coming.chain.on[0] ? { cover: true, tech: 'rollCounter' } : {}) },
+-  // rolled: the straight met his lead shoulder as it rolled (stage H1's block: part 'shoulder', roll: true)
+-  opening: s => (s.used && s.used.id === 'rollCounter' && since(s, s.mem.kept, 0.3) && s.mem.kept.roll ? 'rollCounter:' + s.mem.kept.at : null),
++  /* a jab or a straight at his head within reach: the guard up as a parry's, and rolled (60% of his parries); and once he is
++     rolling, every punch at his head after it, without the dice, while his grade has a tilt left (docs/shoulder-roll-plan.md:
++     the user's "서너 번까지 기울이며 공격을 모두 흘립니다"). Rolled as its legs drive: its trunk fires too late for a roll to be
++     moving as it lands (it makes the punch miss instead), stage H1's measure */
++  answer: {
++    of: 'parry', share: 0.6,
++    when: s => s.inReach && s.head && (s.punch === 'straight' || s.punch === 'jab' || rollingOn(s)),
++    keep: s => rollingOn(s) && s.inReach && s.head,
++    // (once he is rolling he reads the next one as it starts, and the bout times the tilt to it: game/bout.mjs leadOf)
++    control: s => (s.coming.chain.on[0] || rollingOn(s) ? { cover: true, tech: 'rollCounter' } : {})
++  },
++  /* rolled: a punch met his lead shoulder as it tilted (stage H1's block: part 'shoulder', roll: true), and the roll is over:
++     his grade's last tilt (that man tied up), or nothing more on its way at his head the roll's `end` seconds after it */
++  opening: s => {
++    const k = s.mem.kept,
++      r = s.me.roll;
++    if (!(s.used && s.used.id === 'rollCounter' && since(s, k, 0.3) && k.roll)) return null;
++    // (the roll gone on into the next punch: not yet)
++    if (r && r.n > (k.n || r.n)) return null;
++    if (r && (k.n || r.n) < r.roll.most && (s.t - k.at < r.roll.end - 1e-9 || (s.coming && s.head))) return null;
++    return 'rollCounter:' + k.at;
++  },
+   counter: s => ({ power: s.far < ROLLED.inside ? 'upperIn' : 'hookR', tech: 'rollCounter' })
+ });
+ 

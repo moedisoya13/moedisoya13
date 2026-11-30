@@ -21,3 +21,39 @@ export const GROUPS = {
       { id: 'tempo-fast', say: '줄임', file: 'docs/ref/open/tempo-fast.webm', poster: 'docs/ref/open/tempo-fast.jpg', patch: 'docs/ref/open/patches/tempo-fast.patch', measure: '초당 기술 빨강 2.88 · 파랑 1.75, 가장 긴 틈 0.82초, 58.6초에 KO' }
     ] }
 };
+
+/* (2026-11-30: the builds of the stopped stage-S work, side by side with what was before and what is merged; recorded by
+   tools/opensheets.mjs from the catalogue's own scripts drawn on the contact-sheet page, a group's `sheet`; a clip's `build`:
+   null this checkout, { commit }, or { patch } this checkout with one of docs/wip-2026-11-30/) */
+const W = 'docs/wip-2026-11-30/',
+  clip = (id, say, build, measure = '') => ({ id, say, file: `docs/ref/open/${id}.webm`, poster: `docs/ref/open/${id}.jpg`, patch: null, build, measure });
+Object.assign(GROUPS, {
+  'shift-top': { say: '타이슨 시프트(4L, 스트레이트를 막은 상대), 위에서 본 팔방: 다시 짜기 전 / 지금 / 다듬는 중', scene: '카드 shift@4m, 0.45~1.45초', sheet: { entry: 'shift@4m', from: 0.45, to: 1.45, fps: 20, q: 'bearing=1' }, fps: 20, clips: [
+      clip('shift-top-before', '다시 짜기 전(두 걸음, 약 22°)', { commit: '7e6ba89' }),
+      clip('shift-top-now', '지금(세 마디로 90°)', null),
+      clip('shift-top-wip', '다듬는 중(낮게 · 한 번에 · 숏 어퍼, 미완성)', { patch: W + 'SS2.patch' })
+    ] },
+  'shift-side': { say: '타이슨 시프트(4L), 카드의 카메라: 다시 짜기 전 / 지금 / 다듬는 중', scene: '카드 shift@4m, 0.45~1.45초', sheet: { entry: 'shift@4m', from: 0.45, to: 1.45, fps: 20, q: '' }, fps: 20, clips: [
+      clip('shift-side-before', '다시 짜기 전', { commit: '7e6ba89' }),
+      clip('shift-side-now', '지금', null),
+      clip('shift-side-wip', '다듬는 중(미완성)', { patch: W + 'SS2.patch' })
+    ] },
+  'wave-top': { say: '파도(4L), 위에서 본 팔방: 다시 짜기 전 / 지금(옆모습 뒷걸음질) / 다듬는 중(큰 뒤 튀기, 한 번에 1.5칸)', scene: '카드 wave@4m, 0.2~2.6초', sheet: { entry: 'wave@4m', from: 0.2, to: 2.6, fps: 15, q: 'bearing=1' }, fps: 15, clips: [
+      clip('wave-top-before', '다시 짜기 전', { commit: '7e6ba89' }),
+      clip('wave-top-now', '지금(뒷걸음질)', null),
+      clip('wave-top-wip', '다듬는 중(큰 뒤 튀기, 미완성)', { patch: W + 'SW3.patch' })
+    ] },
+  'wave-side': { say: '파도(4L), 카드의 카메라: 다시 짜기 전 / 지금 / 다듬는 중', scene: '카드 wave@4m, 0.2~2.6초', sheet: { entry: 'wave@4m', from: 0.2, to: 2.6, fps: 15, q: '' }, fps: 15, clips: [
+      clip('wave-side-before', '다시 짜기 전', { commit: '7e6ba89' }),
+      clip('wave-side-now', '지금', null),
+      clip('wave-side-wip', '다듬는 중(미완성)', { patch: W + 'SW3.patch' })
+    ] },
+  roll: { say: '숄더 롤 & 카운터(4L): 지금 / 다듬는 중(앞어깨 하나로 연속)', scene: '카드 rollCounter@4m, 0.2~1.6초', sheet: { entry: 'rollCounter@4m', from: 0.2, to: 1.6, fps: 20, q: '' }, fps: 20, clips: [
+      clip('roll-now', '지금', null),
+      clip('roll-wip', '다듬는 중(미완성)', { patch: W + 'SR.patch' })
+    ] },
+  leap: { say: '도약 훅(4D): N2 / 지금(N2b, 뒷발이 뜸)', scene: '카드 leapHook@4a, 0.3~1.0초', sheet: { entry: 'leapHook@4a', from: 0.3, to: 1.0, fps: 30, q: '' }, fps: 30, clips: [
+      clip('leap-n2', 'N2(뒷발 끌림)', { commit: '0c52470' }),
+      clip('leap-now', '지금(N2b)', null)
+    ] }
+});

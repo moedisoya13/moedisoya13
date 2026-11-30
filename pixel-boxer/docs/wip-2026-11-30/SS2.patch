@@ -1,0 +1,772 @@
+diff --git a/pixel-boxer/README.md b/pixel-boxer/README.md
+index 53caf68..ea15375 100644
+--- a/pixel-boxer/README.md
++++ b/pixel-boxer/README.md
+@@ -734,18 +734,18 @@ node tools/artifact.mjs spar.html src/spar.mjs out.html   # 한 라운드 스파
+ 
+ ### 타이슨 시프트 (4명 · 5명)
+ 
+-단계 S에서 다시 짰습니다: `docs/shift-rework-plan.md`(이것이 `docs/moves-plan-5.md` §4.4를 대신함), `src/anim/shift.mjs`(길의 기하 `shiftTimes`·`around`·`roundOf`·`spotOf`·`pathAt`, 발과 몸), `src/game/bout.mjs`(`shiftBegin`, `shiftSpots`, `shiftFits`, `shiftStep`, `shiftBack`, `shiftTravel`, `shiftTurn`, `shiftView`), `moves.mjs`의 `shiftHook`, 등급표 `skill.mjs`의 `shift`(`SHIFT_4M`, `SHIFT_5M`), `techniques.mjs`의 `shift`. 사용자의 말(2026-11-28): "타이슨 시프트는 팔방위 두 칸 정도 축 이동이 들어가 상대의 90도 옆을 잡고 때리기 시작하는 게 포인트", 카드 메모 `shift-order`: "Pivoting(90도) 포함 모션 재구축". `shift`를 가진 4명·5명이 그 기술로 강타를 한 번 누르면(`{ power, tech: 'shift' }`, 사건 `{ type: 'shift', who }`) 자기 스탠스로 돌아올 때까지 한 행동입니다(`f.shift`). 그동안 다른 조종 값은 듣지 않습니다.
++단계 S에서 다시 짰고 S2에서 다듬었습니다(2026-11-29 사용자 지시: "타이슨 시프트는 훅 전의 숙이며 횡이동이 더 낮고 단번에 진행됩니다. 훅이 명중 시 타임라인이 한 칸 밀리며 같은 방향의 숏어퍼까지 이어집니다." — 기획 §14): `docs/shift-rework-plan.md`(이것이 `docs/moves-plan-5.md` §4.4를 대신함), `src/anim/shift.mjs`(길의 기하 `shiftTimes`·`around`·`roundOf`·`spotOf`·`flowOf`·`pathAt`, 발과 몸), `src/game/bout.mjs`(`shiftBegin`, `shiftSpots`, `shiftStep`, `shiftBack`, `shiftTravel`, `shiftTurn`, `shiftView`), `moves.mjs`의 `shiftHook` · `shiftUpper`, 등급표 `skill.mjs`의 `shift`(`SHIFT_4M`, `SHIFT_5M`), `techniques.mjs`의 `shift`. 사용자의 말(2026-11-28): "타이슨 시프트는 팔방위 두 칸 정도 축 이동이 들어가 상대의 90도 옆을 잡고 때리기 시작하는 게 포인트", 카드 메모 `shift-order`: "Pivoting(90도) 포함 모션 재구축". `shift`를 가진 4명·5명이 그 기술로 강타를 한 번 누르면(`{ power, tech: 'shift' }`, 사건 `{ type: 'shift', who }`) 자기 스탠스로 돌아올 때까지 한 행동입니다(`f.shift`). 그동안 다른 조종 값은 듣지 않습니다.
+ - **틀.** 시작할 때 상대의 정면선(그에게서 시프트하는 사람 쪽)을 얼려 두고, 모든 것을 그 둘레의 (방위°, 거리 m)로 셉니다. +는 그의 앞손 쪽(시프트하는 사람의 오른쪽).
+-- **세 동작.** 스트레이트의 몸통이 켜질 때(어깨가 돌아 나감: 4명 누른 뒤 0.083, 5명 0.067초; 셸에서는 스트레이트가 닿은 뒤) ① 뒷발이 앞발 오른쪽을 지나 그의 앞발 바깥에 볼부터 닿고(공중 4명 0.19초 · 5명 0.18초, 볼 사이 0.83 m, 앞발보다 0.45 m 앞 · 0.66 m 오른쪽), ② 남은 발(왼발)이 새 앞발 뒤로 돌아 들어오며 몸이 오른발 볼 위에서 돌고(피벗, 4명 0.18 · 5명 0.17초), ③ 새 앞발이 한 걸음 더(0.19~0.24 m) 바깥으로 딛고 왼발이 볼로 끌려 들어옵니다. 중심은 (출발, ①·②·③이 닿을 때의 `path`) 네 점을 잇는 매끈한 곡선(Fritsch–Carlson)을 그의 지금 자리 둘레로 갑니다: 4명 (34°, 0.83) → (72°, 0.80) → (90°, 0.76), 5명 (36°, 0.82) → (76°, 0.78) → (90°, 0.76)(5명의 끝 0.74 m는 그의 앞팔에 머리가 들어 0.76으로, 기획 §3.4가 허락한 조정). 발자리는 그 점들에서 그를 보는 사람의 말로 놓고(`feet`), 공중에서는 그를 따라 다시 놓고 닿으면 고정합니다. 볼 사이는 `long`(①0.84/0.86 · ②0.60 · ③0.70 · 끌린 뒤 0.55 m) 안. 상대가 밀려나면 곡선의 닻이 그를 따라가되 발이 닿는 만큼만, 초당 1.5 m까지, ③ 뒤로는 0.15 m까지, 훅이 닿은 뒤로는 그를 잇는 선을 따라만(어퍼가 닿을 때까지). ①의 발은 늦게 따라가는 길(`lag`)로 가서 다리가 앞서 펴지지 않습니다.
++- **세 동작.** 스트레이트의 몸통이 켜질 때(어깨가 돌아 나감: 4명 누른 뒤 0.083, 5명 0.067초; 셸에서는 스트레이트가 닿은 뒤) ① 뒷발이 앞발 오른쪽을 지나 그의 앞발 바깥에 볼부터 닿고(공중 4명 0.19초 · 5명 0.18초, 볼 사이 0.83 m, 앞발보다 0.45 m 앞 · 0.66 m 오른쪽), ② 남은 발(왼발)이 새 앞발 뒤로 돌아 들어오며 몸이 오른발 볼 위에서 돌고(피벗, 4명 0.18 · 5명 0.17초), ③ 새 앞발이 한 걸음 더(0.19~0.24 m) 바깥으로 딛고 왼발이 볼로 끌려 들어옵니다. 중심은 (출발, `path`의 세 점) 네 점을 잇는 매끈한 곡선(Fritsch–Carlson, 각에 따른 거리)을 그의 지금 자리 둘레로 갑니다: 4명 (34°, 0.83) → (72°, 0.80) → (90°, 0.76), 5명 (36°, 0.82) → (76°, 0.78) → (90°, 0.76)(5명의 끝 0.74 m는 그의 앞팔에 머리가 들어 0.76으로, 기획 §3.4가 허락한 조정). 그 길을 얼마나 갔는지는 시간의 `flow`(S2: 출발부터 ③이 닿을 때까지, 처음 30%에 가장 빠름까지 오르고 60%까지 0.8배로 천천히 줄고 마지막 40%에 0으로)라서, 발이 닿을 때마다 서거나 느려지지 않습니다: 그를 도는 옆 속도가 한 봉우리(서서 4명 0.25초에 5.4 m/s, 5명 0.23초에 6.0; 전에는 봉우리 셋 · 둘). 발자리는 그 점들에서 그를 보는 사람의 말로 놓고(`feet`), 공중에서는 그를 따라 다시 놓고 닿으면 고정합니다. 볼 사이는 `long`(①0.84/0.86 · ②0.60 · ③0.70 · 끌린 뒤 0.55 m) 안. 상대가 밀려나면 곡선의 닻이 매 스텝 그를 따라갑니다(초당 1.5 m까지, ③ 뒤로는 0.15 m까지, 훅이 닿은 뒤로는 그를 잇는 선을 따라만(어퍼가 닿을 때까지); S2: 전에는 발이 한도에 닿아 있는 동안 멈췄다가 다음 걸음에 따라붙어 2.5 cm씩 몰렸음). ①의 발은 늦게 따라가는 길(`lag`)로 가서 다리가 앞서 펴지지 않습니다.
+ - **그를 계속 봄.** 시합이 길의 도는 빠르기를 정면에 먼저 얹습니다(`shiftTurn`, 파도의 `waveTurn`과 같은 방식). 누른 뒤 훅까지 정면 오차 4.7~6.8° 이하.
+-- **주먹.** 스트레이트(`cross`) → 왼손 바디 훅(`shiftHook`: 왼쪽이 뒤라 뒷손처럼 골반 −52°·가슴 −46°) → 오른손 숏 어퍼(`upperIn`, 웅크림이 감기). 바디 훅은 시계가 아니라 **자리로** 누릅니다: ②가 닿고 돈 각이 71.5°(옆 칸의 문턱 67.5° + 4°)를 넘을 때. ③이 닿고 0.15초 안에 못 들면 훅 없이 돌아옵니다. 훅은 그의 앞손 쪽 옆구리를 겨눕니다(`zone: 'ribs'`, `spot: [1.2, −65]`: 90°에서는 간이 반대편). 카드: 스트레이트 뒤 바디 훅 4명 0.55초(기획 0.54), 5명 0.50초(기획 0.45: 아래 한계), 어퍼는 그 뒤 4명 · 5명 0.23초.
+-- **웅크림.** 무릎 +30° / +34°, 골반 11 cm 더 내리고 11 cm 뒤로, 허리 14°, 골반 26° 세움. 셸에서는 스트레이트가 웅크린 무릎에서 나가므로 그것이 닿을 때까지 무릎 +24° / +28°, 골반 5 cm만(`first`). 머리는 누른 뒤 4명 0.30초, 5명 0.25초부터 훅까지 가드보다 15 cm 넘게 낮습니다(카드 20~24 cm).
++- **주먹.** 스트레이트(`cross`) → 왼손 바디 훅(`shiftHook`: 왼쪽이 뒤라 뒷손처럼 골반 −52°·가슴 −46°) → 오른손 숏 어퍼(`upperIn`, 웅크림이 감기). **훅이 맞으면**(S2) 그 사이에 같은 손(왼손)의 숏 어퍼(`shiftUpper`: `upperIn`의 거울, 회전은 반, 그의 앞손 쪽 옆구리 `spot: [1.6, −45]`)가 훅 뒤 0.06초에 눌려 4명 0.17 · 5명 0.15초에 닿고, 오른손 어퍼는 한 칸 밀려 그 뒤 0.03초에 눌려 0.12~0.13초에 닿습니다(그의 경직 안: 더 늦으면 다시 맞받는 그의 가드에 막히며 맞붙은 두 글러브가 서로 팔에 2~5 cm 들어감). 막히거나 빗나가면 지금 그대로(훅 뒤 오른손 어퍼). 숏 어퍼의 숨 6은 누를 때. 바디 훅은 시계가 아니라 **자리로** 누릅니다: ②가 닿고 돈 각이 71.5°(옆 칸의 문턱 67.5° + 4°)를 넘을 때. ③이 닿고 0.15초 안에 못 들면 훅 없이 돌아옵니다. 훅은 그의 앞손 쪽 옆구리를 겨눕니다(`zone: 'ribs'`, `spot: [1.2, −65]`: 90°에서는 간이 반대편). 카드: 스트레이트 뒤 바디 훅 4명 0.55초(기획 0.54), 5명 0.50초(기획 0.45: 아래 한계), 어퍼는 그 뒤 4명 · 5명 0.23초.
++- **웅크림.** 무릎 +30° / +34°, 골반 11 cm 더 내리고 11 cm 뒤로, 허리 14°, 골반 26° 세움. 셸에서는 스트레이트가 웅크린 무릎에서 나가므로 그것이 닿을 때까지 무릎 +24° / +28°, 골반 5 cm만(`first`). S2부터 오른무릎을 ①에서도 풀지 않습니다(전에는 2 cm 뜬 오른발도 애니메이터가 디딘 발로 세어 왼무릎만 굽은 몸의 골반을 왼발 쪽으로 0.15~0.25 m 끌었다가 ② 시작에 7~8 m/s로 몰았음). 머리는 누른 뒤 4명 0.30초, 5명 0.25초부터 훅까지 가드보다 25 cm 넘게 낮습니다(카드 27~31 cm, 전 18~24): 가장 낮은 머리 1.14~1.22 m · 골반 0.49~0.58 m(전 1.26~1.27 · 0.61~0.62). 45~80°를 지나는 동안 머리 꼭대기는 그의 앞 팔꿈치 아래이거나 그의 앞 아래팔에서 5 cm 넘게 떨어져 있습니다.
+ - **돌아오기.** 어퍼가 닿고 4명 0.02초 뒤, 5명 곧바로, 앞발이 앞으로 돌아 나와 그 자리(그의 지금 정면에서 앞손 쪽에 남는 자리)에서 오소독스로 그를 봅니다. 도중에 맞으면 그 자리에서 끝나고 두 발이 0.3초에 자기 자리로.
+ - **상대의 규칙(`bearing-pinned`, "묶인 발은 아예 못 돎").** 맞은 동안(`stun`) 한 칸 넘게(제 정면에서 22.5°, `bout.mjs` `PINNED`) 돌아간 사람에게는 아예 돌지 못합니다: 그만큼 돌려면 발이 돌아야 하는데 발이 묶였음. 한 칸 안에서는 전처럼 몸으로 0.2배 따라 돕니다(`face`, `bearing.mjs` `turnOf`). 막은 직후 · 읽기 지연 · 가드 절반 · 발 속도는 R 단계. 그래서 옆이 남는 것은 그가 맞아 묶였을 때뿐입니다: `node tools/bearing.mjs --windows`. (한 칸 안에서도 0으로 하면 맞은 상대에게 훅 때 4명 76°, 5명 83°이지만, 명치 훅을 맞는 카드의 글러브가 상대 팔에 8.0 → 8.65 cm(한도 8), 인사이드 연타의 어퍼가 88.8 → 33.4 N·s로 바뀌어 고르지 않았음: 단계 S 보고서.)
+ - **5명의 읽기.** 상대 주먹이 오는 중이면 시작하지 않습니다(4명은 시작함).
+-- **숨.** 스트레이트의 7에 더해 걸음 10, 훅 8, 어퍼 9.
++- **숨.** 스트레이트의 7에 더해 걸음 10, 훅 8, 어퍼 9(훅이 맞아 숏 어퍼가 나가면 6 더).
+ - **머리가 고르는 때.** 0.9~1.05 m, 숨 45% 이상, 상대가 휘청이거나 가드를 들거나 로프 1.2 m 안(그 로프가 그의 앞손 쪽이 아닐 때), 그리고 그의 앞손 쪽으로 로프가 1.05 m 안이면 고르지 않음(`techniques.mjs` `SHIFT_ROPES`, `leadRopes`, `ropesLead`; 셸의 반격 자리에서도 같고 숨 30% 이상). 스파링(`src/spar/plan.mjs`)도 끝 무렵 규칙 그대로에 앞손 쪽 로프 조건만 더함.
+-- 카탈로그 "L 전용 기술"의 **타이슨 시프트** 세 줄(`src/ladder.mjs`의 `SHIFTING`): 서서, 셸에서, 맞은 상대에게(새: 3단계, 가드를 내렸다가 누른 뒤 0.15초에 듦). 카드 아래는 ③이 닿을 때 돈 각, 훅이 닿을 때 그가 내준 방위, 첫 주먹 뒤 바디 훅까지, 세 주먹의 충격량입니다. "팔방" 부의 시프트 두 줄은 다시 짜기 전의 길(`BEARING.before.shift`, 한 번 얼린 값)을 회색 점선으로 겹칩니다.
++- 카탈로그 "L 전용 기술"의 **타이슨 시프트** 세 줄(`src/ladder.mjs`의 `SHIFTING`): 서서, 셸에서, 맞은 상대에게(새: 3단계, 가드를 내렸다가 누른 뒤 0.15초에 듦). 카드 아래는 ③이 닿을 때 돈 각, 훅이 닿을 때 그가 내준 방위, 첫 주먹 뒤 바디 훅까지, 주먹들(셋, 훅이 맞으면 넷)의 충격량입니다. "팔방" 부의 시프트 두 줄은 다시 짜기 전의 길(`BEARING.before.shift`, 한 번 얼린 값)을 회색 점선으로 겹칩니다.
+ - 재는 도구: `node tools/bearing.mjs --shift`(카드의 프레임마다: 중심의 방위 · 거리, 두 발, 볼 사이, 다리, 무게중심이 발 밖, 골반 · 머리, 정면 오차, 그의 잡은 방위, 사건), `--windows`(받는 쪽 일곱 등급 × 맞음 · 맞음(가드 없음) · 막음).
+ 
+ `tests/clean.test.mjs`가 확인하는 것(시프트 열셋): 4명·5명만 · 가진 선수만; ① 뒷발이 4 cm 안으로 떠서 앞발 오른쪽 3 cm 밖으로 지나 앞발보다 0.42 m 이상 앞 · 0.60 m 이상 오른쪽에 닿고(4명 0.24~0.30초, 5명 0.22~0.27초), 볼 사이 0.88 m 이하, 다리가 제 길이를 넘지 않고, 앞발은 2 cm 안; ② 왼발이 4 cm 안으로 떠 오른발에서 0.20 m 넘게 떨어져 지나고 오른발은 2 cm 안, 닿을 때 볼 사이 0.60 m 이하 · 4명 68° · 5명 72° 이상 · 0.76~0.84 / 0.74~0.82 m; ③ 0.15~0.30 m 걸음, 2.5 cm 안, 86~94°, 0.72~0.80 / 0.70~0.78 m, 볼 사이 0.70 · 끌린 뒤 0.55 m 이하; 45~72°를 지날 때 0.78 m 이상, ②부터 훅까지 0.74~0.84 m · 옆 칸, 머리 15 cm, 정면 오차 8°; 훅은 ②가 닿고 71.5°를 넘어서야 눌리고 4명 0.49~0.59 · 5명 0.45~0.55초, 어퍼 간격 그대로, 간이 아님; 골반 1.25배 · 리버 훅보다 셈; 돌아오기와 도중에 맞기; 셸에서 50 ms 이르게; 5명의 읽기; 맞은 상대에게 ③ 80° 이상 · 훅 때 4명 53° · 5명 67.5° 이상(갈비 · 몸통 · 팔꿈치 · 아래팔); 두 칸 · 그의 정면 한 칸 넘게; 카드가 같고 물리 점검 0건 · 무게중심이 발 밖 6 cm를 0.25초 넘게 머물지 않음.
+diff --git a/pixel-boxer/docs/shift-rework-plan.md b/pixel-boxer/docs/shift-rework-plan.md
+index 197b1ab..a468443 100644
+--- a/pixel-boxer/docs/shift-rework-plan.md
++++ b/pixel-boxer/docs/shift-rework-plan.md
+@@ -5,6 +5,7 @@
+ - 이 문서가 시프트에 대해서는 `docs/moves-plan-6.md` N06과 `docs/bearing-system-plan.md` §3.4 · §10.3의 N06 줄 · §11.2 (가)를 대신한다. 그 문서들의 정의(방위, 칸, 띠, 돈 각, 잡은 방위, 창: 팔방 기획 §1)는 그대로 쓴다.
+ - **"잰 값"**은 커밋 `70caae0`(이 작업 폴더)에서 카탈로그의 카드를 엔진으로 돌려 잰 것이다(측정 스크립트는 세션의 스크래치에 있었고 저장소에 남기지 않았다. 다시 재는 법은 §9). **"셈한 값"**은 엔진이 아니라 위에서 본 기하나 간단한 운동 모형으로 계산한 것이다. 모든 숫자는 **목표값**이다. 구현이 재서 못 맞추면 가장 가까운 값으로 두고 수치로 보고한다.
+ - 그림: `docs/ref/shift-rework.svg`(위에서 본 지금의 길과 새 길, 발자국, 관통 구역, 시간표).
++- **2026-11-29 사용자 지시**로 §14를 더했다(더 낮게, 한 번에 흐르게, 훅이 맞으면 앞손 숏 어퍼). §3.2 · §4.1과 다르면 §14가 앞선다.
+ 
+ ## 0. 결론 먼저
+ 
+@@ -467,6 +468,78 @@ S가 재서 못 맞추면 위에서부터 한 칸씩 내려가고, 그 값을 
+ - (나) **바디 훅을 옆구리로 바꿔도 될까요.** 90°에서는 간이 반대편이라 닿지 않습니다. 그러면 "간에 70 N·s면 다운"이 시프트에는 걸리지 않고, 시프트는 다운을 만드는 기술보다 옆을 잡아 연타를 여는 기술이 됩니다(스파링 마무리 시각이 움직일 수 있음).
+ - (다) **암에게도 시프트를 줄까요.** 기본은 주지 않음입니다. 암의 옆은 뒷손 쪽(−)의 피벗 안과 리버로 만듭니다(R2).
+ 
++## 14. 2026-11-29 사용자 지시로 바뀜 (단계 S 다듬기, 패키지 SS2)
++
++**그대로** (2026-11-29, 채팅): "타이슨 시프트는 훅 전의 숙이며 횡이동이 더 낮고 단번에 진행됩니다. 훅이 명중 시 타임라인이 한 칸 밀리며 같은 방향의 숏어퍼까지 이어집니다."
++
++이 절이 위의 §3.2(협응) · §4.1(주먹 순서)의 일부를 바꾼다. 나머지(세 번의 발 디딤, 90°, 0.76 m, 옆 칸에서 훅을 누름, 옆구리)는 그대로다.
++
++### 14.1 읽은 것
++
++| 사용자의 말 | 뜻 (이 절에서) | 재는 것 |
++|---|---|---|
++| "훅 전의 숙이며 횡이동이 더 낮고" | 스트레이트 뒤 훅까지의 옆 이동(①②③) 동안 **머리와 골반이 지금보다 낮다** | 누른 뒤 0.15 s부터 훅이 닿을 때까지 가장 낮은 머리 · 골반 높이(전 · 후), 훅 때의 높이 |
++| "단번에 진행됩니다" | 발은 지금처럼 세 번 딛지만(①②③) **몸은 서지 않고 한 번에 흘러 간다**: 걸음마다 멈추거나 느려지는 골이 없다 | 중심(시합이 놓는 자리)의 옆 속도(그를 잇는 선에 직각)가 **한 봉우리**. 무게중심의 옆 속도도 함께 잼 |
++| "훅이 명중 시 타임라인이 한 칸 밀리며" | 바디 훅이 **맞으면**(`hit`) 그 바로 뒤에 주먹 하나가 끼어들고, 원래 그 뒤의 주먹(오른손 숏 어퍼 `upperIn`)과 돌아오기가 한 칸씩 뒤로 간다. 막히거나 빗나가면 지금 순서 그대로 | 맞은 카드: 스트레이트 → 바디 훅 → **앞손 숏 어퍼** → 오른손 어퍼. 막힌 카드: 스트레이트 → 바디 훅 → 오른손 어퍼 |
++| "같은 방향의 숏어퍼" | **같은 손**(바디 훅을 친 왼손, 엔진의 말로 앞손)의 짧은 어퍼(조정자의 읽기, 기본) | 끼어든 주먹의 손이 왼손 |
++
++- 다른 읽기 (견줌): "같은 방향" = 같은 몸 방향(사우스포로 바뀐 지금의 뒷손 쪽)으로 도는 **오른손** 어퍼로 읽으면, 그것은 이미 있는 셋째 주먹(`upperIn`)이라 "한 칸 밀림"과 맞지 않는다(끼어들 주먹이 없음). 그래서 기본은 **왼손**이다. 사용자가 오른손을 뜻했다면 "훅이 맞으면 오른손 어퍼를 더 일찍(밀지 않고 당겨서)"로 바꾸면 된다.
++
++### 14.2 지금은 왜 마디마다 서는가 (잰 값, HEAD f934c87)
++
++카드 여섯을 프레임마다 잼(스크래치의 `probe.mjs`; 옆 속도 = 그를 잇는 선에 직각인 빠르기, 시프트가 도는 쪽이 +).
++
++| | 4명 | 5명 |
++|---|---|---|
++| 중심의 옆 속도 봉우리 (서서) | **셋**: 0.217 s 4.55 m/s, 0.300 s 3.99, 0.517 s 3.02 (골: ①이 닿는 0.283 s에 3.00) | **둘**: 0.200 s 5.09, 0.267 s 4.58 |
++| 맞은 카드 | 셋 (5.02 · 3.88 · 4.37) | 셋 (5.69 · 4.37 · 4.16) |
++| 무게중심의 옆 속도 | ① 동안 2.6에 머물다 ② 시작에 **7.3 m/s**로 몰림 | ② 시작에 8.1 m/s |
++| 골반이 중심에서 벗어남 (① 동안) | 0.12 → **0.27 m** (남은 왼발 쪽) → ② 시작 0.05 s에 0.12로 돌아옴 | 같은 꼴 |
++| 머리 · 골반 (가드 → 훅까지 가장 낮을 때) | 1.566 → 1.260 m · 0.888 → 0.615 m | 1.568 → 1.272 · 0.889 → 0.625 |
++
++까닭 셋 (재서 찾음):
++
++1. **골반이 뒤에 남는다.** ① 동안 오른무릎을 풀어 두었는데(오른발이 뜰 때 0.1 s에 걸쳐), 오른발은 2 cm밖에 안 떠서 애니메이터는 그 발도 "디딘 발"로 센다(공중으로 치는 것은 3~9 cm부터: `animator.mjs` `KNEE.air`). 왼무릎만 29° 굽어 있으니 체중이 왼발에 실린 것으로 보고 골반을 왼발 쪽으로 0.15~0.2 m 끌어간다(`bend`의 `shift`). 오른발이 닿아 오른무릎이 다시 굽으면 골반이 0.05 s 만에 돌아온다: 그것이 7~8 m/s의 몰림이다. → **오른무릎을 풀지 않는다**(①에서도 굽힌 채). 왼무릎과 같이 굽어 있으니 골반이 두 발 가운데에 남고, 웅크림이 그만큼 깊어진다(아래 "더 낮게"의 대부분이 이것이다).
++2. **길이 네 점을 지나며 골이 생긴다.** 지금 길은 (출발, ①, ②, ③) 네 점을 시각에 맞춰 매끈하게 이은 곡선(`pchip`)이라 점마다 빠르기가 꺾인다. → 길의 **모양**(각에 따른 거리: 0° 1.00 m → 34° 0.83 → 72° 0.80 → 90° 0.76)은 그대로 두고, 각이 가는 **빠르기**를 한 봉우리로 준다(`flow`: 출발부터 ③이 닿을 때까지의 시간 가운데 처음 30%에 걸쳐 0에서 가장 빠름까지 오르고, 30~60%는 0.8배까지 천천히 줄고, 마지막 40%에 걸쳐 0으로 내려앉음). 발이 딛는 시각은 그대로다.
++3. **닻이 멈췄다 따라간다.** 그가 조금이라도 밀리면(서 있는 카드도 막힌 스트레이트에 4 cm) 길의 기준점(닻)이 ① 동안 멈춰 있다가(① 발이 한도 0.84 m에 닿아 있어 "더 못 감") ② 시작에 초당 1.5 m로 따라붙는다. → 닻은 처음부터 **늘 초당 1.5 m까지** 그를 따라간다(멈춤 없음). 발자리는 지금처럼 디딘 발에서 `long` 안으로 당겨지므로 다리가 늘어나지는 않는다.
++
++시험 삼아 셋을 다 넣고 잰 값(같은 HEAD, 매개변수만): 여섯 카드 모두 중심 · 무게중심의 옆 속도가 **한 봉우리**, 머리 4명 1.19 · 5명 1.15 m, 골반 0.55 · 0.50 m, 90°(86°)에 닿는 때 4명 0.500 · 5명 0.450 s(전 0.550 · 0.483), 훅(스트레이트 뒤) 0.533 · 0.500 s(전 0.550 · 0.500), 시프트 시험 13개 가운데 12개 통과(셸 카드에서 상대의 제 글러브가 제 팔에 4.8 cm: 지난번 보고서 §3의 2가 말한 그 민감한 칸. 구현에서 맞춤).
++
++### 14.3 더 낮게: 고른 값과 근거
++
++- 오른무릎을 풀지 않는 것만으로 머리가 4명 7 cm · 5명 12 cm 낮아진다(위). 거기에 더 숙이지는 않는다: 가장 깊이 웅크린 5명이 골반 0.50 m(가드 0.89)로, 무릎 · 허리 · 무게중심 아래 1.5 g · 발 밖 6 cm의 한도에 가까워지기 때문이다(구현이 점검으로 재서 보고).
++- **머리의 자리** (§3.4의 "머리는 상대 앞 아래팔 바깥 · 아래"): 상대의 앞 아래팔(팔꿈치~글러브)은 가드에서 1.23~1.46 m 높이다(카드에서 잰 값: 팔꿈치 1.23~1.41, 글러브 1.44~1.53). 내 머리 가운데가 1.15~1.19 m면 반지름 0.125 m를 더해도 1.27~1.32 m로, 45~80°를 지나는 동안 그의 아래팔 **아래**로 지난다. 0.78 m 밖으로 지나는 것(§3.4)은 그대로다. 시험: 45~80°를 지나는 동안 머리의 꼭대기(가운데 + 0.125 m)가 그의 앞 팔꿈치보다 낮거나, 그의 앞 아래팔에서 0.05 m 넘게 떨어져 있음.
++- 시간: 90°에 닿는 때, 훅이 닿는 때는 같거나 이르게(목표: 훅 4명 0.55 s 이하, 5명 0.50 s 이하).
++
++### 14.4 앞손 숏 어퍼 (새 주먹 `shiftUpper`)
++
++**자리의 셈** (바디 훅이 닿는 순간을 카드에서 잼, 그의 틀): 맞은 카드에서 나는 그의 정면에서 62~79° 돈 자리, 0.76 m다. 내 왼어깨는 웅크림으로 1.03 m 높이이고, 그의 턱(머리 가운데 1.47~1.50 m)까지 **0.78 m**, 가슴 · 명치까지 **0.59 m**다. 훅을 맞으면 그가 접혀(몸통 맞기의 접힘) 0.1 s 뒤 머리가 1.34 m로 내려오고 거리는 턱까지 0.62~0.63 m, 가슴까지 0.67 m가 된다.
++
++- 굽힌 팔의 어퍼가 어깨에서 닿는 것은 위팔 + 아래팔의 굽힌 길이 0.45~0.50 m에 다리가 밀어 올리는 0.10 m 남짓이다(`upperIn`이 중심 사이 0.74 m에서 턱에 닿는 셈과 같다). 그러므로 **훅 바로 뒤에는 턱에 닿지 않고, 그가 접힌 뒤(0.1 s)에는 턱에 닿을 수 있다**. 몸통(앞손 쪽 옆구리)은 언제든 닿는다.
++- 그래서: 숏 어퍼는 훅이 닿고 `go` 0.05 s 뒤에 누르고(접히는 동안 감기), 겨눔은 **턱**(어퍼의 본디 과녁)이다. 닿는지는 실제 접촉이 정한다(턱 · 머리 / 글러브에 막힘 / 빗나감). 재서 턱에 못 닿으면 몸통(`zone: 'ribs'`)으로 바꾸고 보고한다.
++- 몸: 바디 훅으로 오른쪽으로 감긴 골반 · 가슴을 그대로 두고(되돌려 감을 시간이 없음: "짧은" 어퍼), 무릎에서 밀어 올리며 왼팔을 굽힌 채 들어 올린다(`arm: 'lift'`, 웅크림이 감기). 손은 같은 손이라 훅의 팔이 있는 자리에서 시작한다(엔진의 "같은 손이 바로 다시 치면 그 팔의 관절 자리에서": 더블 잽과 같은 규칙).
++- 숨: 그 주먹 몫 6을 누를 때 뺀다(시프트의 숨 27은 그대로: 맞았을 때만 더 씀).
++- 때 (목표): 숏 어퍼는 훅 뒤 4명 0.17 s · 5명 0.15 s에 닿고, 오른손 어퍼는 숏 어퍼 뒤 지금의 간격(0.23 / 0.20 s)에, 돌아오기는 오른손 어퍼 뒤 지금처럼. 훅이 막히거나 빗나가면 지금 그대로(오른손 어퍼가 훅 뒤 0.23 / 0.20 s).
++
++### 14.5 사슬을 아는 곳
++
++- 시합(`bout.mjs`)이 누른다: 훅이 **맞은** 것을 시프트가 기억하고(`landed`), 그때만 `shiftUpper`를 누른다. 머리(`brain.mjs` · `techniques.mjs`)는 지금처럼 한 번 누를 뿐이지만, 시프트가 끝날 때까지 기다리는 시간과 숨의 셈(`techniques.mjs` `shift`)에 끼어든 주먹을 넣는다. 콤보 데이터(`src/game/combos.data.mjs`)에는 시프트 사슬이 없다(시프트는 콤보가 아니라 한 번의 누름): 그대로 둔다.
++- 스파링 안무(`src/spar/plan.mjs`): 시프트의 주먹 이름 목록(사건을 읽는 곳)에 `shiftUpper`를 넣는다. 언제 고르는지는 바꾸지 않는다(O2의 "끝 무렵만" 그대로).
++
++### 14.6 바뀌는 숫자와 시험
++
++| | 지금 | 새것 |
++|---|---|---|
++| 중심의 옆 속도 봉우리 (카드 여섯) | 2~3 | **1** (시험: 누른 뒤 ③이 닿을 때까지, 가장 빠름의 8% 넘는 골이 없음) |
++| 무게중심의 옆 속도 봉우리 | 2~4 (7~9 m/s 몰림) | 1 (재서 보고; 시험은 "② 시작의 몰림 없음": 무게중심 옆 속도가 중심의 1.25배를 넘지 않음) |
++| 머리 · 골반 (가장 낮을 때) | 1.26 / 1.27 · 0.615 / 0.625 m | 더 낮게 (시험: 가드보다 머리 **0.30 m** 넘게 낮음, 전 0.15 m) |
++| 맞은 카드의 주먹 | 스트레이트 · 훅 · 어퍼 | 스트레이트 · 훅 · **숏 어퍼(왼손)** · 어퍼 |
++| 막힌 · 빗나간 훅 | 그대로 | 그대로 (시험: 서 있는 카드는 주먹 셋, `shiftUpper` 없음) |
++| 훅 → 오른손 어퍼 | 0.23 / 0.20 s | 맞으면 숏 어퍼 + 0.23 / 0.20 s |
++
++- `tests/clean.test.mjs` 시프트 묶음: 위 넷을 새로, ① 시험의 "오른다리 제 길이 넘지 않음"은 그대로(무릎을 굽힌 채라 늘 남음), 다른 띠는 그대로.
++- 점검 한도는 넓히지 않는다. 카탈로그의 맞은 카드 숫자에 숏 어퍼를 더한다.
++
+ [^stance]: **스탠스(볼 사이)**: 두 발의 볼(발가락 뿌리) 사이의 거리. 가드에서 0.59 m.
+ [^pivot]: **피벗**: 디딘 발의 볼을 축으로 몸과 다른 발이 도는 것. 여기서는 넘어간 오른발 위에서 돈다.
+ [^overlap]: **관통**: 두 사람의 몸(공으로 본 머리 · 가슴 · 팔 · 다리)이 서로에게 들어가는 것. 점검은 몸 5 cm, 글러브 8 cm 넘게 들면 잡는다.
+diff --git a/pixel-boxer/src/anim/moves.mjs b/pixel-boxer/src/anim/moves.mjs
+index 8c0ad17..34999da 100644
+--- a/pixel-boxer/src/anim/moves.mjs
++++ b/pixel-boxer/src/anim/moves.mjs
+@@ -415,6 +415,29 @@ const PUNCHES = {
+       elbow: {}
+     }
+   },
++  /* ---- the Tyson shift's short uppercut (anim/shift.mjs; docs/shift-rework-plan.md §14.4): the same hand straight after its
++     body hook, once that has landed (the user's words of 2026-11-29: "훅이 명중 시 … 같은 방향의 숏어퍼까지"), the rear hand's
++     uppercut a step later after it. The lead hand's, thrown as a rear hand's (the stance changed over in the shift, the left
++     side behind): the inside uppercut in a mirror, short, out of the shift's crouch (its wind-up, skill.mjs shift.short.load),
++     the knees driving it up, the hips and the chest turned through half as far (they are round to his right already, the
++     hook's) and the left foot turning in on its ball under it. At his chin, as an uppercut is (from 90 degrees round, crouched,
++     his chin is 0.78 m from the left shoulder as the hook lands and 0.62 m once it has folded him: §14.4); what it lands on is
++     what it meets. Pressed by the bout, by name, in the shift (game/bout.mjs). */
++  shiftUpper: {
++    hand: 'L', arm: 'lift', kind: 'upper', zone: 'ribs', of: 'upper', reach: 0.78, close: 0.66, under: 0.18, bent: 0.5, scoop: 0.12, downFrom: 0.4, inward: 0.9, hang: 0.48, foot: 0.24, through: 0.06, spot: [1.6, -45],
++    chain: { coil: 0.14, rate: [40, 36, 52, 52, 0], skip: ['elbow'], turn: [10, 11], locked: true, set: 0, spring: true },
++    body: { dip: 0.5, turn: 0.3, off: 0.5, lively: 0, over: 0.2 },
++    // (no way down of its own: he is down in the shift's crouch already)
++    level: {},
++    coil: { lkf: 47, rkf: 40, rkx: 4, lean: 9, yaw: 3, side: 4, rx: -0.03, lx: -0.06, ly: -0.3, lz: 0.1, le: -0.2, hp: 4, st: -0.01 },
++    links: {
++      drive: { lkf: -54, rkf: -48, st: 0.02, lfw: -30, lfp: 30, rfp: 14, ly: -0.6 },
++      hips: { yaw: -10, hz: 0.06 },
++      trunk: { twist: -9, lean: -8, side: -3, rz: -0.06 },
++      shoulder: {},
++      elbow: {}
++    }
++  },
+   /* ---- the rear hook (docs/moves-plan-5.md §3.8, §4A.7): not the hook in a mirror. The rear shoulder starts further back, so
+      the body turns further, as far as a cross does: the weight onto the rear leg in the wind-up and the chest turned back to
+      his right, then the rear foot turning out on its ball, the heel up, the rear knee in over it, the hips and the chest round
+diff --git a/pixel-boxer/src/anim/shift.mjs b/pixel-boxer/src/anim/shift.mjs
+index 5231d50..e052776 100644
+--- a/pixel-boxer/src/anim/shift.mjs
++++ b/pixel-boxer/src/anim/shift.mjs
+@@ -28,8 +28,9 @@
+                                     the shifting man on as it started (s: the bout's f.shift; + to his lead hand), `r` metres
+                                     from him; roundOf(s, O, p): where p is round him, [deg, r]
+      spotOf(s, C, deg, o)           the spot `o` ([metres to his right, ahead]) of a man at C facing the man `deg` round whom he is
+-     pathAt(s, O, t)                where his centre is to be `t` seconds after the press, round the other man at O: the smooth
+-                                    curve through where he started and the grade's path at the three moments the feet come down
++     pathAt(s, O, t)                where his centre is to be `t` seconds after the press, round the other man at O: on the
++                                    grade's path (how far off him at each degree round), as far round as its flow has taken
++                                    him by then, one smooth go from setting off to ③ coming down (flowOf(flow, u): the share)
+      createShift()                  the body's own state of it
+      shiftHold(st, s)               each frame, before his beat: whether his feet are the shift's (and the beat chooses none to
+                                     step), its start and its end; a foot in the air as it starts is put down where it is; as
+@@ -78,7 +79,7 @@ export function spotOf(s, C, deg, o) {
+     right = [c * s.right[0] + n * s.fa[0], c * s.right[1] + n * s.fa[1]];
+   return [C[0] + o[0] * right[0] + o[1] * ahead[0], C[1] + o[0] * right[1] + o[1] * ahead[1]];
+ }
+-// (a monotone curve through the knots, at rest at both ends: Fritsch and Carlson's slopes)
++// (a monotone curve through the knots, flat at both ends: Fritsch and Carlson's slopes)
+ function pchip(ts, ys, t) {
+   const n = ts.length;
+   if (t <= ts[0]) return ys[0];
+@@ -99,14 +100,39 @@ function pchip(ts, ys, t) {
+     u3 = u2 * u;
+   return (2 * u3 - 3 * u2 + 1) * ys[i] + (u3 - 2 * u2 + u) * h[i] * m[i] + (-2 * u3 + 3 * u2) * ys[i + 1] + (u3 - u2) * h[i] * m[i + 1];
+ }
++/* (the share of the way round him he has gone, u of the time from setting off to ③ coming down: his speed round him one hump,
++   no stop and no slowing between, as the feet go under him (the user's words of 2026-11-29: "단번에 진행"; docs/shift-rework-
++   plan.md §14.2). flow: [up, ease, keep]: from rest to his fastest over the first `up` of the time, easing off to `keep` of it
++   by `ease`, and from there down to rest as ③ comes down, each on a half cosine; the share is what that speed has covered) */
++export function flowOf(fl, u) {
++  if (u <= 0) return 0;
++  if (u >= 1) return 1;
++  const [up, ease, keep] = fl,
++    all = up / 2 + ((ease - up) * (1 + keep)) / 2 + (keep * (1 - ease)) / 2,
++    a = Math.min(u, up);
++  let w = a / 2 - (up / (2 * Math.PI)) * Math.sin((Math.PI * a) / up);
++  if (u > up) {
++    const b = Math.min(u, ease) - up;
++    w += b + ((keep - 1) * b * b) / (2 * Math.max(ease - up, 1e-9));
++  }
++  if (u > ease) {
++    const c = u - ease;
++    w += (keep / 2) * (c + ((1 - ease) / Math.PI) * Math.sin((Math.PI * c) / (1 - ease)));
++  }
++  return w / all;
++}
+ /* (s also: { from (where his centre was as it started), T (shiftTimes), go (seconds after the press his centre sets off: the
+-   straight got there, or the rear foot gone, whichever is the later), sv }) */
++   straight got there, or the rear foot gone, whichever is the later), sv }): the way round him is the grade's `path`, how far
++   off him he is at each degree round (a monotone curve through where he started and its three points), and how far round he
++   is by then is the `flow` of the time from setting off to ③ coming down */
+ export function pathAt(s, O, t) {
+-  const [b0, r0] = roundOf(s, O, s.from),
+-    ts = [Math.max(s.T[0], s.go ?? s.T[0]), ...s.T.slice(1)],
+-    bs = [b0, ...s.sv.path.map(p => p[0])],
+-    rs = [r0, ...s.sv.path.map(p => p[1])];
+-  return around(s, O, pchip(ts, bs, t), pchip(ts, rs, t));
++  const sv = s.sv,
++    [b0, r0] = roundOf(s, O, s.from),
++    t0 = Math.max(s.T[0], s.go ?? s.T[0]),
++    end = sv.path[sv.path.length - 1][0],
++    b = b0 + (end - b0) * flowOf(sv.flow, (t - t0) / Math.max(s.T[3] - t0, 1e-6)),
++    knots = sv.path.filter(p => p[0] > b0 + 1e-6);
++  return around(s, O, b, knots.length ? pchip([b0, ...knots.map(p => p[0])], [r0, ...knots.map(p => p[1])], b) : r0);
+ }
+ 
+ export const createShift = () => ({ on: false, id: null, settle: null, square: 0 });
+@@ -194,7 +220,7 @@ export function shiftBody(c, st, s) {
+     // (out of the shell he is down in it already: its crouch is handed on to this one as it lets go)
+     down = v.shell ? clamp(1 - (s.shelled || 0), 0, 1) : v.off === null ? 0 : smooth((t - v.off - sv.down[0]) / (sv.down[1] - sv.down[0])),
+     // (the uppercut's own wind-up and drive take the knees over as it goes)
+-    upper = a && a.name === 'upperIn' && a.chain && a.shifted ? clamp(Math.max(a.chain.coil.q, a.chain.q[0]), 0, 1) : 0,
++    upper = a && (a.name === 'upperIn' || a.name === 'shiftUpper') && a.chain && a.shifted ? clamp(Math.max(a.chain.coil.q, a.chain.q[0]), 0, 1) : 0,
+     crouch = down * (1 - upper) * (1 - back),
+     // (how far ① and ② are through: the stance changing over)
+     one = v.moves[0].u === null ? 0 : smooth(v.moves[0].u),
+@@ -211,11 +237,12 @@ export function shiftBody(c, st, s) {
+     knees = k => (first ? first.knees[k] + (sv.knees[k] - first.knees[k]) * set : sv.knees[k]),
+     sink = first ? first.sink + (sv.sink - first.sink) * set : sv.sink;
+   c.lkf += knees(0) * crouch;
+-  /* (the right knee, in front now, once its foot is down, over a tenth of a second: the weight coming onto it; as the foot goes,
+-     let go over a tenth of a second, not at once: out of the shell it is bent already, and the straight thrown from it would go
+-     off a knee giving way under it) */
+-  const r1 = v.moves[0];
+-  c.rkf += knees(1) * crouch * (r1.u === null ? 1 : r1.u < 1 ? 1 - smooth((r1.u * r1.air) / 0.1) : smooth(((r1.u - 1) * r1.air) / 0.1));
++  /* (and the right knee, in front now, bent as the left is all the way through, its foot in the air in ① too: let go as it went
++     (as it was until 2026-11-29), its foot only 2 cm up is one his body stands on still (anim/animator.mjs KNEE.air), and the
++     left knee alone bent leant his hips back over the left foot, 0.15-0.25 m, to come over in 0.05 s as ① came down, 7-8 m/s:
++     the stop and the lurch between ① and ② that the user saw, docs/shift-rework-plan.md §14.2. Bent as one, his hips stay
++     between his feet and go down lower) */
++  c.rkf += knees(1) * crouch;
+   /* (over at the waist and the hips back once the straight has got there and he sets off: it goes from his knees alone, and
+      out of the shell, from the crouch, it is the later; bent over as it goes, it would come in round his guard) */
+   const over = crouch * (v.go === null ? 0 : smooth((t - v.go) / 0.1));
+diff --git a/pixel-boxer/src/anim/skill.mjs b/pixel-boxer/src/anim/skill.mjs
+index aab8f92..2518ae9 100644
+--- a/pixel-boxer/src/anim/skill.mjs
++++ b/pixel-boxer/src/anim/skill.mjs
+@@ -499,9 +499,14 @@ const SHELL_5M = Object.assign({}, SHELL_4M, { down: 0.14, knees: [14, 17], load
+                   in the air, lift: metres it clears the canvas by at the most, wait: seconds after the one before is down
+                   that it goes (the weight onto the foot that has come down), lag: how late the foot goes along its way
+                   (eased over u^(1+lag): a long step's foot is not out past what his leg reaches before his body is) }
+-     path         where his centre is as each of the three comes down: [degrees round the other man from the line he faced him
+-                  on as it started (to his lead hand), metres centre to centre]; wherever the other man is as he goes, on a
+-                  smooth curve through them from where he started, and no further than `most` metres from there
++     path         the way round him: [degrees round the other man from the line he faced him on as it started (to his lead
++                  hand), metres centre to centre] as each of the three comes down, his centre on the smooth curve through them
++                  (how far off him at each degree round) from where he started, wherever the other man is as he goes, and no
++                  further than `most` metres from there
++     flow         how far round that way he has gone as the time goes, from setting off to ③ down (anim/shift.mjs flowOf):
++                  [up, ease, keep], one hump of speed with no stop at a foot coming down (2026-11-29: "단번에 진행"), up to
++                  his fastest over the first `up` of the time, easing to `keep` of it by `ease`, and down to rest as ③ comes
++                  down
+      feet         where each foot comes down, [metres to his right, ahead] of where his centre is going, in the terms of facing
+                   the other man from there: lead (the new lead foot, the right, as ② comes down: ① puts it there), trail (the
+                   other, as ② comes down), third (the right, as ③ comes down) and drawn (the left, drawn in on its ball once
+@@ -522,6 +527,11 @@ const SHELL_5M = Object.assign({}, SHELL_4M, { down: 0.14, knees: [14, 17], load
+                   right]); the foot down meanwhile turns on its ball with him
+      upper        seconds after the hook got there that the uppercut gets there; upperGo: when it is pressed; load: how much of
+                   the uppercut's wind-up the crouch has done
++     short        a body hook that lands (2026-11-29: "훅이 명중 시 타임라인이 한 칸 밀리며 같은 방향의 숏어퍼까지"): the same hand's
++                  short uppercut (moves.mjs shiftUpper) is pressed `go` seconds after it got there, `load` of its wind-up done
++                  by the crouch and `breath` of his breath for it, and the rear hand's uppercut `upperGo` after that one has got
++                  there: each after it a step later. Blocked or gone by, the hook is followed by the rear hand's uppercut as it
++                  was
+      shell        seconds shorter ① and ② each are out of the peek-a-boo shell, crouched already (the legs bent: the body hook
+                   the sooner)
+      back         seconds to come back round into his own stance (the lead foot round to the front past the rear, which turns
+@@ -529,8 +539,8 @@ const SHELL_5M = Object.assign({}, SHELL_4M, { down: 0.14, knees: [14, 17], load
+                   `backAt` seconds after the uppercut got there; end: [nearest, furthest] metres from the other man he ends;
+                   turn: degrees further round him at the end (a legend's, outside the other man's lead side)
+      read         a legend does not start it into a punch on its way at him (it would be a counter) */
+-const SHIFT_4M = { with: 'shoulder', off: 0, steps: [{ air: 0.19, lift: 0.02, wait: 0, lag: 1 }, { air: 0.18, lift: 0.02, wait: 0.02 }, { air: 0.1, lift: 0.02, wait: 0.01 }], path: [[34, 0.83], [72, 0.8], [90, 0.76]], feet: { lead: [0, 0.19], trail: [-0.15, -0.25], third: [0.05, 0.19], drawn: [-0.2, -0.24] }, long: [0.84, 0.6, 0.7, 0.55], press: 71.5, late: 0.15, most: 1.7, follow: 0.15, draw: 0.1, down: [0, 0.2], knees: [30, 34], first: { knees: [24, 28], sink: 0.05 }, sink: 0.11, seat: [0.11, 0], waist: 14, square: 26, hand: [-0.04, -0.08, -0.06], pivot: [60, 60], upper: 0.23, upperGo: 0.13, load: 0.7, shell: 0.03, back: 0.25, backAt: 0.02, lift: 0.025, end: [0.72, 0.8], turn: 0, read: false };
+-const SHIFT_5M = Object.assign({}, SHIFT_4M, { steps: [{ air: 0.18, lift: 0.015, wait: 0, lag: 1 }, { air: 0.17, lift: 0.02, wait: 0.015 }, { air: 0.08, lift: 0.02, wait: 0.01 }], path: [[36, 0.82], [76, 0.78], [90, 0.76]], long: [0.86, 0.6, 0.7, 0.55], down: [0, 0.16], upper: 0.2, upperGo: 0.12, load: 0.7, shell: 0.025, back: 0.18, backAt: 0, turn: 8, read: true });
++const SHIFT_4M = { with: 'shoulder', off: 0, steps: [{ air: 0.19, lift: 0.02, wait: 0, lag: 1 }, { air: 0.18, lift: 0.02, wait: 0.02 }, { air: 0.1, lift: 0.02, wait: 0.01 }], path: [[34, 0.83], [72, 0.8], [90, 0.76]], feet: { lead: [0, 0.19], trail: [-0.15, -0.25], third: [0.05, 0.19], drawn: [-0.2, -0.24] }, long: [0.84, 0.6, 0.7, 0.55], flow: [0.3, 0.6, 0.8], press: 71.5, late: 0.15, most: 1.7, follow: 0.15, draw: 0.1, down: [0, 0.2], knees: [30, 34], first: { knees: [24, 28], sink: 0.05 }, sink: 0.11, seat: [0.11, 0], waist: 14, square: 26, hand: [-0.04, -0.08, -0.06], pivot: [60, 60], upper: 0.23, upperGo: 0.13, load: 0.8, short: { go: 0.06, load: 0.8, next: 0.03, then: 0.8, breath: 6 }, shell: 0.03, back: 0.25, backAt: 0.02, lift: 0.025, end: [0.72, 0.8], turn: 0, read: false };
++const SHIFT_5M = Object.assign({}, SHIFT_4M, { steps: [{ air: 0.18, lift: 0.015, wait: 0, lag: 1 }, { air: 0.17, lift: 0.02, wait: 0.015 }, { air: 0.08, lift: 0.02, wait: 0.01 }], path: [[36, 0.82], [76, 0.78], [90, 0.76]], long: [0.86, 0.6, 0.7, 0.55], down: [0, 0.16], upper: 0.2, upperGo: 0.12, load: 0.8, shell: 0.025, back: 0.18, backAt: 0, turn: 8, read: true });
+ 
+ /* The leaping hook (도약 훅: anim/leap.mjs; docs/leaping-hook.md §2.3; game/techniques.mjs leapHook, his head's to pick): down
+    onto the knees, out of them forward off the ground with the lead hand's hook let go of by the last push, the feet down again
+diff --git a/pixel-boxer/src/catalog.mjs b/pixel-boxer/src/catalog.mjs
+index 3903d0c..827cbb9 100644
+--- a/pixel-boxer/src/catalog.mjs
++++ b/pixel-boxer/src/catalog.mjs
+@@ -142,9 +142,9 @@ const CLEAN_NOTE = {
+   shell: '피커부 셸: 가드를 웅크려 올립니다. 두 무릎(4명 +12°/+15°, 5명 +14°/+17°)과 허리(14°)로 내려앉아 머리가 0.18초(5명 0.14초)에 15 cm 남짓 내려가고, 상체를 상대 쪽으로 20° 돌려 세우고, 두 글러브를 광대뼈 앞에, 아래팔을 세웁니다. 프로의 잽이 글러브에 막히면(또는 위로 지나가면) 0.25초 안에 그 자세에서 앞손 훅이 감기 없이 나가고(장전 4명 0.7, 5명 1.0) 이어서 뒷손 바디 어퍼가 따라갑니다. 웅크리고 있는 동안 숨이 초당 최대치의 1.5%씩 듭니다. 5명은 곧은 주먹이 오면 그 손의 반대쪽으로 머리가 4 cm 더 빠집니다. 카드 아래는 셸에 들어간 뒤 0.3초 동안 머리가 내려간 양(서 있을 때의 오르내림 포함), 바닥까지 걸린 시간, 상대 잽의 결과입니다.',
+   'shell-hook': '같은 셸로 프로의 앞손 훅(0.85 m)을 받습니다. 광대뼈의 글러브와 세운 아래팔이 머리 옆을 덮어 막고, 몸통으로 온 리버 훅은 내려오는 뒷팔꿈치가 막습니다.',
+   'shell-upper': '셸이 비워 두는 곳: 어퍼. 글러브는 광대뼈에, 아래팔은 세워져 있어 밑에서 올라오는 어퍼는 두 팔 사이로 턱에 닿습니다(명치로 오는 바디 스트레이트도 벌어진 두 팔꿈치 사이로 들어옵니다).',
+-  shift: '타이슨 시프트("THE TYSON SHIFT" 영상, 단계 S에서 다시 짬: docs/shift-rework-plan.md): 한 번 누르면 전부 나갑니다. 뒷손 스트레이트(맞든 막히든 빗나가든 다음으로)의 어깨가 돌아 나갈 때 세 동작으로 그의 앞손 쪽 옆(두 칸, 90°)으로 돌아 들어갑니다. ① 넘어가는 걸음: 뒷발이 앞발 옆을 지나 그의 앞발 바깥에 볼부터 닿고(4 cm 넘게 뜨지 않음, 스탠스가 뒤바뀜, 볼 사이 0.83 m), ② 피벗: 새 앞발(오른발)의 볼 위에서 몸이 돌며 남은 발이 몸 뒤로 돌아 들어와 옆 칸(4명 72°, 5명 76°)에 서고, ③ 새 앞발이 한 걸음 더 바깥으로 딛으며 90°에 섭니다. 옆 칸에 들어선 그 자리에서 왼손 바디 훅(왼쪽이 뒤가 되어 뒷손처럼 골반이 크게 돔)을 누르고, 훅은 그의 앞손 쪽 옆구리로 갑니다(90°에서는 간이 반대편). 훅이 스트레이트 뒤 4명 0.55초, 5명 0.50초에, 오른손 어퍼가 그 뒤 4명 0.23초, 5명 0.23초에 닿고, 앞발을 앞으로 돌려 내며 그 옆에서 오소독스로 돌아옵니다. 내내 무릎과 허리로 낮게(머리가 가드보다 15 cm 넘게), 그를 계속 봅니다(정면 오차 8° 안). 상대는 아마추어로 가드를 들고 맞기만 하고, 막고 서 있으니 따라 돌아 훅은 그의 앞에서 닿습니다(옆은 맞아서 묶인 상대에게만 남음: 셋째 줄). 카드 아래는 ③이 닿을 때 돈 각, 훅이 닿을 때 그가 내준 방위, 첫 주먹 뒤 바디 훅까지, 세 주먹의 충격량입니다.',
+-  'shift-shell': '같은 시프트를 피커부 셸에서(셸도 가진 선수가 0.3초부터 웅크려 있다가). 이미 내려앉아 있어 다리가 굽은 만큼 ①②가 짧고(4명 0.03초씩, 5명 0.025초씩), 첫 주먹이 닿은 뒤 바디 훅까지가 서서 시작한 것보다 50 ms 넘게 빠릅니다. 셸에서 던지는 스트레이트는 웅크린 무릎에서 나가므로, 무릎과 골반을 더 내리는 것은 그것이 닿은 뒤입니다. 상대는 아마추어 자세에 프로의 가드입니다.',
+-  'shift-hit': '같은 시프트를 스트레이트가 맞는 상대(3단계, 가드를 내렸다가 누른 뒤 0.15초에 듦)에게. 맞은 동안 그는 한 칸(22.5°) 넘게 돌아간 사람에게는 돌지 못하므로(발이 묶임: 미결 카탈로그의 답 bearing-pinned), 밀려나는 그를 따라 ③까지 90°를 돌고, 훅이 닿을 때도 그의 옆으로 4명 62°, 5명 73° 돌아가 있어 훅이 그의 갈비에 들어갑니다. 옆이 남는 것은 그가 묶였을 때뿐입니다.'
++  shift: '타이슨 시프트("THE TYSON SHIFT" 영상, 단계 S에서 다시 짬, S2에서 다듬음: docs/shift-rework-plan.md §14): 한 번 누르면 전부 나갑니다. 뒷손 스트레이트(맞든 막히든 빗나가든 다음으로)의 어깨가 돌아 나갈 때 세 동작으로 그의 앞손 쪽 옆(두 칸, 90°)으로 돌아 들어갑니다. 발은 세 번 딛지만 몸은 서지 않고 한 번에 흘러 갑니다(그를 도는 옆 속도가 한 봉우리). ① 넘어가는 걸음: 뒷발이 앞발 옆을 지나 그의 앞발 바깥에 볼부터 닿고(4 cm 넘게 뜨지 않음, 스탠스가 뒤바뀜, 볼 사이 0.83 m), ② 피벗: 새 앞발(오른발)의 볼 위에서 몸이 돌며 남은 발이 몸 뒤로 돌아 들어와 옆 칸(4명 72°, 5명 76°)에 서고, ③ 새 앞발이 한 걸음 더 바깥으로 딛으며 90°에 섭니다. 옆 칸에 들어선 그 자리에서 왼손 바디 훅(왼쪽이 뒤가 되어 뒷손처럼 골반이 크게 돔)을 누르고, 훅은 그의 앞손 쪽 옆구리로 갑니다(90°에서는 간이 반대편). 훅이 스트레이트 뒤 4명 0.53초, 5명 0.50초에 닿고, 훅이 맞으면 같은 손(왼손)의 숏 어퍼가 그 뒤 4명 0.17초 · 5명 0.15초에 옆구리로 이어지며 오른손 어퍼는 한 칸 밀려 그 뒤 0.12초에 닿습니다(훅이 막히면 지금처럼 훅 뒤 오른손 어퍼). 그리고 앞발을 앞으로 돌려 내며 그 옆에서 오소독스로 돌아옵니다. 내내 무릎과 허리로 낮게(머리가 가드보다 25 cm 넘게, 가장 낮을 때 4명 1.19 · 5명 1.15 m), 그를 계속 봅니다(정면 오차 8° 안). 상대는 아마추어로 가드를 들고 맞기만 하고, 막고 서 있으니 따라 돌아 훅은 그의 앞에서 닿습니다(옆은 맞아서 묶인 상대에게만 남음: 셋째 줄). 카드 아래는 ③이 닿을 때 돈 각, 훅이 닿을 때 그가 내준 방위, 첫 주먹 뒤 바디 훅까지, 주먹들(셋, 훅이 맞으면 넷)의 충격량입니다.',
++  'shift-shell': '같은 시프트를 피커부 셸에서(셸도 가진 선수가 0.3초부터 웅크려 있다가). 이미 내려앉아 있어 다리가 굽은 만큼 ①②가 짧고(4명 0.03초씩, 5명 0.025초씩), 첫 주먹이 닿은 뒤 바디 훅까지가 서서 시작한 것보다 50 ms 넘게 빠릅니다. 셸에서 던지는 스트레이트는 웅크린 무릎에서 나가므로, 무릎과 골반을 더 내리는 것은 그것이 닿은 뒤입니다. 상대는 아마추어 자세에 프로의 가드입니다: 훅(명치)이 맞아 숏 어퍼가 이어지지만 그의 글러브에 막힙니다.',
++  'shift-hit': '같은 시프트를 스트레이트가 맞는 상대(3단계, 가드를 내렸다가 누른 뒤 0.15초에 듦)에게. 맞은 동안 그는 한 칸(22.5°) 넘게 돌아간 사람에게는 돌지 못하므로(발이 묶임: 미결 카탈로그의 답 bearing-pinned), 밀려나는 그를 따라 ③까지 90°를 돌고, 훅이 닿을 때도 그의 옆으로 4명 62°, 5명 73° 돌아가 있어 훅이 그의 갈비에 들어갑니다. 훅이 맞았으니 왼손 숏 어퍼가 옆구리로, 한 칸 밀린 오른손 어퍼가 그의 턱으로 이어집니다. 옆이 남는 것은 그가 묶였을 때뿐입니다.'
+ };
+ /* (the leaping hook, docs/leaping-hook.md: what its cards measured, node tools/leap.mjs --miss; the hook's from the ladder) */
+ const LEAP_NOTE = {
+@@ -487,6 +487,7 @@ const SINCE = {
+   ],
+   // changed: the Tyson shift built again, two cells (90 degrees) round him in three movements (stage S: docs/shift-rework-plan.md)
+   shift: [
++    { since: 'changed', stage: 'S2', at: '2026-11-29', cards: ['4m', '5m'], note: '더 낮게 · 한 번에(사용자 지시 2026-11-29): 옆 속도 봉우리 3 · 2 → 1, 가장 낮은 머리 1.26 · 1.27 → 1.19 · 1.15 m, 골반 0.615 · 0.624 → 0.548 · 0.500 m; 훅이 맞으면 왼손 숏 어퍼(옆구리 29 · 24 N·s)가 이어지고 오른손 어퍼가 한 칸 밀림; 바디 훅 550 → 533 ms(4명)' },
+     { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '두 칸(90°): 세 동작(넘어가는 걸음 → 새 앞발 위의 피벗 → 한 걸음 더), 옆 칸에서 바디 훅, 갈비로. ③에서 22 → 90°, 0.72 → 0.76 m, 바디 훅 367 → 550 ms(4명) · 300 → 500 ms(5명)' },
+     { since: 'changed', stage: 'V', at: '2026-11-24', cards: ['4m'], note: '맞은 사람이 휘청여 팔이 느리게 늘어지고 무릎이 꺾임(V; 관절 최대 5.8 cm); 4명의 숏 어퍼가 막히며 62 → 57 N·s' },
+     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m'], note: '숏 어퍼의 U자 길(N): 가드에 막히며 통과하는 것이 4명 22 → 62, 5명 32 → 50 N·s, 그 뒤의 자리가 달라짐(최대 15.1 · 14.6 cm)' }
+@@ -514,11 +515,15 @@ const SINCE = {
+     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['1', '2', '3', '4m', '4a', '5m', '5a'], note: '반격의 뒷손 훅에 허리(N): 2단계 60 → 73, 4명·4암 85·86 → 89·90 N·s; 3단계 77 → 76, 5명 123 → 121(알려진 한계)' }
+   ],
+   'shift-shell': [
++    { since: 'changed', stage: 'S2', at: '2026-11-29', cards: ['4m', '5m'], note: '더 낮게 · 한 번에, 훅이 맞아 숏 어퍼(글러브에 막힘 12 · 20 N·s); 바디 훅 483 → 467 ms(4명)' },
+     { since: 'changed', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '두 칸(90°): 세 동작, 옆 칸에서 바디 훅. 바디 훅 300 → 483 ms(4명) · 250 → 450 ms(5명)' },
+     { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m'], note: '숏 어퍼의 U자 길(N): 가드에 막히며 통과 22 → 44, 13 → 30 N·s' }
+   ],
+   // new: the Tyson shift at a man the straight lands on (stage S: what is left him of his side while he is stunned)
+-  'shift-hit': { since: 'new', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '맞은 상대에게: 훅이 닿을 때 그의 옆으로 4명 62° · 5명 73°' },
++  'shift-hit': [
++    { since: 'changed', stage: 'S2', at: '2026-11-29', cards: ['4m', '5m'], note: '훅 → 왼손 숏 어퍼(옆구리 29 · 37 N·s) → 한 칸 밀린 오른손 어퍼(턱에 66 · 60 N·s, 전에는 글러브에 막힘)' },
++    { since: 'new', stage: 'S', at: '2026-11-29', cards: ['4m', '5m'], note: '맞은 상대에게: 훅이 닿을 때 그의 옆으로 4명 62° · 5명 73°' }
++  ],
+   jabBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '5m', '5a'], note: '몸통 잽의 회전 일부를 허리가 돌림(N, 기획 §1.4: 관절 최대 1.2 cm, 세기는 1 N·s 안)' },
+   crossBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['3', '4m', '4a', '5m', '5a'], note: '크로스 바디의 회전 일부를 허리가 돌림(N, §1.4): 4명·4암 59·70 → 60·71, 5명·5암 76·77 → 79 N·s' },
+   upperBody: { since: 'changed', stage: 'N', at: '2026-11-24', cards: ['4m', '4a', '5m'], note: '바디 어퍼의 회전 일부를 허리가 돌림(N, §1.4): 5명 80 → 79, 5암 91 → 90 N·s(받아들인 대가)' },
+@@ -1014,7 +1019,8 @@ function gradeCard(e, item) {
+       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('<b data-a>–</b>', '<b data-b>–</b> ms') + pair('공중 <b data-c>–</b>', '끝 <b data-d>–</b> m');
+       break;
+     /* (the Tyson shift, stage S: how far round he is as ③ comes down, the bearing the other man has let him keep as the body hook
+-       gets there, the first punch to the body hook, and the three punches' impulses) */
++       gets there, the first punch to the body hook, and its punches' impulses: three, or four with the short uppercut after a
++       body hook that lands, S2) */
+     case 'shift':
+       stats = `<div class="feet result"><span class="tag" data-tag>–</span></div>` + pair('③ <b data-a>–</b>°', '훅 때 옆 <b data-b>–</b>°') + pair('바디 훅까지 <b data-c>–</b> ms', '<b data-d>–</b> N·s');
+       break;
+@@ -1309,10 +1315,11 @@ function start({ manifest, boxer, suits = {} }) {
+         if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.blockAt !== undefined && !m.said) (m.said = true), put(cell, 'a', String(Math.round((cell.bout.t - m.blockAt) * 1000))), put(cell, 'b', e.J === undefined ? '–' : String(Math.round(e.J))), tell(cell, SAID[e.type] + (e.counter ? ' (카운터)' : ''));
+         break;
+       case 'shift':
+-        /* (from the shift's start: each of its three punches as it got there, on the bout's clock, as tests/clean.test.mjs times
+-           it; as the body hook gets there, the bearing the other man has let him keep, in his frame now) */
++        /* (from the shift's start: each of its punches as it got there (three, or four after a body hook that lands), on the
++           bout's clock, as tests/clean.test.mjs times it; as the body hook gets there, the bearing the other man has let him
++           keep, in his frame now) */
+         if (e.type === 'shift' && e.who === 0) (m.shiftAt = cell.bout.t), (m.got = []), (m.third = false);
+-        if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.got && m.got.length < 3) {
++        if (e.who === 0 && ['hit', 'block', 'whiff', 'graze'].includes(e.type) && m.got && m.got.length < 4) {
+           m.got.push({ t: cell.bout.t, J: e.J });
+           put(cell, 'd', m.got.map(g => (g.J === undefined ? '–' : String(Math.round(g.J)))).join(' · '));
+           if (m.got.length === 2) put(cell, 'c', String(Math.round((m.got[1].t - m.got[0].t) * 1000))), put(cell, 'b', String(Math.round(bearingOf(a, b)))), tell(cell, '바디 훅 ' + SAID[e.type] + (MET[e.part] && e.part !== 'glove' ? ` (${MET[e.part]})` : ''));
+diff --git a/pixel-boxer/src/game/bout.mjs b/pixel-boxer/src/game/bout.mjs
+index 8a0471c..2f58198 100644
+--- a/pixel-boxer/src/game/bout.mjs
++++ b/pixel-boxer/src/game/bout.mjs
+@@ -255,8 +255,12 @@ function loadOf(f, bout, move, more) {
+   }
+   // (a punch to his body taken on the arms of his cross-arm guard: the rear hand at his chin is set already, §4A.6)
+   if (more && more.crossed) return { load: more.crossed.load, from: 'cross' };
+-  // (the Tyson shift: the crouch is the wind-up of the uppercut out of it, anim/shift.mjs)
+-  if (more && more.shifted && move.name === 'upperIn' && f.shift) return { load: f.shift.sv.load, from: 'shift' };
++  /* (the Tyson shift: the crouch is the wind-up of the uppercut out of it, anim/shift.mjs; of the short uppercut after a body hook
++     that landed, and then of the rear hand's, as much as the short one has left of it, skill.mjs shift.short) */
++  if (more && more.shifted && (move.name === 'upperIn' || move.name === 'shiftUpper') && f.shift) {
++    const sv = f.shift.sv;
++    return { load: move.name === 'shiftUpper' ? sv.short.load : f.shift.got.shiftUpper !== undefined ? sv.short.then : sv.load, from: 'shift' };
++  }
+   /* (down out of a leaping hook: the knees he lands on are the wind-up of a power punch pressed within LEAP.wound of the lead
+      foot coming down, as far as his grade's `load`, anim/leap.mjs; not of a jab) */
+   if (f.lastLeap && move.name !== 'jab' && !move.leap && bout.t - f.lastLeap.at <= LEAP.wound + 1e-9 && f.lastLeap.lv.load > 0) return { load: f.lastLeap.lv.load, from: 'leap' };
+@@ -482,13 +486,16 @@ function shellCounter(bout, f, sign) {
+                       will be as it comes down, wherever the other man is, no wider from the foot down than `long`), chased
+                       while it is in the air and fixed as it comes down; once ③ is down the left is drawn in on its ball
+      where he goes    his centre on the smooth curve through where he started and the grade's `path` (degrees round the other
+-                      man, metres from him) at the moments ①, ② and ③ come down (anim/shift.mjs pathAt), round the other man
+-                      where he is: as far as the feet allow if he is knocked back (the curve's anchor follows him at most
+-                      SHIFT.chase metres a second, and no further than leaves each foot in the air its spot within `long` of
+-                      the one down; once ③ is down, `follow` metres on), and no further than `most` from where he started
++                      man, metres from him), as far round it by each moment as the grade's `flow` has taken him, one go with
++                      no stop as each foot comes down (anim/shift.mjs pathAt), round the other man where he is: if he is
++                      knocked back, the curve's anchor follows him at most SHIFT.chase metres a second (once ③ is down,
++                      `follow` metres on at most), the feet no wider than `long` all the same; and no further than `most` from
++                      where he started
+      the punches      the body hook pressed once ② is down and he is `press` degrees round (the side cell: by where he is, not
+                       the clock); not there within `late` of ③ coming down, it is not pressed and he comes back round. The
+-                      uppercut `upperGo` after the hook got there (both by name, meant as the shift)
++                      rear hand's uppercut `upperGo` after the hook got there; a hook that lands on him, the same hand's short
++                      uppercut first, `short.go` after it, and the rear hand's `upperGo` after that one (all by name, meant
++                      as the shift)
+      back round       `backAt` after the uppercut got there: the lead foot is brought round to the front past the rear one, which
+                       turns on its ball and is drawn as far as it must be, and his centre goes where his own stance puts it
+                       `end` metres from the other man, square to him (a legend `turn` degrees further round him)
+@@ -528,7 +535,7 @@ function shiftBegin(bout, f, other, sv) {
+   const feet = { L: f.pose ? ball(f, 'L') : [f.x, f.z], R: f.pose ? ball(f, 'R') : [f.x, f.z] },
+     // (①, ② and ③: the foot each moves; and the left drawn in once ③ is down)
+     moves = [{ side: 'R' }, { side: 'L' }, { side: 'R' }, { side: 'L', draw: true }].map((m, i) => Object.assign(m, { i, from: null, to: null, down: false }));
+-  return { id: 'shift' + ++f.serial, at: bout.t, sv, from: [f.x, f.z], fa, right: [-fa[1], fa[0]], O: [other.x, other.z], O3: null, feet, moves, T: null, C: null, got: {}, pressed: {}, back: null, shell: !!f.shell, t: 0, off: null, go: null, turned: 0, L0: null, Rb: null };
++  return { id: 'shift' + ++f.serial, at: bout.t, sv, from: [f.x, f.z], fa, right: [-fa[1], fa[0]], O: [other.x, other.z], O3: null, feet, moves, T: null, C: null, got: {}, landed: {}, pressed: {}, back: null, shell: !!f.shell, t: 0, off: null, go: null, turned: 0, L0: null, Rb: null };
+ }
+ // (each movement's moments: when it leaves the canvas and when it is down, seconds after the press)
+ const goOf = (s, m) => (m.draw ? s.T[3] : s.T[m.i] + s.sv.steps[m.i].wait);
+@@ -548,16 +555,6 @@ function shiftSpots(s, O) {
+     Ld = brought(spotOf(s, C3, b3, sv.feet.drawn), R3, sv.long[3]);
+   return [R1, L2, R3, Ld];
+ }
+-// (would the feet take the curve anchored at O: the foot in the air, or the next to go, no wider from the one down than `long`)
+-function shiftFits(s, O, t) {
+-  const sv = s.sv,
+-    [b2, r2] = sv.path[1],
+-    [b3, r3] = sv.path[2];
+-  if (!s.T || t < s.T[1]) return apart(spotOf(s, around(s, O, b2, r2), b2, sv.feet.lead), s.feet.L) <= sv.long[0] + 1e-9;
+-  if (t < s.T[2]) return apart(spotOf(s, around(s, O, b2, r2), b2, sv.feet.trail), s.feet.R) <= sv.long[1] + 1e-9;
+-  if (t < s.T[3]) return apart(spotOf(s, around(s, O, b3, r3), b3, sv.feet.third), s.feet.L) <= sv.long[2] + 1e-9;
+-  return apart(O, s.O3) <= sv.follow + 1e-9;
+-}
+ /* Each step, before he moves: what of it has got where, the punches it presses, the feet, where his centre is to be, and
+    coming back round; or the end of it. */
+ function shiftStep(bout, f, who) {
+@@ -586,24 +583,16 @@ function shiftStep(bout, f, who) {
+   const O = [other.x, other.z];
+   s.turned = roundOf(s, O, [f.x, f.z])[0];
+   if (!s.back) {
+-    /* (the curve's anchor: after the other man, if he has gone, as far as the feet take it, and no faster than SHIFT.chase; once
+-       ③ is down, `follow` metres on from where he was then) */
++    /* (the curve's anchor: after the other man, if he has gone, every step and no faster than SHIFT.chase; once ③ is down, no
++       further than `follow` metres on from where he was then. Held while a foot was out as far as `long` lets it go, and let
++       go after him as the next went, it was a stop and a lurch in his going round, 2.5 cm in a frame, docs/shift-rework-
++       plan.md §14.2: the feet are no wider than `long` all the same, each spot brought in to it, shiftSpots) */
+     if (s.T && t >= s.T[3] && !s.O3) s.O3 = s.O.slice();
+-    if (apart(O, s.O) > 1e-6 && s.got.shiftHook === undefined && shiftFits(s, s.O, t)) {
+-      const go = (k, x) => [s.O[0] + (O[0] - s.O[0]) * k, s.O[1] + (O[1] - s.O[1]) * k];
+-      let lo = 0,
+-        hi = 1;
+-      if (shiftFits(s, O, t)) lo = 1;
+-      else
+-        for (let n = 0; n < 10; n++) {
+-          const mid = (lo + hi) / 2;
+-          if (shiftFits(s, go(mid), t)) lo = mid;
+-          else hi = mid;
+-        }
+-      const to = go(lo),
++    if (apart(O, s.O) > 1e-6 && s.got.shiftHook === undefined) {
++      const to = s.O3 ? brought(O, s.O3, sv.follow) : O,
+         far = apart(to, s.O),
+         most = SHIFT.chase * Math.max(dt, 0);
+-      s.O = far > most ? [s.O[0] + ((to[0] - s.O[0]) * most) / far, s.O[1] + ((to[1] - s.O[1]) * most) / far] : to;
++      s.O = far > most ? [s.O[0] + ((to[0] - s.O[0]) * most) / far, s.O[1] + ((to[1] - s.O[1]) * most) / far] : to.slice();
+     }
+     // (the feet: each as it goes, where it is to come down while it is in the air, and fixed there as it comes down)
+     if (s.T) {
+@@ -633,7 +622,15 @@ function shiftStep(bout, f, who) {
+     if (s.moves[1].down && s.turned >= sv.press - 1e-9 && !s.pressed.shiftHook) press('shiftHook');
+     if (!s.pressed.shiftHook && s.T && t >= s.T[3] + sv.late - 1e-9) s.back = shiftBack(bout, f, other);
+   }
+-  if (s.got.shiftHook !== undefined && bout.t >= s.got.shiftHook + sv.upperGo - 1e-9) press('upperIn');
++  /* (after the body hook: if it landed on him, the same hand's short uppercut `short.go` after it got there, its breath taken
++     as it is pressed, and the rear hand's uppercut `upperGo` after that one got there, each a step later (the user's words of
++     2026-11-29: "훅이 명중 시 타임라인이 한 칸 밀리며 같은 방향의 숏어퍼까지"); blocked or gone by, the rear hand's uppercut
++     `upperGo` after the hook, as it was) */
++  const hooked = s.got.shiftHook !== undefined,
++    twice = hooked && s.landed.shiftHook !== undefined && !!sv.short;
++  if (twice && !s.pressed.shiftUpper && bout.t >= s.got.shiftHook + sv.short.go - 1e-9) press('shiftUpper'), (f.stamina = Math.max(0, f.stamina - sv.short.breath));
++  const last = twice ? s.got.shiftUpper : hooked ? s.got.shiftHook : undefined;
++  if (last !== undefined && bout.t >= last + (twice ? sv.short.next : sv.upperGo) - 1e-9) press('upperIn');
+   // back round, once the uppercut has got there
+   if (!s.back && s.got.upperIn !== undefined && bout.t >= s.got.upperIn + sv.backAt - 1e-9) s.back = shiftBack(bout, f, other);
+   if (s.back && bout.t - s.back.at >= sv.back - 1e-9) f.shift = null;
+@@ -2178,6 +2175,8 @@ function strike(bout, f, other, who, dt) {
+   if (!(CROSSING.through > 0 && !!other.action && !!other.action.crossing && !!other.action.chain && other.action.chain.q[4] >= CROSSING.through)) other.action = null;
+   // (hit in the middle of the Tyson shift: it is over, and his feet are put back under him, anim/shift.mjs)
+   other.shift = null;
++  // (and one of its own punches landed: the shift goes on after it as it has to, a body hook that lands with the short uppercut)
++  if (action.shifted && f.shift) f.shift.landed[move.name] = bout.t;
+   // (and in the middle of a leaping hook: anim/leap.mjs)
+   other.leap = null;
+   other.cover = false;
+diff --git a/pixel-boxer/src/game/techniques.mjs b/pixel-boxer/src/game/techniques.mjs
+index 05a2250..f8c052a 100644
+--- a/pixel-boxer/src/game/techniques.mjs
++++ b/pixel-boxer/src/game/techniques.mjs
+@@ -70,7 +70,7 @@ export function asked(f, input) {
+    for them, so a bout rolls as it did. LOW: the punches for the body (§3.3, §4.4) and their kinds; a press with body: true is
+    one too. */
+ export const BODY = { ready: true, base: 0.1, iq: 0.3, guarded: 2, held: 0.3, pressure: 1.4, blocked: 0.6, within: 1, after: 0.35, least: 0.3 };
+-const LOW = { jabBody: 'straight', crossBody: 'straight', hookBody: 'hook', upperBody: 'upper', shiftHook: 'hook' };
++const LOW = { jabBody: 'straight', crossBody: 'straight', hookBody: 'hook', upperBody: 'upper', shiftHook: 'hook', shiftUpper: 'upper' };
+ export const forBody = (name, action) => name in LOW || !!(action && action.asked && action.asked.body);
+ const toBody = e => !!e.zone || e.part === 'body';
+ // (a man rocked by a blow: one of `J` newton-seconds or more, which stops him long enough to rock him, in the last `last` s)
+@@ -321,12 +321,19 @@ define('blockFire', {
+ 
+ // (metres to the ropes the way the other man's lead hand is, under which the shift is not picked)
+ export const SHIFT_ROPES = 1.05;
++/* (what one press of the shift is, as the bout presses it: the rear hand's straight, the body hook, and the rear hand's uppercut;
++   a body hook that lands, the same hand's short uppercut to the body before that one, the user's words of 2026-11-29:
++   "훅이 명중 시 타임라인이 한 칸 밀리며 같은 방향의 숏어퍼까지", docs/shift-rework-plan.md §14.4. The punches only the shift
++   throws, `own`, are its, and nobody else's: src/spar/plan.mjs gradedOf. The other man's head reads the short one as for his
++   body, LOW) */
++export const SHIFT_CHAIN = { landed: ['cross', 'shiftHook', 'shiftUpper', 'upperIn'], otherwise: ['cross', 'shiftHook', 'upperIn'], own: ['shiftHook', 'shiftUpper'] };
+ define('shift', {
+   name: '타이슨 시프트', section: '§4.4', open: CLEAN, ready: true,
+   /* (built, stage G2, built again in stage S: game/bout.mjs f.shift, anim/shift.mjs, skill.mjs shift, moves.mjs shiftHook;
+      docs/shift-rework-plan.md. One press meant as it is all of it: the rear hand's straight, the feet round the other man two
+-     cells to his lead-hand side and the stance changed over, down low, the body hook and the uppercut the bout presses, and
+-     back round into his own stance; out of the shell, the crouch is there already) */
++     cells to his lead-hand side in one go and the stance changed over, down low, the body hook and the uppercut the bout
++     presses (a body hook that lands, the short uppercut of the same hand between them: SHIFT_CHAIN), and back round into his
++     own stance; out of the shell, the crouch is there already) */
+   /* at 0.9-1.05 m with his breath (45%) for it, the other man rocked, covered up, or near the ropes (not those the way his lead
+      hand is): the shift, as one press; never with the ropes within 1.05 m the way the other man's lead hand is, where it would
+      take him (the plan's §7: he would stand 0.76 m round there, and the ropes take the speed out of his feet from 0.25 m) */
+diff --git a/pixel-boxer/src/spar/names.mjs b/pixel-boxer/src/spar/names.mjs
+index 1331328..93409d3 100644
+--- a/pixel-boxer/src/spar/names.mjs
++++ b/pixel-boxer/src/spar/names.mjs
+@@ -14,11 +14,13 @@ export const punchName = id =>
+     ? (TRICKS.find(t => t.id === 'flicker') || {}).name || '플리커'
+     : id === 'shiftHook'
+       ? '시프트 훅'
+-      : id === 'crossOver'
+-        ? '크로스 카운터'
+-        : MOVES[id] && MOVES[id].kind
+-          ? (MOVES[id].kind === 'straight' && MOVES[id].hand === 'L' ? '잽' : KIND[MOVES[id].kind]) + (MOVES[id].zone ? ' (바디)' : '')
+-          : id);
++      : id === 'shiftUpper'
++        ? '시프트 숏 어퍼'
++        : id === 'crossOver'
++          ? '크로스 카운터'
++          : MOVES[id] && MOVES[id].kind
++            ? (MOVES[id].kind === 'straight' && MOVES[id].hand === 'L' ? '잽' : KIND[MOVES[id].kind]) + (MOVES[id].zone ? ' (바디)' : '')
++            : id);
+ export const trickName = id => (TRICKS.find(t => t.id === id) || FOULS.find(t => t.id === id) || TAUNT_ROWS.find(t => t.id === id) || {}).name || id;
+ export const techName = id => (TECHNIQUES[id] || {}).name || id;
+ // what came of a punch (src/catalog.mjs: SAID), and of a defence
+@@ -55,7 +57,7 @@ export const saidOf = b =>
+           : '') + (b.cut ? `${b.kind === 'attack' && !b.out ? '' : ' ·'} ${b.cut.power ? '강타 ' : ''}${punchName(b.cut.name)}에 끊김` : '');
+ // a short word for a narrow block of the rails (two or three letters)
+ export const SHORT = {
+-  jab: '잽', cross: '스트', hook: '훅', upper: '어퍼', hookIn: '숏훅', upperIn: '숏어퍼', jabBody: '바디잽', crossBody: '바디', hookBody: '리버', upperBody: '바디어퍼', shiftHook: '시프트',
++  jab: '잽', cross: '스트', hook: '훅', upper: '어퍼', hookIn: '숏훅', upperIn: '숏어퍼', jabBody: '바디잽', crossBody: '바디', hookBody: '리버', upperBody: '바디어퍼', shiftHook: '시프트', shiftUpper: '숏어퍼',
+   hookR: '뒷훅', crossOver: '크로스', flicker: '플리커',
+   slip: '슬립', duck: '더킹', roll: '위빙', pull: '스웨이', guard: '가드', shell: '셸', shoulder: '롤', pat: '패링', hurt: '피격', thrown: '튕김', down: '다운',
+   in: '인', out: '아웃', press: '압박', back: '백', duckIn: '더킹인', side: '사이드', pivot: '피벗', cut: '컷', dash: '대시', hopPivot: '피벗아웃', hopCircle: '서클', wave: '파도',
+diff --git a/pixel-boxer/src/spar/plan.mjs b/pixel-boxer/src/spar/plan.mjs
+index 30ab67f..f5f1eec 100644
+--- a/pixel-boxer/src/spar/plan.mjs
++++ b/pixel-boxer/src/spar/plan.mjs
+@@ -40,7 +40,7 @@
+      for (a liver blow puts a man down whatever his health). The first knockdown ends the round, whoever's it is.
+    - What the controls were is all the plan keeps of the choreographers: plan.inputs, and the lanes as the bout showed them. */
+ import { createBout, step, incoming, RULES, arenaOf } from '../game/bout.mjs';
+-import { TECHNIQUES, opens, has, gradeOf, memory, observe, situation, answerOf, counterOf, openingOf, leadRopes, SHIFT_ROPES } from '../game/techniques.mjs';
++import { TECHNIQUES, opens, has, gradeOf, memory, observe, situation, answerOf, counterOf, openingOf, leadRopes, SHIFT_ROPES, SHIFT_CHAIN } from '../game/techniques.mjs';
+ import { loadout } from '../game/profile.mjs';
+ import { LEVEL, LEVELS, levelOf } from '../anim/skill.mjs';
+ import { MOVES, TO_BODY } from '../anim/moves.mjs';
+@@ -829,7 +829,8 @@ export function gradedOf(plan, events) {
+     if (['hit', 'block', 'whiff', 'graze'].includes(e.type) && e.variant && !tricks(e.who).has(e.variant)) out.push({ t, who: e.who, what: e.variant });
+     if (e.type === 'punch' && e.name === 'flicker' && !tricks(e.who).has('flicker')) out.push({ t, who: e.who, what: 'flicker' });
+     if (e.type === 'punch' && e.name === 'crossOver' && !carries(e.who, 'crossCounter')) out.push({ t, who: e.who, what: 'crossCounter' });
+-    if (e.type === 'punch' && e.name === 'shiftHook' && !carries(e.who, 'shift')) out.push({ t, who: e.who, what: 'shiftHook' });
++    // (the shift's own punches: its body hook, and the short uppercut after one that lands, game/techniques.mjs SHIFT_CHAIN)
++    if (e.type === 'punch' && SHIFT_CHAIN.own.includes(e.name) && !carries(e.who, 'shift')) out.push({ t, who: e.who, what: e.name });
+   }
+   return out;
+ }
+diff --git a/pixel-boxer/tests/clean.test.mjs b/pixel-boxer/tests/clean.test.mjs
+index 85523fa..1855560 100644
+--- a/pixel-boxer/tests/clean.test.mjs
++++ b/pixel-boxer/tests/clean.test.mjs
+@@ -30,6 +30,7 @@ import { WAVE } from '../src/anim/clean.mjs';
+ import { freshBout, drive, HOME } from '../src/footwork.mjs';
+ import { RANGE, THROW, PARRY_DOWN, BLOCK_FIRE, FIRE_LEVELS, SHELL, SHELL_ROWS, SHELL_LEVELS } from '../src/defense.mjs';
+ import { LEVELS, LEVEL } from '../src/anim/skill.mjs';
++import { MOVES } from '../src/anim/moves.mjs';
+ import * as M from '../src/rig/m3.mjs';
+ import { WINDOWS } from '../src/windows.data.mjs';
+ import { drill as windowDrill, outcome as windowOutcome } from '../tools/windows.mjs';
+@@ -801,6 +802,7 @@ function shiftLoop(e) {
+       L: toCanvas(a, a.pose.at.LeftToeBase), Rb: toCanvas(a, a.pose.at.RightToeBase),
+       pelvis: m.angles.PelvisYaw - (a.yaw * 180) / Math.PI,
+       leg: { L: leg('Left'), R: leg('Right') },
++      com: m.com.slice(), hips: m.at.Hips[1], hisLE: o.points.LE.slice(), hisL: o.points.L.slice(),
+       out: outsideSupport(m.at, m.com, measure(o).at)
+     };
+   });
+@@ -831,6 +833,14 @@ function shiftRun(e) {
+     terms = (p, o) => [(p[0] - o[0]) * d[0] + (p[2] - o[2]) * d[1], (p[0] - o[0]) * right[0] + (p[2] - o[2]) * right[1]];
+   return { frames, t0, start, d, right, down, round, terms, rest: Math.min(...frames.map(f => Math.min(f.Rb[1], f.L[1]))) };
+ }
++/* (its punches, as they should get there: the straight, the body hook, and, the hook landed on him, the same hand's short
++   uppercut before the rear hand's uppercut, a step later; blocked or gone by, the rear hand's uppercut after the hook: the
++   user's words of 2026-11-29, docs/shift-rework-plan.md §14.4) */
++/* (and the rear hand's uppercut after the short one, 0.10-0.16 s: inside the stop the hook and the short uppercut left him in,
++   docs/shift-rework-plan.md §14.4; later, his guard back up to meet it as it comes, it was blocked into the gloves he holds
++   touching each other's forearm and one went 2-5 cm into his other arm, the audit's 2) */
++const SHIFT_AFTER_SHORT = [0.1, 0.16];
++const shiftPunches = got => (got[1] && got[1].name === 'shiftHook' && got[1].type === 'hit' ? ['cross', 'shiftHook', 'shiftUpper', 'upperIn'] : ['cross', 'shiftHook', 'upperIn']);
+ // (the frames, from the press on, while the movement k is in the air: from its going to its coming down, by the bout)
+ const inAir = (r, k) => r.frames.filter(f => f.t >= r.t0 && f.shift && f.shift.from[k] && !f.shift.down[k]);
+ 
+@@ -840,7 +850,7 @@ test('shift: only 4명 and 5명 have it, and only a man who carries it shifts: a
+     const e = shiftCard(`shift@${lv}`),
+       frames = loop(e);
+     assert.ok(shiftStart(frames), lv);
+-    assert.deepEqual(gotThere(frames).map(x => x.name), ['cross', 'shiftHook', 'upperIn'], lv);
++    assert.deepEqual(gotThere(frames).map(x => x.name), shiftPunches(gotThere(frames)), lv);
+     const not = loop(Object.assign({}, e, { setup: b => (e.setup(b), (b.fighters[0].techniques = [])) }));
+     assert.ok(!shiftStart(not), `${lv}, not carried`);
+     assert.deepEqual(gotThere(not).map(x => x.name), ['cross'], `${lv}, not carried: the straight`);
+@@ -933,7 +943,7 @@ test('shift: ③ the new lead foot a step further round, down at 90 degrees, the
+ /* where he is as he goes (§3.4, §8 5): going round past 45° into the side cell's edge (72°) he stays 0.78 m and more off him
+    (where his head would be in the other man's lead arm, nearer: the plan's §3.4; the plan's own path has 5명 at 0.775 m at
+    80°, so the edge here is 72°); from ② down until the body hook gets there, 0.74-0.84 m off him and round into the side
+-   cell (4명 68°, 5명 72° and more); down 15 cm and more from 0.30 s (5명 0.25 s) until the hook gets there; his own facing never
++   cell (4명 68°, 5명 72° and more); down 25 cm and more from 0.30 s (5명 0.25 s) until the hook gets there; his own facing never
+    more than 8° off the other man from the press to the hook (§8 13) */
+ test('shift: round him outside his lead arm, in the side cell from ② to the hook, down low, his eyes on him all the way', () => {
+   const least = { '4m': 68, '5m': 72 };
+@@ -953,7 +963,18 @@ test('shift: round him outside his lead arm, in the side cell from ② to the ho
+       assert.ok(far >= 0.74 - 1e-9 && far <= 0.84 + 1e-9, `${lv}: ${far.toFixed(3)} m at ${(f.t - r.t0).toFixed(3)}`);
+       assert.ok(turned >= least[lv], `${lv}: ${turned.toFixed(1)}° at ${(f.t - r.t0).toFixed(3)}`);
+     }
+-    for (const f of going.filter(f => f.t - r.t0 >= (lv === '4m' ? 0.3 : 0.25) - 1e-9)) assert.ok(head - f.head[1] >= 0.15, `${lv}: ${((head - f.head[1]) * 100).toFixed(1)} cm down at ${(f.t - r.t0).toFixed(3)}`);
++    /* (lower than he was: 25 cm and more, 15 before the user's words of 2026-11-29, "숙이며 횡이동이 더 낮고", docs/shift-rework-
++       plan.md §14.3; and going round past 45-80 degrees, the top of his head under the other man's lead elbow, or 5 cm and
++       more off his lead forearm: outside it and under it, §3.4) */
++    for (const f of going.filter(f => f.t - r.t0 >= (lv === '4m' ? 0.3 : 0.25) - 1e-9)) assert.ok(head - f.head[1] >= 0.25, `${lv}: ${((head - f.head[1]) * 100).toFixed(1)} cm down at ${(f.t - r.t0).toFixed(3)}`);
++    for (const f of going) {
++      const { turned } = r.round(f);
++      if (turned < 45 || turned > 80) continue;
++      const d = [f.hisL[0] - f.hisLE[0], f.hisL[1] - f.hisLE[1], f.hisL[2] - f.hisLE[2]],
++        k = Math.max(0, Math.min(1, ((f.head[0] - f.hisLE[0]) * d[0] + (f.head[1] - f.hisLE[1]) * d[1] + (f.head[2] - f.hisLE[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2))),
++        off = dist(f.head, [f.hisLE[0] + k * d[0], f.hisLE[1] + k * d[1], f.hisLE[2] + k * d[2]]) - RULES.head;
++      assert.ok(f.head[1] + RULES.head < f.hisLE[1] || off > 0.05, `${lv}: his head ${(off * 100).toFixed(1)} cm off the other man's lead forearm at ${turned.toFixed(1)}°`);
++    }
+   }
+ });
+ 
+@@ -968,16 +989,63 @@ test('shift: the body hook pressed once he is round into the side cell, 4명 0.5
+     const r = shiftRun(shiftCard(`shift@${lv}`)),
+       got = gotThere(r.frames),
+       [a, b] = apart[lv];
+-    assert.deepEqual(got.map(e => e.name), ['cross', 'shiftHook', 'upperIn'], lv);
++    assert.deepEqual(got.map(e => e.name), shiftPunches(got), lv);
+     assert.equal(got[0].type, 'block', lv);
+     assert.ok(got[1].zone || got[1].part === 'body' || got[1].part === 'elbow' || got[1].part === 'forearm', `${lv}: ${JSON.stringify(got[1])}`);
+     assert.notEqual(got[1].zone, 'liver', `${lv}: on his liver`);
+     const pressed = r.frames.find(f => f.shift && f.shift.pressed);
+     assert.ok(pressed.shift.down[1] && r.round(pressed).turned >= 71.5 - 1e-9, `${lv}: pressed at ${r.round(pressed).turned.toFixed(1)}°, ② ${pressed.shift.down[1] ? 'down' : 'in the air'}`);
++    /* (the rear hand's uppercut after the punch before it: the body hook, as before; or the short uppercut after a hook that
++       landed, SHIFT_AFTER_SHORT) */
+     const one = got[1].t - got[0].t,
+-      two = got[2].t - got[1].t;
++      two = got[got.length - 1].t - got[got.length - 2].t,
++      band = got.length === 4 ? SHIFT_AFTER_SHORT : b;
+     assert.ok(one >= a[0] - 1e-9 && one <= a[1] + 1e-9, `${lv}: the body hook ${one.toFixed(3)} s after the straight`);
+-    assert.ok(two >= b[0] - 1e-9 && two <= b[1] + 1e-9, `${lv}: the uppercut ${two.toFixed(3)} s after the body hook`);
++    assert.ok(two >= band[0] - 1e-9 && two <= band[1] + 1e-9, `${lv}: the uppercut ${two.toFixed(3)} s after the ${got[got.length - 2].name}`);
++  }
++});
++
++/* round him in one go (docs/shift-rework-plan.md §14.2; the user's words of 2026-11-29: "훅 전의 숙이며 횡이동이 더 낮고 단번에
++   진행됩니다"): from the press until ③ comes down, how fast his centre goes across the line to the other man (round him, the
++   way he goes) is one hump: no fall of more than 8% of its top between two rises, as each foot comes down. And his body goes
++   with it: the speed of his centre of mass across that line no more than 1.25 times his centre's top (his hips left back over
++   the left foot in ① and come over as ② went, it was 1.6 times: 7-9 m/s) */
++const humps = (v, share = 0.08) => {
++  const top = Math.max(...v);
++  let n = 0;
++  for (let i = 1; i < v.length - 1; i++) {
++    if (!(v[i] >= v[i - 1] && v[i] > v[i + 1])) continue;
++    let l = v[i],
++      r = v[i];
++    for (let j = i - 1; j >= 0 && v[j] <= v[i]; j--) l = Math.min(l, v[j]);
++    for (let j = i + 1; j < v.length && v[j] <= v[i]; j++) r = Math.min(r, v[j]);
++    if (v[i] - Math.max(l, r) >= share * top) n++;
++  }
++  return n;
++};
++function across(r) {
++  const out = { centre: [], body: [] };
++  let prev = null;
++  for (const f of r.frames) {
++    if (f.t < r.t0 - 1e-9 || f.t > r.down[2].t + 1e-9) continue;
++    if (prev && f.t > prev.t + 1e-9) {
++      const dt = f.t - prev.t,
++        b = (r.round(f).turned * Math.PI) / 180,
++        // (round him the way he goes, square to the line to him: the way a step further round would take him)
++        n = [Math.cos(b) * r.right[0] + Math.sin(b) * r.d[0], Math.cos(b) * r.right[1] + Math.sin(b) * r.d[1]];
++      out.centre.push(((f.at[0] - prev.at[0]) * n[0] + (f.at[1] - prev.at[1]) * n[1]) / dt);
++      out.body.push(((f.com[0] - prev.com[0]) * n[0] + (f.com[2] - prev.com[2]) * n[1]) / dt);
++    }
++    prev = f;
++  }
++  return out;
++}
++test('shift: round him in one go, no stop as each foot comes down, and his body with him', () => {
++  for (const e of SHIFTING) {
++    const v = across(shiftRun(e)),
++      top = Math.max(...v.centre);
++    assert.equal(humps(v.centre), 1, `${e.id}: ${v.centre.map(x => x.toFixed(2)).join(' ')}`);
++    assert.ok(Math.max(...v.body) <= 1.25 * top, `${e.id}: his body ${Math.max(...v.body).toFixed(2)} m/s across, his centre ${top.toFixed(2)}`);
+   }
+ });
+ 
+@@ -1074,6 +1142,39 @@ test('shift: at a man the straight lands on, he is kept round as the body hook g
+   }
+ });
+ 
++/* a body hook that lands (docs/shift-rework-plan.md §14.4; the user's words of 2026-11-29: "훅이 명중 시 타임라인이 한 칸
++   밀리며 같은 방향의 숏어퍼까지 이어집니다"): the same hand's short uppercut goes after it, pressed by the bout, and the rear
++   hand's uppercut is a step later, after it as it was after the hook; at a man whose arms take the hook (a dirty great one's,
++   crossed in front of him), it goes on as it was: the rear hand's uppercut after the hook, no short one */
++test('shift: a body hook that lands is followed by the same hand\'s short uppercut, the rear hand\'s a step later; one blocked, as it was', () => {
++  const short = { '4m': [0.08, 0.2], '5m': [0.06, 0.18] },
++    after = { '4m': [0.2, 0.27], '5m': [0.17, 0.24] };
++  assert.equal(MOVES.shiftUpper.hand, MOVES.shiftHook.hand);
++  assert.equal(MOVES.shiftUpper.kind, 'upper');
++  for (const lv of SHIFT_LEVELS) {
++    for (const id of ['shift', 'shift-hit', 'shift-shell']) {
++      const frames = loop(shiftCard(`${id}@${lv}`)),
++        got = gotThere(frames),
++        thrown = events(frames).filter(e => e.who === 0 && e.type === 'punch').map(e => e.name);
++      assert.equal(got[1].type, 'hit', `${id}@${lv}: ${JSON.stringify(got[1])}`);
++      assert.deepEqual(got.map(e => e.name), ['cross', 'shiftHook', 'shiftUpper', 'upperIn'], `${id}@${lv}`);
++      assert.ok(thrown.indexOf('shiftUpper') > thrown.indexOf('shiftHook') && thrown.indexOf('upperIn') > thrown.indexOf('shiftUpper'), `${id}@${lv}: ${thrown.join(' ')}`);
++      const one = got[2].t - got[1].t,
++        two = got[3].t - got[2].t;
++      assert.ok(one >= short[lv][0] - 1e-9 && one <= short[lv][1] + 1e-9, `${id}@${lv}: the short uppercut ${one.toFixed(3)} s after the hook`);
++      assert.ok(two >= SHIFT_AFTER_SHORT[0] - 1e-9 && two <= SHIFT_AFTER_SHORT[1] + 1e-9, `${id}@${lv}: the rear hand's ${two.toFixed(3)} s after it`);
++    }
++    const base = shiftCard(`shift@${lv}`),
++      frames = loop(Object.assign({}, base, { setup: b => (base.setup(b), (b.fighters[1].skills = { all: '4a' })) })),
++      got = gotThere(frames);
++    assert.equal(got[1].type, 'block', `${lv}, blocked: ${JSON.stringify(got[1])}`);
++    assert.deepEqual(got.map(e => e.name), ['cross', 'shiftHook', 'upperIn'], `${lv}, blocked`);
++    assert.ok(!events(frames).some(e => e.name === 'shiftUpper'), `${lv}, blocked: no short uppercut`);
++    const two = got[2].t - got[1].t;
++    assert.ok(two >= after[lv][0] - 1e-9 && two <= after[lv][1] + 1e-9, `${lv}, blocked: the rear hand's ${two.toFixed(3)} s after the hook`);
++  }
++});
++
+ /* how he goes round against the other man standing and turning (§0.4 of the eight bearings' plan, there for every move: none
+    got a cell round him): the shift now does, two cells from the line he faced him on, and past a cell of his own facing for a
+    while (tools/bearing.mjs; the other man's answer to it is the next stage's) */
+diff --git a/pixel-boxer/tools/combos.mjs b/pixel-boxer/tools/combos.mjs
+index 2f01070..2e22fca 100644
+--- a/pixel-boxer/tools/combos.mjs
++++ b/pixel-boxer/tools/combos.mjs
+@@ -44,7 +44,7 @@ const root = resolve(opt('root', new URL('..', import.meta.url).pathname)),
+   src = f => import(pathToFileURL(resolve(root, 'src', f)).href);
+ 
+ // the article's numbers: the short punches are the 3 and the 6 too, and a punch to the body is its number and b
+-const NUMBER = { jab: '1', flicker: '1f', cross: '2', hook: '3', hookIn: '3', shiftHook: '3b', hookR: '4', upperL: '5', upper: '6', upperIn: '6', jabBody: '1b', crossBody: '2b', hookBody: '3b', upperBody: '6b', upperBodyL: '5b' };
++const NUMBER = { jab: '1', flicker: '1f', cross: '2', hook: '3', hookIn: '3', shiftHook: '3b', shiftUpper: '5b', hookR: '4', upperL: '5', upper: '6', upperIn: '6', jabBody: '1b', crossBody: '2b', hookBody: '3b', upperBody: '6b', upperBodyL: '5b' };
+ const SAID = { hit: 'hit', block: 'block', graze: 'graze', whiff: 'whiff', parry: 'parry' };
+ const ms = s => Math.round(s * 1000);
+ 
