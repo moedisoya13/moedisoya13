@@ -8,7 +8,7 @@
      node tools/opensheets.mjs shift wave            record those groups (every clip of each)
        --only <clip id>,<clip id>                     only those clips
    A clip's build (`build`): null, this checkout as committed (git archive HEAD); { commit }: the checkout at that commit;
-   { patch }: this checkout as committed with that patch (a file of this repository, paths from the repository's root)
+   { patch }: this checkout as committed with that patch (a file of pixel-boxer/, its paths from the repository's root)
    applied. Each is unpacked into the system's temporary space (this checkout's own files are never touched), served from
    there and drawn in headless Chromium; the folder is taken away after.
    A group's `sheet`: { entry (a review.html script id), from, to (seconds of the run), fps, q (more of review.html's options,
@@ -35,7 +35,7 @@ function unpack(build) {
   const dir = mkdtempSync(path.join(tmpdir(), 'opensheets-'));
   const tar = execFileSync('git', ['-C', repo, 'archive', build && build.commit ? build.commit : 'HEAD', 'pixel-boxer'], { maxBuffer: 1 << 30 });
   execFileSync('tar', ['-x', '-C', dir], { input: tar, maxBuffer: 1 << 30 });
-  if (build && build.patch) execFileSync('git', ['apply', '--whitespace=nowarn', path.join(repo, build.patch)], { cwd: dir });
+  if (build && build.patch) execFileSync('git', ['apply', '--whitespace=nowarn', path.join(here, build.patch)], { cwd: dir });
   return { dir, root: path.join(dir, 'pixel-boxer') };
 }
 

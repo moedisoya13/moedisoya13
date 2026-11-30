@@ -169,7 +169,7 @@ test('the open catalogue: an answered card folds to its title on one line, opens
 });
 
 /* (the five questions of the shift and wave rework plans, answered beforehand, so each scenario keeps the cards it was written for) */
-const REWORK = { 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' };
+const REWORK = { 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wip-wave-near': 'near', 'wip-wave-count': 'ok', 'wip-shift-upper': 'lead-ribs', 'wip-roll-count': '2-4', 'pinned-turn': 'half', 'leap-values': 'keep', 'late-rise-prone': 'accept', 'wave-liver': 'fix', 'del-session-1130': 'hold', 'del-ref-open-done': 'hold', 'del-input-mjs': 'hold', 'del-wip-patches': 'hold' };
 test('the open catalogue: 안 고른 것만 shows only the questions with no answer, keeps the one being answered, and is remembered', { skip, timeout: 240000 }, async () => {
   await withOpen({ saved: { picks: { 'screen-cut': 'drop', 'sound-mix': 'good', ...REWORK } } }, async (page, open) => {
     let r = await look(page);
@@ -179,7 +179,7 @@ test('the open catalogue: 안 고른 것만 shows only the questions with no ans
     r = await look(page);
     assert.equal(r.only, 'true');
     assert.deepEqual(Object.keys(r.cards).filter(id => r.cards[id].shown), ['l-sfx', 'free-3'], 'only what has no answer');
-    assert.deepEqual(r.groups, { stage: false, look: true, now: false, free: true }, 'a group with nothing left is not shown');
+    assert.deepEqual(r.groups, { wip: false, stage: false, look: true, now: false, dispose: false, free: true }, 'a group with nothing left is not shown');
     assert.deepEqual(r.toc, ['look', 'free'], 'nor its line in 차례');
     assert.equal(r.none, false);
     noSideways(r, 'the switch on');
@@ -191,7 +191,7 @@ test('the open catalogue: 안 고른 것만 shows only the questions with no ans
     await page.click('.group [data-next="free"]');
     r = await look(page);
     assert.deepEqual(Object.keys(r.cards).filter(id => r.cards[id].shown), ['free-3'], 'let go by 다음 안 고른 것');
-    assert.deepEqual(r.groups, { stage: false, look: false, now: false, free: true });
+    assert.deepEqual(r.groups, { wip: false, stage: false, look: false, now: false, dispose: false, free: true });
 
     // (the next visit finds it on; with every question answered, the page says there is nothing left)
     const again = await open();

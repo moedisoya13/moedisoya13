@@ -53,6 +53,7 @@ export function asLD(s) {
 /* Every group a card has ever had, in the page's order; GROUPS (below, with CARDS) is the ones that still hold an open card.
    A group whose cards were all answered stays here only to head its part of 정해진 것. */
 const GROUP_LIST = [
+  { id: 'wip', title: '멈춘 작업에서 나온 것 (11-29 · 11-30)', note: '11-29의 지시(시프트 · 파도 다듬기, 숄더 롤 연속)로 시작한 세 작업이 사용량 한도로 <b>중간에 멈췄습니다</b>(코드는 <code>docs/wip-2026-11-30/</code>에 패치로 보존, 합치지 않음). 비교 영상은 같은 카드 · 같은 초를 빌드마다 그린 것이고, <b>“다듬는 중”은 미완성</b>입니다. 답은 새 세션이 그 작업을 이어갈 때 씁니다.' },
   { id: 'round', title: '수정 라운드에서 나온 것', note: '11-28 수정 라운드(고치는 사람마다 한 묶음, 패키지 A~L)에서 <b>고친 사람이 대신 고른 값</b>과 <b>고치지 못한 것</b>입니다. 11-28에 답하신 카드 131장은 고친 결과(재현 스크립트의 끝 줄 전 → 후)와 함께 맨 아래 <b>정해진 것</b>으로 옮겼습니다. 라운드의 요약은 <code>docs/pending.md</code> 끝.' },
   { id: 'stage', title: '단계에서 나온 것', note: '수정 라운드 뒤의 단계(<code>a-screen-ai</code>: 게임 화면에 시합 엔진과 두 선수 AI)와 2026-11-28 밤의 지시(타이슨 시프트 · 파도 다시 짜기: <code>docs/shift-rework-plan.md</code> · <code>docs/wave-rework-plan.md</code>)에서 나온 것입니다. 답이 없으면 ★(기획의 기본값)로 만듭니다.' },
   { id: 'audit', title: '점검에서 찾은 것', note: '11-25 자체 점검(에이전트 10회)에서 나온 것 가운데 <b>조정자가 본 저장소(37419ff)에서 직접 다시 돌려 재현한 것만</b>, 겹치는 것을 합쳐 심각도 순으로. 재현 스크립트는 <code>docs/audit-2026-11-25/</code>, 전체 목록은 <code>docs/audit-2026-11-25.md</code>. 아직 아무것도 고치지 않았습니다.' },
@@ -732,6 +733,38 @@ const LIMITS = [
 /* ---- group 4: disposals (each names exactly what goes) */
 const DISPOSE = [
   {
+    id: 'del-session-1130',
+    group: 'dispose',
+    title: '이 세션(11-28 ~ 11-30) — 새 세션이 이어받은 뒤 보관 처리',
+    state: '지울 것: 지금의 작업 세션(대화) 하나를 보관(archive) 처리. 저장소 · 브랜치 · 아티팩트는 그대로. 새 세션이 `docs/handoff.md`로 이어받고, `docs/wip-2026-11-30/`의 세 작업을 받아 간 것이 확인된 뒤에만.',
+    opts: APPROVE,
+    star: 'hold'
+  },
+  {
+    id: 'del-ref-open-done',
+    group: 'dispose',
+    title: '이미 정해져 구현된 비교 영상(arm · lean)',
+    state: '지울 것: `docs/ref/open/`의 `arm-now` · `arm-b` · `lean-now` · `lean-more`(.webm · .jpg 8개)와 `docs/ref/open/patches/arm-b.patch` · `lean-more.patch`. 11-28에 정해져 구현됨(B). 남길 것: `arm-a`(다음 동작 단계에서 씀), `tempo-*`(스파링 템포 단계의 출발점). `tools/openclips.mjs`의 arm · lean 장면은 옛 직접 조작에 기대어 다시 녹화되지 않음.',
+    opts: APPROVE,
+    star: 'hold'
+  },
+  {
+    id: 'del-input-mjs',
+    group: 'dispose',
+    title: '쓰지 않는 직접 조작 코드 `src/game/input.mjs`',
+    state: '지울 것: 파일 하나. 게임 화면이 시합 엔진으로 돌게 된 뒤(a-screen-ai, 52d27fb) 아무도 부르지 않음(저장소에서 이름만 이 페이지 글에 남음). 위 `screen-cut`에서 직접 조작을 다시 얹기로 하시면 지우지 않습니다. `src/game/ai.mjs`는 시험이 쓰므로 남김.',
+    opts: APPROVE,
+    star: 'hold'
+  },
+  {
+    id: 'del-wip-patches',
+    group: 'dispose',
+    title: '멈춘 작업의 패치(`docs/wip-2026-11-30/`) — 이어받아 합친 뒤',
+    state: '지울 것: 패치 셋 · 보고서 셋 · 지시서(공통 포함). 새 세션이 세 작업을 이어서 합치고 시험이 통과한 뒤에만(보고서 내용은 `docs/pending.md`로 옮긴 뒤).',
+    opts: APPROVE,
+    star: 'hold'
+  },
+  {
     id: 'del-session',
     group: 'dispose',
     title: '이 세션 — 인계가 확인된 뒤 보관 처리',
@@ -783,6 +816,124 @@ const FREE = [
   { id: 'free-3', group: 'free', title: '그 밖에 하실 말씀', state: '위 카드에 없는 것 — 화면 · 조작 · 소리 · 링 · 이 페이지 무엇이든. 번호 목록으로 쓰시면 한 줄씩 지시로 읽습니다. (11-28의 메모 둘 — “밀착이 너무 깁니다”(02:02) · “도발 발동이 너무 잦습니다”(21:54) — 은 맨 아래 정해진 것에.)', opts: [] }
 ];
 
+
+/* ---- 11-29 · 11-30: what the stopped stage-S work (docs/wip-2026-11-30/: SS2 the shift, SW3 the wave, SR the shoulder
+   roll; each a patch on 917a247, its report and its brief) leaves to decide, and what the merged S left */
+const WIP = [
+  {
+    id: 'wip-wave-near',
+    group: 'wip',
+    title: '파도의 큰 뒤 튀기: 한 번에 1.5칸이 되려면 더 가까이에서 시작',
+    state: '지시 "한 발짝에 팔방위 1.5칸"을 셈해 보니, 지금 파도를 시작하던 거리(1.55~1.85 m)에서는 1.5칸(67.5°)이 한 번에 1.7~2.0 m라 다리 한계를 넘습니다. 다듬는 중의 빌드는 **1.25~1.45 m에서 시작**해 4L이 뜀마다 69 · 64°(1.5 · 1.4칸), 두 번에 132°(1.40초), 세 번에 199°(1.83초); 5L 두 번 132°(1.23초), 세 번 198°(1.63초). 무게중심 아래 가속 1.32~1.43 g(한도 1.5).',
+    list: [
+      '**위험(잰 값)**: 서서 치는 잽은 1.3 m에서도 8/8 빗나감. 걸어 들어오는 잽은 1.3 m에서 4L 2/8 · 5L 4/8만 빗나감(전 1.62 m에서 8/8). 1.2 m 스트레이트는 튀기 준비 중이면 3/3 맞음, 뛰는 동안은 4L 5/8 · 5L 6/8 빗나감',
+      '빌드는 미완성: 시험 일부만 통과(파도 시험 15개는 통과), 전체 시험 · 시합 균형은 아직'
+    ],
+    clips: 'wave-top',
+    opts: [
+      ['near', '가까이(1.25~1.45 m)에서 시작, 1.5칸', '지시 그대로. 상대 주먹 거리 안에서 준비하므로 준비 중에 맞을 수 있음'],
+      ['far', '지금 거리에서 시작, 뜀을 줄임(약 1칸)', '안전하지만 한 번에 1.5칸은 아님'],
+      ['other', '다르게', '메모에']
+    ],
+    star: 'near',
+    why: '"한 발짝에 1.5칸"을 지키는 길은 이것뿐이고, 뛰는 동안은 주먹을 대부분 피합니다.'
+  },
+  {
+    id: 'wip-wave-count',
+    group: 'wip',
+    title: '파도의 횟수: 라운드당 약 22번 → 다듬는 중 약 11번',
+    state: '합친 파도(e18c54d)는 시합에서 파도를 가진 선수가 라운드당 4L 22.6 · 5L 22.0번 씁니다(옛 파도도 18.8 · 15.5번). 늘어난 것은 로프 규칙(로프 0.8 m 안에서 시작 1.4 → 11.1번)과, 맞아서 끊긴 직후 다시 시작하는 새는 곳(라운드당 약 4번). 다듬는 중의 빌드(새는 곳 고침 + 큰 뒤 튀기)는 **4L 11.9 · 5L 10.5번**, 로프에서 시작 3.0 · 2.4번, 파도 중 맞음 7.1 · 6.1번(전 15.9 · 15.0), 파도 안 시간 13.6 · 12.6초(전 21.8 · 22.7).',
+    clips: 'wave-side',
+    opts: [
+      ['ok', '그 정도(라운드당 10~12번)', '다듬는 중의 값 그대로'],
+      ['fewer', '더 줄임', '얼마나 — 메모에(예: 라운드당 5번 안팎)'],
+      ['other', '다르게', '메모에']
+    ],
+    star: '',
+    why: '★ 없음: 도발처럼 "잦다"의 기준은 보시고 정하실 일입니다.'
+  },
+  {
+    id: 'wip-shift-upper',
+    group: 'wip',
+    title: '시프트 다듬기: 훅이 맞으면 이어지는 "같은 방향의 숏어퍼"',
+    state: '다듬는 중의 빌드: 낮게(머리 4L 1.26 → 1.19 m, 골반 0.62 → 0.55 m) 한 번에 흐르는 옆 이동(중심 옆 속도의 봉우리 3 → 1), 90°에 4L 0.50 · 5L 0.45초. 훅이 맞으면 **앞손(왼손) 숏 어퍼**가 이어지고 오른손 어퍼는 한 칸 밀림(숏 어퍼 뒤 0.12~0.13초). 숏 어퍼를 머리로 겨누면 상대의 제 글러브가 제 팔에 2.3~6.9 cm 박히는 점검 위반이 나와 **옆구리**로 겨눔(맞음 21~41 N·s). 값이 민감해 이웃 값에서 점검이 깨짐.',
+    clips: 'shift-side',
+    opts: [
+      ['lead-ribs', '앞손 숏 어퍼 · 옆구리', '다듬는 중의 값'],
+      ['lead-chin', '앞손 숏 어퍼 · 턱', '다시 시도: 상대 가드의 점검 위반을 먼저 고쳐야 함'],
+      ['rear', '"같은 방향" = 다른 뜻', '예: 같은 쪽으로 도는 뒷손 어퍼 — 메모에']
+    ],
+    star: 'lead-ribs',
+    why: '"같은 방향"을 같은 손으로 읽었고, 점검을 지키며 맞는 과녁은 지금 옆구리뿐입니다.'
+  },
+  {
+    id: 'wip-roll-count',
+    group: 'wip',
+    title: '숄더 롤 연속: 등급별 최대 횟수',
+    state: '지시: "숙련이 오를 수록 1회 연속 사용 횟수가 올라갑니다. 내민 어깨를 좌우로(한 어깨) 서너 번까지". 11-22 답은 "4단계 2번 · 5단계 3번". 다듬는 중의 빌드는 앞어깨 하나가 안팎으로 기울며 흘리는 동작을 만드는 중에 멈춤(미완성: 카드와 시험이 덜 됨).',
+    clips: 'roll',
+    opts: [
+      ['2-4', '4단계 2번 · 5단계 4번', '"서너 번까지"의 끝'],
+      ['2-3', '4단계 2번 · 5단계 3번', '11-22 답 그대로'],
+      ['3-4', '4단계 3번 · 5단계 4번', '']
+    ],
+    star: '2-4',
+    why: '"서너 번까지"를 등급 끝(5단계)에 두었습니다.'
+  },
+  {
+    id: 'pinned-turn',
+    group: 'wip',
+    title: '"맞은 동안 아예 못 돎"(카드 답 bearing-pinned)을 어떻게 넣을까',
+    state: '시프트(e18c54d)는 "경직 중에는 반 칸(22.5°)까지만 돎"으로 넣었습니다. 아예 0으로 하면 기존 시험 넷이 깨집니다(인사이드 어퍼 88.8 → 33.4 N·s, 바디 점검 8.0 → 8.65 cm, 녹화 해시 둘). 지금 규칙: 스트레이트를 맞은 상대에게 훅이 4L 62° · 5L 73°에서 들어감; 아예 0이면 76 · 83°.',
+    clips: 'shift-top',
+    opts: [
+      ['half', '반 칸까지(지금)', '시험은 그대로'],
+      ['zero', '아예 0', '깨지는 동작(인사이드 어퍼 등)을 함께 고침 — 단계 R에서'],
+      ['other', '다르게', '메모에']
+    ],
+    star: 'half',
+    why: '옆은 맞은 상대에게 충분히 잡히고, 0은 다른 기술의 세기를 크게 바꿉니다.'
+  },
+  {
+    id: 'leap-values',
+    group: 'wip',
+    title: '도약 훅의 뒷발(N2b): 등급마다 고른 값',
+    state: '지시대로 모든 등급에서 뒷발이 땅을 차고 뜹니다. 정하지 않은 값을 에이전트가 고름: 뒷발 높이 3등급 1.6 cm · D 2 cm, 두 발이 같이 뜨는 프레임 L 6~7 · D 4~5 · 3등급 2. 함께 남은 것(N2): 공중 무게중심 −1.23~−1.30 g(목표 −1 ± 0.15), 닿을 때 팔꿈치 120°(목표 95~115°), 5L · 5D 착지 뒤 두 발이 2 cm 떠오름.',
+    clips: 'leap',
+    opts: [
+      ['keep', '그대로', ''],
+      ['higher', '더 높게 · 더 오래', '얼마나 — 메모에'],
+      ['other', '다르게', '메모에']
+    ],
+    star: 'keep',
+    why: '등급 차이(L 크게, D 낮고 짧게, 3 가장 작게)를 남긴 값입니다.'
+  },
+  {
+    id: 'late-rise-prone',
+    group: 'wip',
+    title: '엎드림 · 옆으로 쓰러진 선수가 8에 일어날 때',
+    state: '11-28 답("8에 일어나도 자세만 서둘러 갖추면 인정")은 **등으로 누운 경우만** 됩니다(기상 끝부분을 최대 1.75배). 엎드림은 필요한 빠르기(1.667배)부터 넘어질 자세 점검이 걸리고, 옆은 잴 다운 카드가 없어 8이면 여전히 휘청임 → 다시 쓰러짐 → KO.',
+    opts: [
+      ['accept', '받아들임', '알려진 한계로 둠'],
+      ['fix', '고침', '엎드림 · 옆의 기상 동작을 다시 만들어(단계 V 계열) 서두를 수 있게'],
+    ],
+    star: '',
+    why: '★ 없음: 규칙과 동작 사이의 선택입니다.'
+  },
+  {
+    id: 'wave-liver',
+    group: 'wip',
+    title: '옆으로 선 파도에게 리버 훅이 명치에 닿음',
+    state: '옆모습 파도에서는 상대의 리버(간) 훅이 앞으로 돌아 명치에 닿습니다(4L 12번 중 7, 5L 12번 중 4). 지금 시험은 "바디 스트레이트는 간 · 명치 아님, 리버 훅은 간 아님"만 봅니다.',
+    opts: [
+      ['accept', '받아들임', '옆으로 서면 앞이 열린다는 뜻으로'],
+      ['fix', '고침', '리버 훅의 과녁을 몸의 방향에 맞춤']
+    ],
+    star: 'fix',
+    why: '간을 노린 주먹이 명치에 맞는 것은 판정이 틀린 것에 가깝습니다.'
+  }
+];
+
 /* ---- what a stage after the fix rounds asked in the chat and was not answered: a-screen-ai (52d27fb) took five things off
    the old game screen (README; the old page is in the history: git show 52d27fb^:pixel-boxer/src/main.mjs) */
 const STAGE = [
@@ -816,6 +967,7 @@ const STAGE = [
       ['early', '옆 칸에 들어서면 시작', '②가 닿아 옆 칸(71.5°)에 들어선 순간 누르고 ③과 함께 90°에서 닿음. 스트레이트 뒤 4L 0.54초 · 5L 0.45초'],
       ['set', '90°에 다 선 뒤 시작', '0.11초 늦음(4L 0.65초). 스트레이트를 막은 상대에게는 더 정면(46° → 34°)에서 닿음']
     ],
+    clips: 'shift-top',
     star: 'early',
     why: '원본 영상의 “첫 주먹 뒤 0.5초에 상대 옆”과 맞고, 상대가 돌아서기 전에 닿습니다.'
   },
@@ -828,6 +980,7 @@ const STAGE = [
       ['ribs', '앞손 쪽 옆구리로', '“간에 70 N·s면 다운” 규칙이 시프트에는 걸리지 않음: 시프트는 다운을 만드는 기술보다 옆을 잡아 연타를 여는 기술이 됨(스파링 마무리 시각이 움직일 수 있음)'],
       ['liver', '간을 지킴', '90°까지 돌지 않고 간이 보이는 각에서 훅(옆을 덜 잡음) — 어떻게 할지 메모에']
     ],
+    clips: 'shift-side',
     star: 'ribs',
     why: '“90도 옆을 잡고 때리기 시작”을 지키려면 그 자리에서 닿는 곳을 쳐야 합니다.'
   },
@@ -863,7 +1016,8 @@ const STAGE = [
     state: '기본 방향은 그의 뒷손 쪽(등이 앞서는 쪽, 70%). 반대쪽으로 돌 때의 몸.',
     opts: [
       ['mirror', '몸을 거울로 돌려 역시 뒷걸음질', '오른 어깨가 상대를 가리킴. 4L은 마주 섰다가 바꿔 서고(두 반박자), 5L은 공중에서 발을 바꿈(셔플)'],
-      ['forward', '같은 몸으로 앞걸음질', '왼 어깨가 상대 그대로, 가슴 쪽으로 걸어 돎']
+      ['forward', '같은 몸으로 앞걸음질', '왼 어깨가 상대 그대로, 가슴 쪽으로 걸어 돎'],
+      ['fixed', '방향 고정(거울 없음)', '늘 앞손 쪽 어깨가 앞, 뒷손 쪽 어깨가 뒤 — 등이 앞서는 한 방향으로만']
     ],
     star: 'mirror',
     why: '“뒷걸음질로”가 지시의 요점이라 어느 쪽으로 돌든 뒤로 갑니다.'
@@ -925,13 +1079,20 @@ const NOTES_1128B = {
   'free-2': '도발 발동이 너무 잦습니다.'
 };
 export const ANSWERS_1128B = { picks: PICKS_1128B, notes: NOTES_1128B };
+/* (11-29, the chat: “1. 파도는 고정 방향: 앞손 방향 어깨가 앞, 뒷손 방향 어깨가 뒤를 향합니다. …” answered the two
+   wave cards of v6; docs/pending.md “사용자 지시 (2026-11-29, 채팅)”) */
+const PICKS_1129 = { 'wave-read': 'profile', 'wave-other-side': 'fixed' };
+const NOTES_1129 = { 'wave-other-side': '(채팅) 파도는 고정 방향: 앞손 방향 어깨가 앞, 뒷손 방향 어깨가 뒤를 향합니다. / 파도는 완급을 주며 뒤로 세게 통통 튀어서 두세 발짝 고속으로 이동합니다. 한 발짝에 팔방위 1.5칸.' };
 // (each 제출 whose cards left their groups, the latest first: when it was sent, for 정해진 것)
 const SUBMITS = [
+  { picks: PICKS_1129, notes: NOTES_1129, at: '2026-11-29 (채팅)' },
   { picks: PICKS_1128B, notes: NOTES_1128B, at: '2026-11-28 21:54' },
   { picks: PICKS_1128, notes: NOTES_1128, at: '2026-11-28' }
 ];
 // (what came of each answer; a group's default where every card of it came to the same)
 const DONE = {
+  'wave-read': '**만듦**(SW, e18c54d): 옆모습(골반 −76~−82°, 가슴 −84°, 어깨선 6~7°) 뒷걸음질, 둘레 4L 1.82 · 5L 2.22 m/s',
+  'wave-other-side': '**다듬는 중 · 멈춤**(SW3, `docs/wip-2026-11-30/SW3.patch`): 거울을 없애고 한 방향, 큰 뒤 튀기(한 번에 1.5칸) — 위 묶음 “멈춘 작업에서 나온 것”',
   'a-fall-edge': '**고침**(B): 쓰러진 몸의 관절을 벽 · 로프 · 기둥 패드 안쪽으로 옮김. 6-1 yes(누운 270프레임 중 255에서 벽돌 안) → no(0) · 6-2 yes(머리가 로프 밖 0.49 m) → no · 6-1-shot yes → no',
   'a-standoff': '**고침**(A): 쉼이 끝나면 거리와 상관없이 한 번 굴려, 치기로 하면 걸어 들어가 침. 2-1 yes(7/7라운드 주먹 0) → no · 1-3 yes → no(모든 라운드에 주먹)',
   'a-ropes-stuck': '**고침**(A; 메모의 로프어도프 기술은 아직, 순서의 끝): 로프를 등지면 상대를 돌아 넓은 쪽으로, 체력 30 이상이면 그 등급의 피벗으로 돌아 나옴. 6-5 yes(한 번에 최장 29.1초) → no(0.4초) · 3-2 yes(구석 16.4초) → no(0초)',
@@ -1037,7 +1198,7 @@ const CHAT_1128 = [
   { id: 'chat-6', title: '진행', said: '“6. 순차적 진행.”', done: '**정함**: 위 `stage-order`의 순서대로 한 번에 하나씩' }
 ];
 
-const order = (g) => [...ROUND, ...STAGE, ...AUDIT, ...LOOK, ...NEW, ...CARRY, ...LIMITS, ...DISPOSE, ...FREE].filter((c) => c.group === g);
+const order = (g) => [...WIP, ...ROUND, ...STAGE, ...AUDIT, ...LOOK, ...NEW, ...CARRY, ...LIMITS, ...DISPOSE, ...FREE].filter((c) => c.group === g);
 const submitOf = (c) => SUBMITS.find((x) => c.id in x.picks || c.id in x.notes);
 const answered = (c) => !!submitOf(c) || c.id === 'a-about';
 export const CARDS = GROUP_LIST.flatMap((g) => order(g.id).filter((c) => !answered(c)));

@@ -166,8 +166,16 @@ test('every card answered at 21:54 is decided with the pick and memo as sent, sa
   assert.match(decided.get('l-open').done, /^\*\*고침\*\*/);
   // (what is left to ask: the two not answered again, the chat's question about the old game screen, a new free memo)
   // (and the questions of the shift and wave rework plans of 11-28, each with its plan's default as ★)
-  assert.deepEqual(CARDS.filter((c) => c.kind !== 'note').map((c) => c.id), ['screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side', 'l-sfx', 'sound-mix', 'free-3']);
-  assert.deepEqual(['shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side'].map((id) => question(id).star), ['early', 'ribs', 'no', 'profile', 'mirror']);
+  // (11-30: the stopped stage-S work's questions first, then the stage's, and what may be thrown away once the next session has it)
+  assert.deepEqual(CARDS.filter((c) => c.kind !== 'note').map((c) => c.id), ['wip-wave-near', 'wip-wave-count', 'wip-shift-upper', 'wip-roll-count', 'pinned-turn', 'leap-values', 'late-rise-prone', 'wave-liver', 'screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'l-sfx', 'sound-mix', 'del-session-1130', 'del-ref-open-done', 'del-input-mjs', 'del-wip-patches', 'free-3']);
+  assert.deepEqual(['shift-hook-start', 'shift-hook-target', 'shift-dark'].map((id) => question(id).star), ['early', 'ribs', 'no']);
+  // (the two wave cards, answered in the chat of 11-29: the side-on reading, and one fixed direction)
+  for (const [id, said] of [['wave-read', '옆모습: 앞어깨가 상대를 가리킴'], ['wave-other-side', '방향 고정(거울 없음)']]) {
+    const d = DECIDED_LIST.find((x) => x.id === id);
+    assert.ok(d && d.at === '2026-11-29 (채팅)' && d.said === said, id);
+  }
+  // (each stopped work's comparison is a recorded group, and the cards with a ★ name one of their options)
+  for (const id of ['wip-wave-near', 'wip-wave-count', 'wip-shift-upper', 'wip-roll-count', 'pinned-turn', 'leap-values']) assert.ok(CARDS.find((c) => c.id === id).clips, `${id}: its builds side by side`);
   assert.deepEqual(question('screen-cut').opts.map((o) => o[0]), ['drop', 'back', 'other']);
   assert.match(question('screen-cut').opts[1][1], /사다리 · COUNTER! · 진동/);
   assert.ok(!open.has('free-2'), 'the free memo of 21:54 stays with its answer');
@@ -179,12 +187,12 @@ test('nothing counts as picked until picked; the stars button picks only when pr
   assert.equal(n.memos, 0);
   assert.equal(n.of, QUESTIONS.filter((q) => !q.parent && q.opts.length).length);
   // (the questions with choices still open, every one: after the 제출 of 21:54 three, and the five of the rework plans)
-  assert.deepEqual(QUESTIONS.filter((q) => !q.parent && q.opts.length).map((q) => q.id), ['screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'wave-read', 'wave-other-side', 'l-sfx', 'sound-mix']);
+  assert.deepEqual(QUESTIONS.filter((q) => !q.parent && q.opts.length).map((q) => q.id), ['wip-wave-near', 'wip-wave-count', 'wip-shift-upper', 'wip-roll-count', 'pinned-turn', 'leap-values', 'late-rise-prone', 'wave-liver', 'screen-cut', 'shift-hook-start', 'shift-hook-target', 'shift-dark', 'l-sfx', 'sound-mix', 'del-session-1130', 'del-ref-open-done', 'del-input-mjs', 'del-wip-patches']);
   assert.equal(answersText({}, {}), '');
   // (the one group with a ★ left: exactly its ★ picked; the others, with none, left alone)
   const starred = starRest('stage', {}),
     stars = QUESTIONS.filter((q) => !q.parent && q.star && CARDS.find((c) => c.id === q.card).group === 'stage');
-  assert.deepEqual(starred, { 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' });
+  assert.deepEqual(starred, { 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no' });
   assert.equal(Object.keys(starred).length, stars.length);
   for (const [k, v] of Object.entries(starred)) assert.equal(v, question(k).star, `${k}: picked ${v}, not its ★`);
   for (const k of Object.keys(starred)) assert.equal(CARDS.find((c) => c.id === question(k).card).group, 'stage');
@@ -192,9 +200,9 @@ test('nothing counts as picked until picked; the stars button picks only when pr
   // (an answer already given stays, in the group and out of it; a question with no ★ is left alone; a follow-up opened by an
   // answer is picked only if it has a ★)
   const kept = starRest('stage', { 'screen-cut': 'other', 'l-sfx': 'sfx-1' });
-  assert.deepEqual(kept, { 'screen-cut': 'other', 'l-sfx': 'sfx-1', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' }, 'screen-cut.how has no ★');
+  assert.deepEqual(kept, { 'screen-cut': 'other', 'l-sfx': 'sfx-1', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no' }, 'screen-cut.how has no ★');
   const given = starRest('stage', { 'l-sfx': 'sfx-1', 'sound-mix': 'fix' });
-  assert.deepEqual(given, { 'l-sfx': 'sfx-1', 'sound-mix': 'fix', ...({ 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no', 'wave-read': 'profile', 'wave-other-side': 'mirror' }) });
+  assert.deepEqual(given, { 'l-sfx': 'sfx-1', 'sound-mix': 'fix', ...({ 'screen-cut': 'back', 'shift-hook-start': 'early', 'shift-hook-target': 'ribs', 'shift-dark': 'no' }) });
   assert.equal(starRest('now', { 'sound-mix': 'fix' })['sound-mix.how'], undefined, 'sound-mix.how has no ★');
 });
 
