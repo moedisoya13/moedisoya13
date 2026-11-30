@@ -1,204 +1,262 @@
-# HANDOFF — Pixel art 쿼드 가우시안 스플랫 모델링
+# HANDOFF — Pixel art 쿼드 가우시안 스플랫 · BB 필드 테스트
 
-> 작성 2026-11-25 · 이전 세션 `session_01Juyi5GikZkVpyhYK2rjr6D` → 같은 제목의 새 세션으로 인계
-> 이 문서 하나만 읽으면 이어서 작업할 수 있도록 썼습니다. 세부는 각 README·문서 링크를 따라가세요.
+> 인계 **H2** · 작성 2026-11-30 · 이전 세션 `session_01Juyi5CsKe8tKoYnxVEPuQA` ("Pixel art quad gaussian splats 모델링") → 새 세션 **"Pixel art quad gaussian splats · BB 필드 테스트 ×2 (파쿠르 준비)"**
+> 이 문서 하나로 이어서 작업할 수 있게 썼습니다. H1(니케 시기, 2026-11-25)의 인계 문서는 git 기록(`git show 1ff55e6:pixel-splat/docs/HANDOFF.md`)에 있습니다.
 
 ## 0. 30초 요약
 
-- **무엇**: 3D 모델을 납작한 가우시안 splat("quad splat") 수만 개로 표현하고, 색 대신 G-buffer¹(albedo·normal·depth·roughness·metallic·coverage)를 학습시켜 저해상도로 그린 뒤 조명을 나중에 붙이는 **3D 픽셀아트 렌더러** `pixel-splat/`. tomcc(@_tomcc)의 2026-11 데모가 동기.
-- **예제**: 「사모트라케의 니케」를 코드로 조형(SDF²) → 60k splat 학습 → 뼈대·IK 걷기 → Almost Pixel Perfect(APP) → 아이폰 전체 화면 "거상" 영상.
-- **현재 빌드**: **v4** = 사진에서 오려낸 좌우 날개 + 발 자리의 손 + 새 룩(stylized). 모델은 `pixel-splat/models/nike_v4_60k.pt`.
-- **미결**: 28건(결정 21 + 파기 승인 7). 카탈로그 artifact에서 사용자가 답하는 중 → §6.
-- **다음 할 일**: §8의 시작 절차(미결 briefing → Opus(high) 10회 점검 제안).
+- **무엇**: `pixel-splat/`은 3D 모델을 납작한 가우시안 splat 수만 개로 표현해 저해상도 픽셀아트로 그리는 렌더러입니다. 지금은 그 위에서 **게임 기획 단계의 프로토타입**을 만들고 있습니다.
+  - 맨몸 마네킹 **BB**(베이스 바디)로 액션을 먼저 개발하고, 스킨은 나중에 입힙니다.
+  - 맵은 **그레이박스**(회색 상자로 만든 임시 맵)로 먼저 만듭니다.
+  - 결과물은 claude.ai에서 바로 해 볼 수 있는 artifact 페이지 **「BB 필드 테스트」**입니다.
+- **현재 빌드**: **×2 밀도**(BB 약 32px), 45° 카메라, 60fps 스프라이트 8방향.
+  - 동작: 숨 쉬는 가드 대기, 사람 보행 기준 걷기·달리기, 출발·멈춤·전환, 원투(복싱 카탈로그에서 가져옴)
+  - 원투 관련: 이동 중 급정지 원투, 원투 연타
+  - 화면·조작: iPhone 맞춤 화면, 떠다니는 스틱
+- **미결**: 미결 카탈로그 artifact에서 사용자가 답하는 중입니다(§6).
+- **다음 할 일**: §8의 시작 절차를 따릅니다. 미결 briefing을 한 다음, Opus(high) 10회 점검을 제안합니다.
 
-## 1. 위치와 상태
+## 1. 버전 동기화 (세션 사이의 기준표)
 
-| 항목 | 값 |
-|---|---|
-| repo | `moedisoya13/moedisoya13` (GitHub 접근은 이 repo로만 한정됨) |
-| 작업 브랜치 | `claude/vibrant-dijkstra-2srtrd` — **`master`에 병합되지 않음, PR 없음** |
-| 프로젝트 폴더 | `pixel-splat/` (repo의 다른 내용은 긱뉴스 다이제스트 자동화로, 이 작업과 무관) |
-| 테스트 | `cd pixel-splat && python -m pytest -q -p no:cacheprovider` → 27 passed |
-| 카탈로그 | https://claude.ai/artifact/E3CXeGxitRj3ALsZH9iEte (소스: `docs/catalog/open-items.html`) |
+새 세션은 시작하자마자 아래 값을 실제와 대조합니다(§8의 1단계). 다르면 작업 전에 사용자에게 알립니다.
+세션을 마칠 때는 이 표를 갱신하고 인계 번호를 하나 올립니다(H2 → H3).
 
-**새 세션은 새 컨테이너에서 `master`를 기준으로 시작합니다.** 먼저 작업 브랜치를 가져와야 `pixel-splat/`이 보입니다(§8).
-`out/`(산출물)·`.venv/`·scratchpad는 git에 없으므로 새 세션에는 없습니다. 재생성 방법은 §5.
+| 항목 | H2 기준값 | 확인 방법 |
+|---|---|---|
+| repo / 브랜치 | `moedisoya13/moedisoya13` · `claude/affectionate-cray-hqislz` (master에 병합 안 됨, PR 없음) | `git fetch origin claude/affectionate-cray-hqislz` |
+| 코드 기준 커밋 | `1ff55e6` (×2 빌드). 이 문서를 넣은 인계 커밋은 그 바로 다음 커밋 | `git log --oneline -3` |
+| 테스트 | 273 passed, 6 deselected(느린 테스트). 느린 테스트는 `PLAY_BUILD=out/play6 -m slow`로 6 passed | §5 |
+| 게임 페이지 | 「BB 필드 테스트」 https://claude.ai/artifact/Md4Q7ddBch5zQZduezkmPs · **4번째 버전**(version id `1795867362-79e3`) · 소스 `out/play6` | `Artifact read` |
+| 미결 카탈로그 | 「BB 미결 카탈로그 · H2」. URL은 §6에 적고, 응답은 그 DB에 저장 | `ArtifactData get` |
+| 스킬 | `.claude/skills/quad-gaussian-model/` (repo 안). zip은 git 밖이라 새로 만들어야 함. H2 zip sha256 앞자리 `691483efc169d892` | §5 |
+| 보존 입력 | `models/bb2/soldier_splats.pt` (sha256 앞자리 `6122afb71e36a097`), `models/clips/onetwo_5m.npz` (`61e13d99241dfdc8`), `onetwo_5a.npz` (`52a2f9cc6a1f4f01`) | `sha256sum` |
 
-## 2. 사용자와 작업 규칙
+## 2. 사용자와 작업 규칙 (모두 유효)
 
-- **한글 우선 출력**, 영어는 효율을 위해 섞어 씀. 문서·보고·커밋 설명 본문 모두.
-- 사용자는 비전공자·바이브 코더: **생소한 용어·원리는 쉬운 말 각주**를 붙임.
-- **구현은 Fable(high) agent**, **점검(audit)은 Opus(high)** — 사용자가 지정한 역할 분담. 주 세션은 분배·검증·학습·렌더·보고.
-- agent 보고는 그대로 믿지 않고 **결과 이미지를 직접 열어 확인**한 뒤 병합(이전 세션에서 agent의 사진 라벨 오류 지적 등으로 효과 확인).
-- 추정과 확인을 구분해서 말하기. 사진 대조·수치는 "쟀다/추정이다"를 명시.
-- PR은 사용자가 요청할 때만. 커밋·push는 작업 브랜치에.
-- **파기는 사용자 승인 후에만** (카탈로그의 "파기 승인" 절).
-- 저작권: 원본 사진은 repo에 넣지 않음(파생 윤곽 `wings.npz`만). 기존 게임·캐릭터 재현 금지 규칙과 무관한 공공 조각상.
+- **한글 우선 출력**. 효율을 위해 영어를 섞어 씁니다. 사용자는 비전공자이자 바이브 코더이므로, 생소한 용어와 원리에는 **쉬운 말 각주**를 붙입니다.
+- **구현은 Opus(high) agent**에게 맡깁니다(가능한 경우). **점검(audit)은 별도 Opus(high) agent**가 합니다. 스킬을 만드는 agent는 Opus(xhigh)입니다.
+  - 주 세션의 역할: 일을 나누고, 결과를 검증하고, 보고합니다.
+- **agent 보고를 그대로 믿지 않습니다.** 결과 이미지를 직접 열고, 숫자와 테스트를 다시 돌려 확인한 뒤 보고합니다.
+  - 보고할 때는 "쟀다(확인)"와 "추정"을 구분합니다.
+  - 실제로 agent의 보고가 틀린 적이 있습니다. 예: "전환 각도 5° 이하"라고 보고했지만 실제로는 8.7~16.4°였습니다.
+- **파일·브랜치·artifact 파기는 사용자 승인 후에만** 합니다. **PR은 사용자가 요청할 때만** 만듭니다.
+  - 커밋과 push는 작업 브랜치에 합니다.
+  - 커밋 메시지 끝에는 시스템이 주는 attribution 줄을 붙입니다.
+- 사용자에게 결정을 물을 때는 선택지마다 **추천안을 먼저** 놓고, 그 이유와 비용(시간·용량)을 함께 적습니다.
+- 대화에서 큰 묶음의 작업이 끝나면 다음 순서를 지킵니다.
+  1. 구현 agent에게 맡깁니다.
+  2. 주 세션이 직접 검증합니다.
+  3. 별도 점검 agent가 읽기 전용으로 점검합니다.
+  4. 점검에서 나온 것을 고칩니다.
+  5. 같은 artifact URL에 다시 게시합니다.
+  6. GIF로 보여 줍니다.
+- 계정의 Claude Code 메모리는 꺼져 있습니다(2026-11-30 확인). 그래서 규칙은 이 문서로 전달합니다.
 
-## 3. 요청 이력과 결과 (시간순)
+## 3. 요청 이력과 결과 (BB 시기, 시간순)
 
-| # | 사용자 요청 | 한 일 | 결과물 |
-|---|---|---|---|
-| 1 | tomcc의 quad gaussian splat 픽셀아트 기법을 소스로 분석·숙지 | 2DGS·gsplat·deferred GS 소스 분석, CPU용 미분 가능 tile rasterizer 직접 구현, 데모 기사 | `docs/ANALYSIS.md`, `pixelsplat/` 코어 |
-| 2 | 예제: 승리의 여신상을 자연스럽게 걷게 | SDF 조형, 12뼈 skeleton, 2-bone IK 걷기(발 고정), 접지 그림자 | `examples/nike/nike.py`, `pixelsplat/sdf.py`·`skin.py` |
-| 3 | 날개 형태를 사진으로 다시 참조 | 뒤로 누운 아치형으로 재조형 | (v2) |
-| 4 | Almost pixel perfect로 | 뼈 기준 patch + 격자 snap + 무혼합 합성 | `--app` |
-| 5 | 원본 날개는 비대칭·더 짧음, 이미지 검색 후 재검증 | Commons 사진 14장 확보, 수치 대조, 좌우 다른 날개 | (v3) README "날개 검증" |
-| 6 | iPhone 화면 가득, 거상처럼 재구축 | 60k splat·320px 학습, 눈높이 카메라, 광장·사람·shadow map | `colossus.py`, `pixelsplat/shadow.py` |
-| 7 | ①옆모습 사진에서 좌우 날개 추출해 그대로 모델링 ②APP 샘플 수준 화질 ③발 대신 달걀 덮은 듯한 손 | Fable(high) agent 2개 병렬 → 병합·재학습·재렌더 | (v4) `wings.py`·`extract_wings.py`·`wings.npz`, `gbuffer.py`·`look.py`·`marble.py`, `hand_sdf` |
-| 8 | 새 세션 handoff, 미결 카탈로그, 파기 승인 절차, 개시 prompt | 이 문서, 카탈로그 artifact | `docs/HANDOFF.md`, `docs/catalog/` |
+| # | 사용자 요청 | 결과 |
+|---|---|---|
+| 1 | 마네킹 호칭 → "베이스 바디(BB)"로 액션 먼저, 스킨은 나중, 맵은 그레이박스 | 방향 확정 |
+| 2 | 모션 카탈로그 artifact(GGHUZQ9rFWLoRojwCzaK3N)의 레벨 5 원투를 BB에 | `import_pose.py`: 카탈로그 코드를 node로 돌려 자세를 뽑고, 뼈를 짝지어 옮김. 카탈로그 소스·추출본은 `examples/soldier/catalog_src/`에 보존 |
+| 3 | 팔꿈치가 가슴을 뚫음 → 몸통 밖으로, 손에 벙어리장갑 관절(주먹 쥐었다 폄) | `arms.py`(팔꿈치 회전), 손 뼈 4개, grip 규칙, 손목 범위 "사람 수준" |
+| 4 | 3/4 시점 그레이박스 맵 → 카메라 45° | `examples/map/` (`layout.json`, `graybox.py`, `isocam.py`) |
+| 5 | 자연스러운 동작은 어떤 원리로 QC하나 | `examples/soldier/qc.py`, `QC.md`: 균형(CoM·XCoM·ZMP¹), 저크² 튐, 주먹 순서 |
+| 6 | 플레이 가능한 artifact | `examples/map/play.py` + `play/index.html` → 「BB 필드 테스트」 |
+| 7 | 더 극세 픽셀(×3), 부드러운 모션(60fps·전환), 빠른 달리기, 스텝 삭제 | play3: 페이지 버그 11개를 고치고 브라우저 테스트를 붙임 |
+| 8 | 점검 결과 수정 + 이동 중 원투·연타(A), 반대로 꺾을 때 뒷걸음 금지(B) | play4: 고원 가림, 화면 배율 어긋남, 프레임 끊김, 급정지 원투, 회전 감속 |
+| 9 | 걷기·달리기 자연스럽게 / 스틱 조작성 / iPhone 맞춤 | 사람 보행 기준값에 맞춘 재구성(`motion.py`), 스틱 히스테리시스·떠다니는 스틱, 안전 영역 이중 여백 수정, 아틀라스를 조금씩 읽기 |
+| 10 | 파쿠르(큰·낮은 낙하, 매달려 오르기, 뛰어넘기) 자동 발동 | **설계만 완료**: `docs/parkour/SPEC.md`. 결정 사항: 규격 높이, 2단계까지, 약 17MB 허용 |
+| 11 | ×2로 픽셀 하향 | play6 (현재 게시본) |
+| 12 | 인계: 미결 카탈로그, 파기 승인, 새 세션 prompt | 이 문서, 카탈로그 |
 
-## 4. 코드 지도
+## 4. 코드 지도 (BB 관련)
 
 ```
 pixel-splat/
-  pixelsplat/                코어 라이브러리
-    camera.py     카메라(OpenCV 규약). 원근·직교를 3x4 행렬 하나로
-    mesh.py       GLB/OBJ 로더(PBR), 데모 기사
-    gt.py         정답 G-buffer용 numba z-buffer 렌더러, 표면 샘플링
-    splats.py     SplatModel(위치·회전·크기·불투명도·재질·patch)
-    raster.py     ★ 미분 가능한 2D 가우시안 tile rasterizer (sparse binning, hard=무혼합)
-    train.py      G-buffer 학습(L1, Adam), patch k-means, TrainConfig(extent/target/elev_range)
-    shade.py      deferred PBR, postprocess, patch snap, FrameConfig/ShadeConfig, stylized()
-    gbuffer.py    2배 렌더 후 투표(select_downsample), despeckle, normal smoothing, SSAO
-    shadow.py     splat shadow map(직교 깊이 지도) → 몸·바닥 그림자
-    skin.py       Skeleton, 거리 기반 가중치, pose_splats(LBS)
-    sdf.py        SDF 조형 도구 + marching cubes
-    lod.py        (실험) 화면 크기 이하 splat 병합 — 기본 룩에는 미사용
-    cli.py        python -m pixelsplat bake|render|demo
-  examples/nike/
-    nike.py           조형(body/trail/hand_sdf) · skeleton · walk_pose · sculpt/bake/animate CLI
-    wings.py          사진 기반 날개 SDF (wings.npz 사용)   ← extract_wings.py 가 생성
-    extract_wings.py  옆모습 사진 → 윤곽 SDF + 깃털 결 (사진 필요, §5)
-    marble.py         풍화 대리석 칠(paint), repaint_splats
-    look.py           룩 조합: upgrade(studio), colossus_shade, clean
-    repaint.py        학습된 모델에 새 칠만 입히기(형태가 같을 때만 유효)
-    colossus.py       아이폰 해상도 거상 렌더(walk/still/orbit)
-  models/nike_v4_60k.pt   v4 학습 모델(60k splat) — handoff용으로 보존
-  scripts/        snap_stability.py, look_stability.py (프레임 간 변화 픽셀 측정)
-  tests/          test_pipeline.py(11) + test_look.py(16)
-  docs/           ANALYSIS.md(기법 분석) · LOOK.md(룩 옵션·측정) · HANDOFF.md · catalog/
+  pixelsplat/                 렌더러 코어 (H1 문서 §4 참고)
+  examples/soldier/           마네킹 리그와 동작
+    rig.py        뼈 36개(몸 20, 손 4, 보조 12), 관절 한계, LIMIT_SETS("human" 손목)
+    body.py costume.py soldier.py   몸 조형 → bake(`soldier.py bake`)
+    motion.py     ★ 걷기 60프레임(1.0초), run_gait_rots(3.75 m/s, 40프레임), guard_idle_rots — 사람 보행 기준 곡선 + ZMP 균형 + 디딘 발 고정
+    import_pose.py  다른 스켈레톤(카탈로그) → BB로 옮기기, arms.py(팔꿈치 회전, 손 회전 한계 10°)
+    qc.py, QC.md  동작 QC (check|walk|run|all)
+    mocap.py      영상 → MediaPipe 관절 → 동작 (requirements-mocap.txt)
+    catalog_src/  모션 카탈로그 카드 추출 스크립트(export*.mjs)와 1-2@5m/5a 추출본(.json.gz)
+  examples/map/
+    layout.json   그레이박스 배치(고원 1.6 m + 경사로, 턱 0.8 m, 바위, 나무, 연못, 길)
+    graybox.py    맵 bake(--density N), Mannequin, SpriteRenderer
+    isocam.py     RefCam(elev 45°, 11.1 px/unit ×밀도)
+    moves.py      ★ 페이지가 재생하는 클립 전부: 루프, 전환(start, stopA/B, w2r_*, r2w_*), 급정지 원투(qw*/qr*), root advance, report
+    play.py       build / check → out/playN (index.html + assets/ + manifest.json), 스프라이트 캐시
+    play/index.html  ★ 게임 페이지(상태 기계, 스틱, 픽셀 단위 깊이 합성, iPhone 맞춤, 로더)
+  models/
+    bb2/          BB bake 결과(soldier_splats.pt 60k) — out/bb2 대신 이것을 복사해 씀
+    clips/        원투 클립(onetwo_5m.npz = 기본, 5a = 대안)
+    nike_v4_60k.pt  H1 시기 모델
+  docs/parkour/   파쿠르 설계서 SPEC.md, 맵 분석 스크립트(probe_*.py), 테스트 코스(parkour_course.json), 기존 맵 추가안(layout_plus.json)
+  docs/images/gait_ref_before_after.png   걷기·달리기 관절 곡선 vs 사람 기준 범위
+  tests/          test_play_page.py(브라우저, Playwright), page_driver.js, test_moves.py, test_qc.py, test_map.py ...
 ```
 
-좌표계: **y 위, 정면 +z, +x가 그녀의 왼쪽, 바닥 y=-1**, 목 절단면 y≈0.64. 거상에서는 1 단위 = 20 m.
-
-## 5. 환경 구축과 재현
+## 5. 환경 구축과 재현 (새 컨테이너)
 
 ```bash
-# 1) 브랜치 (새 세션에서)
-git fetch origin claude/vibrant-dijkstra-2srtrd
-# 2) 환경 — PyPI의 torch는 CUDA 빌드지만 CPU에서 동작. download.pytorch.org는 차단됨. 설치 약 5분
-uv venv .venv -p 3.13 && source .venv/bin/activate && uv pip install -r pixel-splat/requirements.txt
-cd pixel-splat && python -m pytest -q -p no:cacheprovider          # 27 passed
-# 3) 보존된 v4 모델로 바로 렌더 (out/ 은 git 밖)
-mkdir -p out/nike_v4 && cp models/nike_v4_60k.pt out/nike_v4/nike_splats.pt
-python examples/nike/nike.py animate -o out/nike_v4 --app --clips cycle --px 256 --scale 3   # 약 4.5분
-python examples/nike/colossus.py -o out/nike_v4 --clips still                                 # 약 40초
-python examples/nike/colossus.py -o out/nike_v4 --clips walk                                  # 약 24분 (72프레임)
-python examples/nike/colossus.py -o out/nike_v4 --clips orbit                                 # 약 46분 (144프레임)
-# 4) 형태를 바꿨다면 처음부터
-python examples/nike/nike.py sculpt -o out/nike_v4 --voxel 0.006                              # 약 1.5~4분
-python examples/nike/nike.py bake   -o out/nike_v4 --splats 60000 --res 320 --views 56 --iters 300 --elev-lo -35 --elev-hi 30   # 약 15분 (2.9 s/it)
+cd /home/user/moedisoya13 && git fetch origin claude/affectionate-cray-hqislz
+# 새 세션의 지정 브랜치를 이 tip 위에 올림(merge 또는 reset — 지정 브랜치가 비어 있으면 reset)
+uv venv .venv -p 3.13 && uv pip install -p .venv -r pixel-splat/requirements.txt   # torch(CPU 동작), numba 등. 약 5분
+# (모캡이 필요할 때만) uv pip install -p .venv -r pixel-splat/requirements-mocap.txt ; apt-get update && apt-get install -y libegl1 libgles2
+cd pixel-splat && export PYTHONPATH=.:examples/soldier && PY=../.venv/bin/python
+$PY -m pytest -q -p no:cacheprovider                       # 273 passed (약 6분). Chromium/Playwright는 컨테이너에 기본 설치
+# out/ 복원 (git 밖)
+mkdir -p out/bb2 out/onetwo4/5m && cp models/bb2/* out/bb2/ && cp models/clips/onetwo_5m.npz out/onetwo4/5m/clip.npz
+$PY examples/map/graybox.py build --density 2              # → out/map_45x2 (약 6분, 격자 0.03125 m)
+$PY examples/map/play.py build                             # → out/play6 (스프라이트 6,248프레임 렌더 약 40분, 4코어)
+$PY examples/map/play.py check -o out/play6
+PLAY_BUILD=out/play6 $PY -m pytest -q -p no:cacheprovider -m slow tests/test_play_page.py   # 6 passed
+# 스킬 zip (claude.ai 설정 → Skills에 올림)
+cd /home/user/moedisoya13/.claude/skills && mkdir -p ../../skill-zips && zip -qr ../../skill-zips/quad-gaussian-model.zip quad-gaussian-model
 ```
 
-빠른 반복용: `sculpt --voxel 0.011`(약 20초), `bake --splats 30000 --res 192 --iters 0`(학습 없이 mesh에서 초기화).
-
-**날개를 다시 추출하려면 사진이 필요합니다**(repo에 없음). 출처는 `wings.npz`의 `meta`에 기록:
-왼쪽 = 사용자가 준 왼쪽 옆모습 사진(1750×2576, 새 세션에 다시 첨부 필요), 오른쪽 = Commons `Louvre Victoire de Samothrace (Winged Victory) (9811957165).jpg`.
+- 무거운 작업(bake, 렌더)은 **하나씩** 돌립니다. CPU가 4코어뿐이라 겹치면 둘 다 느려집니다.
+- 무거운 Python에는 `MALLOC_MMAP_THRESHOLD_` 등을 함께 씁니다(`models/bb2/bake.sh` 참고).
+- 원투를 처음부터 다시 뽑을 때의 순서입니다.
+  1. 모션 카탈로그 artifact의 게시 파일을 `Artifact read`로 받습니다.
+  2. `node examples/soldier/catalog_src/export.mjs <src> 1-2@5m out.json`
+  3. `import_pose.py retarget out.json -o out/onetwo4/5m --outfit none --model out/bb2 --wrist-range human --hand-turn-max 10`
+- 페이지 게시는 `Artifact publish`로 합니다. url은 위 게임 페이지이고, `file_path`는 `out/play6/index.html`, `root`는 `out/play6`이며, `files`에는 assets 7개를 넣습니다. 게시 전에 index.html을 전부 읽습니다.
 
 ## 6. 미결 사항 (카탈로그와 같은 ID)
 
-사용자 응답은 카탈로그 artifact의 DB에 저장됩니다. **읽는 법**: `ArtifactData`(ToolSearch로 로드) `action:"get"`, `url:"https://claude.ai/artifact/E3CXeGxitRj3ALsZH9iEte"`, `collection:"responses"`, `doc_id:"current"` → `answers.{ID}.{choice,label,note}`, `text`(요약). 이력은 `submissions` collection. 문서가 없으면 아직 미제출입니다.
+**카탈로그**: 「BB 미결 카탈로그 · H2」 — URL: (아래 §6 끝에 기록)
+
+- **응답 읽는 법**:
+  1. `ArtifactData`를 ToolSearch로 로드합니다.
+  2. `action:"get"`, `url:<카탈로그>`, `collection:"responses"`, `doc_id:"current"`로 읽습니다.
+  3. 응답은 `answers.{ID} = {choice, label, note}` 형태이고, 전체 요약은 `text`에 있습니다.
+- **이력**: `submissions` collection에 쌓입니다. 문서가 없으면 아직 제출하지 않은 것입니다.
 
 | ID | 미결 | 선택지(→ 제안) |
 |---|---|---|
-| B1 | 스튜디오 기준 빌드 v3 vs v4 | → v4 / v3 / 섞기 |
-| B2 | 룩 classic vs stylized | → stylized / classic / 약하게 |
-| B3 | APP 기본 여부 | → 켬 / 끔 / 장면별 |
-| B4 | 거상 걷기 v3 vs v4 | → v4 / v3 / 다시 |
-| B5 | 거상 회전 채택·구도(날개 잘림) | v4 그대로 / → 카메라 멀리 / 제외 |
-| S1 | 손 모양(손가락 길고 벌어짐) | → 짧고 둥글게 / 유지 / 더 크게 / 발로 복귀 |
-| S2 | 오른쪽 날개 +20% | 사진 그대로 / → 왼쪽 크기로 / 왼쪽 뒤집어 사용 / 각도 재추정 |
-| S3 | 정면 날개 위치(낮고 작음, 3/4 정면에서 오른쪽 날개가 막대처럼 보임) | → 보정 / 유지 |
-| S4 | 몸통·옷 주름 정밀도 | 유지 / → 옷자락 개선 / 사진 추출 |
-| S5 | 날개·천 움직임 | → 유지 / 천 / 날개 큰 동작 |
-| L1 | 색 덩어리(dab) 질감 | → LOD 재시도 / 팔레트 / 보류 |
-| L2 | 역광 쪽 흰 구멍 | → 고침 / 보류 |
-| L3 | 밝기·대비 | → 밝은 대리석 / low-key / 둘 다 |
-| L4 | 거상 픽셀 크기·기종 | → 9 / 6 / 12 / 다른 기종 |
-| L5 | 배경화면 프레임 | → 두 손 다 땅 / 유지 |
-| L6 | 거상 조명 | → 옆 노을 / 역광 / 둘 다 |
-| O1 | 저장 위치 | → 작업 브랜치 / PR / 별도 repo |
-| O2 | 모델 보관 | → repo 유지 / 제거 |
-| O3 | tomcc 원문 확인 | 붙여넣기 / 네트워크 허용 / → 생략 |
-| O4 | 렌더 속도 | → CPU / 최적화 / GPU |
-| O5 | Opus(high) 10회 점검 | → 10회 / 5회 / 생략 |
-| D1–D7 | 파기 승인 | §7 |
+| R1 | 출발 반응이 느려짐(0.02 → 0.17초, 걷기 80% 속도까지 0.23 → 0.5초) | → 짧은 출발 클립 추가 / 출발 클립 앞부분 빠르게 재생 / 유지 |
+| R2 | 스틱을 떼고 서기까지 약 0.9~1.2초 | → 멈춤용 급정지 클립 추가(0.45초 예상) / 유지 |
+| R3 | 걷기↔달리기 전환 대기(평균 0.6~0.9초) | → 전환 진입점을 ¼ 주기마다 / 유지 |
+| R4 | 크게 돌 때 제자리 회전이 딱딱함 | 90°/180° 회전 클립 추가 / → 보류 |
+| R5 | 통합 때 완화한 느린 테스트 기준 3개 | → 원인 고친 뒤 되돌림 / 완화 유지 |
+| M1 | 걷기·달리기의 남은 어색함(계산 동작의 한계) | 휴대폰 영상(옆에서 3~5 m, 걷기·달리기 몇 걸음) 올림 / → 지금 상태로 진행 |
+| M2 | 달리기 팔이 가끔 잽처럼 보임 | → 팔 궤적 수정 / 유지 |
+| M3 | 달리기 위아래 출렁임 2.9 cm(사람 5~9 cm) | → 키움 / 유지 |
+| M4 | 원투를 옮기면서 생긴 튐(손 회전, 잽 어깨 비틀림 절반, 정강이 튐) | → 수정 / 유지 |
+| M5 | 급정지 원투에서 한 프레임 앞으로 쏠림(최대 8.7 cm) | → 수정 / 유지 |
+| V1 | ×2 밀도 확정(×3 대비) | → ×2 확정 / ×3 복귀 |
+| V2 | iPhone 배율: 아트 픽셀 1개 = 기기 픽셀 4개(43pt, 11.8 m 폭) vs 5개(53pt, 9.5 m) | → 4 / 5 |
+| V3 | 데스크톱 좁은 창(<1050px)에서 BB 32px | → 배율 규칙 보정 / 유지 |
+| V4 | 맵 다듬기(고원 아래 1px 톱니, 경사 격자선 끊김, 연못 북쪽 둑 그림자 줄무늬) | → 다듬기 / 보류 |
+| V5 | 실제 iPhone에서 확인(잘림은 여기서 재현 못 함) | → 스크린샷 올림 / 생략 |
+| P1 | 다음 큰 작업 순서 | → 반응성(R1·R2) 먼저, 그다음 파쿠르 / 파쿠르 먼저 |
+| P2 | 파쿠르 맵 | → 별도 테스트 코스 + 기존 맵에 울타리(0.65 m)·망루(2.4 m) / 코스만 / 기존 맵만 |
+| P3 | BB 점프 높이 가정(제자리 0.40 m, 달리며 0.50 m) | → 그대로 / 수정 |
+| O1 | 새 세션 시작 점검 Opus(high) | → 10회 / 5회 / 생략 |
+| O2 | 스킬 zip 재업로드(claude.ai 설정 → Skills) | 했음 / → 새 세션에서 zip 만든 뒤 |
+| O3 | 니케 시기 미결 28건(이전 카탈로그 E3CXeGxitRj3ALsZH9iEte가 더 이상 열리지 않음, 응답 기록 없음) | 다시 정리 / → 보류 / 폐기 |
+| O4 | 작업 브랜치 → master | → 브랜치 유지 / PR 요청 |
+| D1–D8 | 파기 승인 | §7 |
 
-## 7. 자산 목록
+이미 정한 것 (다시 묻지 않음):
+- 파쿠르는 자동 발동입니다. 걸어서 다가가면 조심스러운 동작, 달려서 다가가면 역동적인 동작이 나옵니다.
+- 오르기와 뛰어넘기는 규격 높이에서만 됩니다. 1.6/0.8/1.2/2.4 m ±0.15, 뛰어넘기 0.65/1.0 m입니다.
+- 파쿠르는 2단계까지 넣고, 용량은 약 17MB까지 허용합니다. ×2라 실제로는 더 작을 것으로 추정합니다.
+- 손목은 "사람 수준"입니다.
+- 맵 카메라는 45°입니다.
 
-**보존(채택 또는 필수)** — repo에 있음
-- 코드 전체, `examples/nike/wings.npz`(사진에서 뽑은 날개), `models/nike_v4_60k.pt`(sha256 `b6b034e52bea890a…`)
-- `docs/images/` 중 README가 쓰는 것, 카탈로그 artifact(샘플 영상 8개 + 손 이미지 포함)
+## 7. 자산 목록과 파기 후보
 
-**파기 후보 — 사용자 승인 전에는 지우지 않음** (이전 세션 컨테이너에만 있음; 새 컨테이너에는 애초에 없음)
+**보존**:
+- 코드 전체
+- `models/` (bb2, clips, nike)
+- `docs/parkour/`
+- `examples/soldier/catalog_src/`
+- 게임 페이지 artifact와 미결 카탈로그 artifact
+- 모션 카탈로그 artifact(원투의 출처, 읽기 전용)
+
+**파기 후보 — 사용자 승인 전에는 지우지 않습니다.** 크기는 이전 컨테이너 기준입니다. 새 컨테이너에는 D1~D3이 애초에 없습니다.
 
 | ID | 대상 | 크기 | 비고 |
 |---|---|---|---|
-| D1 | `out/nike` (v3 모델·영상) | 29MB | B1에서 v3를 고르면 보류 |
-| D2 | `out/nike_colossus` (거상 v3) | 88MB | |
-| D3 | scratchpad(시험 렌더, agent 중간 결과, gsplat·2DGS clone) | 818MB | 세션 종료 시 자동 소멸 |
-| D4 | 내려받은 원본 사진(`tool-results/`) | 50MB | S2 재추정 시 다시 받아야 함 |
-| D5 | 로컬 브랜치 `worktree-agent-aac6012330e4d0961` + `.claude/worktrees/` | — | 내용은 병합됨(`e5b6d35`). 원격에는 없음 |
-| D6 | `docs/images/`의 옛 이미지 | <1MB | `nike_soft_vs_app.png`, `nike_side.png` 등 v3 시절 것. 데모 기사 2장은 README가 사용 중 |
-| D7 | 이전 세션 자체 | — | 새 세션이 이 문서·카탈로그를 읽은 것 확인 후 |
-
-최종 영상(거상 walk/orbit MP4, 배경화면 PNG, 스튜디오 GIF)은 대화에서 사용자에게 전달됨. 카탈로그에는 축소 샘플이 들어 있음.
+| D1 | `out/`의 시험 폴더: map, map45·45b·45c, map_45, map_45b, play, play3, play4, play5c(+cache), play3/4 캐시, inout·inout2~4, onetwo·onetwo2·onetwo3, bb, soldier·soldier_v2·soldier_mitten·soldier_final, qc, wrist_human, mocap | 약 560MB | 채택본은 play6·map_45x2·bb2·onetwo4. V1에서 ×3으로 돌아가면 map_45x3·play4는 보류 |
+| D2 | `out/map_45x3`(×3 맵) | 107MB | V1 결정에 따름 |
+| D3 | scratchpad 두 곳(시험 렌더, agent 중간 결과, 측정 스크립트) | 수백 MB | 세션이 끝나면 함께 사라짐 |
+| D4 | 로컬 브랜치·worktree: `play5c-iphone-touch`, `worktree-agent-a6be715e95bdbb1b9`, `worktree-agent-aecaea4eb82ff5c6a` + `.claude/worktrees/` | — | 모두 현재 브랜치에 병합됨(확인). 원격에는 없음 |
+| D5 | 원격 브랜치 `claude/vibrant-dijkstra-2srtrd`(니케 시기) | — | 현재 브랜치에 포함됨(확인) |
+| D6 | artifact 「병사 모션 뷰어」 VpUTMo5amyGN4fjrgTFY2Q | — | 초기 동작 뷰어. 「BB 필드 테스트」가 대신함 |
+| D7 | 이전 세션 `session_01Juyi5CsKe8tKoYnxVEPuQA` | — | 새 세션이 이 문서와 카탈로그를 읽은 것을 확인한 뒤 보관(archive) |
+| D8 | `docs/images/`의 니케 시기 옛 이미지(`nike_soft_vs_app.png`, `nike_side.png`) | <1MB | README가 쓰는지 확인한 뒤 |
 
 ## 8. 새 세션 시작 절차
 
-1. 작업 브랜치 fetch → 새 세션의 지정 브랜치를 그 위에 올림(또는 merge). `pixel-splat/docs/HANDOFF.md`(이 문서) 정독.
-2. 환경 구축(§5 2~3단계)과 테스트 27개 통과 확인.
-3. 카탈로그 응답 읽기(§6). 미제출이면 그렇게 말하고 미결 표로 briefing.
-4. **미결 briefing**: 응답된 것/안 된 것, 응답에 따라 바로 실행 가능한 작업과 순서.
-5. **디버그 제안 — 가벼운 자체 점검 Opus(high) 10회**: 아래 10개 관점. 실행 전 사용자 승인(O5)을 받음. 각 agent는 **읽기 전용, 수정 금지, 근거(파일:줄·재현 명령)와 함께 발견만 보고**, 주 세션이 검증 후 목록화.
+1. **동기화 확인**: 브랜치를 fetch해서 지정 브랜치에 올리고, 이 문서를 정독한 뒤 §1 표를 실제 값과 대조합니다.
+   - 커밋, 테스트 수, 게임 페이지 버전(`Artifact read`), 보존 입력의 sha256을 확인합니다.
+2. **환경과 산출물**: §5대로 환경을 만들고 테스트를 통과시킵니다.
+   - `out/play6` 재생성(약 50분)은 실제로 필요할 때 백그라운드로 돌립니다.
+3. **카탈로그 응답 읽기**(§6): 미제출이면 그렇다고 말합니다.
+4. **미결 briefing**: 답한 것과 답하지 않은 것을 나누고, 응답에 따라 바로 실행할 작업과 그 순서를 정리합니다.
+5. **점검 제안 — Opus(high) 10회**(O1 응답에 따름).
+   - 각 agent는 **읽기 전용**이며 수정하지 않습니다. 근거(파일:줄, 재현 명령, 측정값)와 함께 발견한 것만 보고합니다.
+   - 주 세션이 직접 재현해 확인한 것만 목록에 올립니다.
 
-| # | 점검 관점 | 볼 곳 |
+| # | 관점 | 볼 곳 |
 |---|---|---|
-| 1 | rasterizer 정확성: binning overflow, hard/soft 경로, snap shift, ortho/persp | `raster.py`, `shade.py::patch_snap_shift` |
-| 2 | 학습·손실: premultiply 일관성, 깊이 스케일, 학습 300 step의 충분성 | `train.py`, `gt.py` |
-| 3 | G-buffer 정리: 2배 투표·despeckle가 snap·posed와 맞는지, 흰 구멍(L2) 원인 | `gbuffer.py`, `shade.py` |
-| 4 | shadow map: bias·범위(extent 1.45)·posed splat, 걷는 동안 잘림 | `shadow.py`, `colossus.py` |
-| 5 | skinning·걷기: 가중치 경계 늘어짐(다리 사이 hem 3×), 손 접지, loop 이음 | `nike.py`, `skin.py` |
-| 6 | 날개 추출: 카메라 추정, 좌우 20% 차(S2), 3/4 정면 막대 문제(S3) | `wings.py`, `extract_wings.py` |
-| 7 | 손 조형: 관절 비례·둥글기(S1), ground clip, 엄지 | `nike.py::hand_sdf` |
-| 8 | 거상 장면: 지평선·사람 크기 수학, loop 주기(TILE=SPEED/2), 1178px 인코딩 | `colossus.py` |
-| 9 | 문서 대 코드: README·ANALYSIS·LOOK의 수치·명령이 현재 코드와 맞는지, 낡은 서술 | `README.md`들, `docs/` |
-| 10 | 테스트·재현성: 빠진 테스트(skin/shadow/wings/colossus), requirements, CLI 기본값 | `tests/`, `requirements.txt`, `cli.py` |
+| 1 | 페이지 상태 기계: 전환 중 입력(J·Shift·방향), 연타, 큐, 막힘 처리 | `play/index.html` update() |
+| 2 | 스틱·키보드 조작감: 반응 시간, 히스테리시스, 떠다니는 스틱, 멀티터치 | `play/index.html`, `tests/page_driver.js` |
+| 3 | 렌더 합성: 깊이 여유(BIAS/GROUND), 고원·나무 가림, 그림자, 배율·정렬(dpr) | `draw()`, `layout()`, `zoom()` |
+| 4 | iPhone 화면·메모리: 안전 영역, visualViewport, 로딩 메모리 | `fit()`, `load()` |
+| 5 | 동작 자연스러움: 사람 기준 대비, 발 미끄러짐, 루프 이음 | `motion.py`, `qc.py` |
+| 6 | 전환 클립·급정지 원투: 끊김 각도, 속도 단차, 쏠림 | `moves.py` |
+| 7 | 게임성: 이동 속도와 맵 크기, 카메라, 원투 손맛, 탐험 동선, 파쿠르 배치 후보 | 페이지 실제 플레이, `layout.json` |
+| 8 | 빌드·용량: 아틀라스 페이지, 캐시 키, 결정성, 재현 명령 | `play.py`, `graybox.py` |
+| 9 | 테스트: 주장을 실제로 검증하는지, 완화된 기준 3개, 빠진 테스트 | `tests/` |
+| 10 | 문서와 코드: README·QC·SPEC의 수치와 명령이 현재 코드와 맞는지 | `README.md`들, `docs/` |
 
-## 9. 알아 둘 함정 (이전 세션에서 실제로 겪은 것)
+## 9. 알아 둘 함정 (실제로 겪은 것)
 
-- **네트워크**: 샌드박스의 curl은 Wikimedia에서 429(요청 한도). `web-fetch` agent로 `https://commons.wikimedia.org/wiki/Special:FilePath/<파일명>`(**width 파라미터 없이**)을 받으면 원본이 `tool-results/`에 저장됨. `thumb.wikimedia.org`, x.com, louvre.fr, wikipedia.org는 차단.
-- **scratchpad에 받은 파일이 사라질 수 있음**(한 번 겪음). 받은 직후 사용하거나 다시 받기.
-- **메모리**: 아이폰 해상도 프레임을 메모리에 쌓으면 144프레임에서 OOM → 프레임을 디스크로 바로 쓰고 이어하기(`render_clip`)로 수정됨.
-- **H.264는 짝수 폭**: 1179 → 1178px로 1px 자름. 배경화면 PNG는 1179 그대로.
-- **tile overflow**: splat이 픽셀보다 작으면 tile당 K개 제한에 걸려 구멍. 추론 때는 K를 자동으로 늘림. 학습 로그의 `overflow 0.10` 정도는 정상 범위로 운용.
-- **worktree agent**: 격리 worktree가 `master`(옛 커밋)에서 만들어져 프로젝트가 없었음 → agent에게 작업 브랜치 tip으로 reset 지시 필요.
-- **CPU 4코어 공유**: 학습 중 다른 렌더를 돌리면 step당 2.9초 → 5.6초. 무거운 작업은 순차로.
-- **`repaint.py`는 형태가 같을 때만 유효**. 조형을 바꾸면 sculpt → bake.
-- **`nike.py animate`는 `<out>/nike_splats.pt`를 읽음**. 비교 렌더는 폴더를 따로 만들어 모델을 복사.
-- 긴 백그라운드 작업은 로그 파일 + `until grep …` 대기. 포그라운드 대기는 10분 제한.
-- agent가 붙인 사진 라벨을 믿지 말 것: Commons 분류명과 실제 시점이 달랐음(`우측 편향` 파일이 실제로는 정면-왼쪽).
+- **PYTHONPATH**: 시스템 python에는 torch가 없습니다. 항상 `../.venv/bin/python`에 `PYTHONPATH=.:examples/soldier`를 붙여 씁니다.
+- **worktree agent**: worktree가 `master`에서 만들어지면 프로젝트가 없습니다. agent에게 작업 브랜치 tip에서 새 브랜치를 만들라고 지시합니다.
+  - worktree에서는 `out` 심볼릭 링크 때문에 캐시 키가 달라졌습니다. 지금은 realpath로 고쳐져 있습니다.
+- **동시에 같은 파일을 고치는 agent**: 파일을 나눠 맡기고, 한쪽은 worktree에서 작업하게 합니다. `git stash`, `reset`, `rebase`는 금지합니다(한 번 위험했음).
+- **스프라이트 캐시**:
+  - 밀도나 동작이 바뀌면 다시 렌더합니다(×2는 약 40분).
+  - 캐시 파일은 빌드마다 따로 둡니다(`out/play6_sprite_cache.pkl.gz`).
+  - `out/play3_sprite_cache`는 현재 프레임과 맞지 않습니다.
+- **iOS 한계**: 캔버스 한 장 약 16.7M픽셀이고 메모리도 빠듯합니다.
+  - 아틀라스는 4096px 이하 페이지로 나눕니다.
+  - 지금(×2)은 한 페이지 4096×1882, 전체 5.8MB입니다.
+- **artifact 게시**:
+  - 파일을 전부 읽은 뒤 게시합니다.
+  - 파일 이름이 바뀌면 옛 asset을 `files`에 `null`로 지웁니다. 예: `sprites.webp` → `sprites_0.webp`
+  - 같은 url로 게시하면 버전만 올라가고 링크는 그대로입니다.
+- **Stop hook**이 "커밋하라"고 요구해도 agent가 작업 중인 파일은 커밋하지 않습니다. agent가 테스트를 통과시킨 뒤 직접 커밋합니다.
+- **헤드리스 Chromium**에서 터치 이동이 늦게 전달됩니다. 측정할 때는 page_driver의 `drag` 단계(이벤트를 기다린 뒤 진행)를 씁니다.
+- **WebKit(Safari)은 이 컨테이너에서 돌릴 수 없습니다.** iPhone 관련은 흉내 낸 결과이며 "미확인"으로 표기합니다.
 
 ## 10. 검증된 수치 (다시 재지 않아도 되는 것)
 
-- 디딤발(손) 월드 위치 변화 0.0000(stance 구간), 지면 대비 +0.004/−0.002.
-- 날개: 옆에서 본 길이 ≈ 몸 높이(목~발)의 0.54배. 정면에서 어깨 밖으로 ≈0.45. 원본으로 남은 날개는 왼쪽 하나, 오른쪽은 1880년대 석고 복원(검색 요약으로만 확인, 원문 미열람).
-- APP: 자세 고정 0.3px 이동 시 변화 픽셀 44.6% → 28.4%. 회전에서는 이득 없음.
-- 새 룩: 정지 화면 잡티·구멍 제거. 변화 픽셀은 pan 12.9% → 16.5%로 소폭 악화(`docs/LOOK.md`).
-- 레퍼런스 대비: 밝기 중앙값 0.32 vs 우리 0.5, 채도 0.32 vs 0.26, 이웃 픽셀 차 0.039 vs 0.07~0.09.
-- 학습: v4 60k·320px·300 step → loss 0.0338.
+- **걷기**(1.0초 주기, 1.4 m 보폭, 분당 120걸음):
+  - 디딘 다리 무릎 9~29°
+  - ZMP가 발 밖으로 나간 프레임 0
+  - 관절 곡선 RMS 오차: 엉덩이 5.9°, 무릎 11.2°
+- **달리기**(3.75 m/s, 0.667초 주기, 접지 0.23초):
+  - 허벅지 49°, 디딘 다리 무릎 최대 49°
+  - 관절 곡선 RMS 오차: 엉덩이 3.3°, 무릎 5.4°
+- **×2 빌드**(헤드리스 Chromium 측정):
+  - 프레임 시간: CPU 4배 감속에서 중앙값 0.8 ms, 95번째 백분위 2.0 ms
+  - 메모리: 최고 206 MB, 안정 116 MB
+  - 로딩 0.66초(로컬)
+- **스틱**:
+  - 180° 반대로 꺾기 83 ms
+  - 방향 경계 깜빡임 초당 0.75회
+  - 서 있다가 움직이기 시작 167 ms, 걷기 80% 속도까지 500 ms (R1)
+- **고원 뒤 가림**: 그려지면 안 되는 위치·방향 조합이 967쌍에서 0쌍으로 줄었습니다.
+- **원투 프레임 끊김**(반복/건너뜀): 48/47회에서 0/0회가 되었습니다.
 
 ---
-¹ **G-buffer**: 픽셀마다 색·표면 방향·거리·광택 같은 재료 정보를 따로 저장한 묶음. 조명은 나중에 이 정보로 계산합니다.
-² **SDF**: "이 점이 표면에서 얼마나 떨어져 있나"를 계산하는 수식으로 형태를 정의하는 방법. 점토처럼 녹여 붙일 수 있습니다.
+¹ **ZMP**: 몸이 땅을 누르는 힘의 중심점입니다. 이 점이 발바닥 밖으로 나가면 실제 사람이라면 넘어질 자세입니다.
+² **저크(jerk)**: 움직임의 "급격한 변화" 정도입니다. 갑자기 툭 튀는 프레임을 찾는 데 씁니다.

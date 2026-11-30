@@ -1,0 +1,7 @@
+[train] 60000 splats, 56 GT views @ 320px (3.3s)
+[train] it   100  loss 0.0350  (alb 0.0056 nrm 0.0089 dep 0.0322 a 0.0076)  overflow 0.09  2.41s/it
+[train] it   200  loss 0.0353  (alb 0.0063 nrm 0.0073 dep 0.0357 a 0.0083)  overflow 0.07  2.90s/it
+[train] it   300  loss 0.0327  (alb 0.0055 nrm 0.0081 dep 0.0323 a 0.0077)  overflow 0.09  3.61s/it
+[train] pruned to 60000 splats
+[bake] 60000 splats; 17210 near/inside a neighbouring bone kept untrained, 0 pruned
+[bake] saved 60000 splats on 24 bones

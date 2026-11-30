@@ -1,0 +1,694 @@
+{
+ "name": "parkour_course_01",
+ "note": "Parkour test course (see the parkour SPEC). Metres; x east, z south (towards the camera). Row 1 (z -10): tower stair 0.8-4.0 m, drop ramp 0-4.0 m, run-drop piers, vault rocks. Row 2 (z 0.75): up-threshold boxes. Row 3 (z 9): hop / vault walls.",
+ "size": [
+  64,
+  40
+ ],
+ "grid": {
+  "minor": 1.0,
+  "major": 5.0
+ },
+ "elements": [
+  {
+   "type": "plateau",
+   "name": "tower_080",
+   "at": [
+    -28.5,
+    -10
+   ],
+   "size": [
+    3,
+    8
+   ],
+   "height": 0.8,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "tower_160",
+   "at": [
+    -25.5,
+    -10
+   ],
+   "size": [
+    3,
+    8
+   ],
+   "height": 1.6,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "tower_240",
+   "at": [
+    -22.5,
+    -10
+   ],
+   "size": [
+    3,
+    8
+   ],
+   "height": 2.4,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "tower_320",
+   "at": [
+    -19.5,
+    -10
+   ],
+   "size": [
+    3,
+    8
+   ],
+   "height": 3.2,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "tower_400",
+   "at": [
+    -16.5,
+    -10
+   ],
+   "size": [
+    3,
+    8
+   ],
+   "height": 4.0,
+   "rot": 0
+  },
+  {
+   "type": "ramp",
+   "name": "drop_ramp",
+   "at": [
+    -4,
+    -10
+   ],
+   "size": [
+    16,
+    2.5
+   ],
+   "rot": 180,
+   "height": [
+    0.0,
+    4.0
+   ]
+  },
+  {
+   "type": "plateau",
+   "name": "pier_179",
+   "at": [
+    8,
+    -11
+   ],
+   "size": [
+    2.5,
+    9
+   ],
+   "height": 1.79,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "pier_181",
+   "at": [
+    12,
+    -11
+   ],
+   "size": [
+    2.5,
+    9
+   ],
+   "height": 1.81,
+   "rot": 0
+  },
+  {
+   "type": "rock",
+   "at": [
+    17,
+    -10
+   ],
+   "size": [
+    0.8,
+    0.6,
+    0.8
+   ],
+   "rot": 0
+  },
+  {
+   "type": "rock",
+   "at": [
+    20,
+    -10
+   ],
+   "size": [
+    0.6,
+    1.0,
+    0.8
+   ],
+   "rot": 0
+  },
+  {
+   "type": "rock",
+   "at": [
+    23,
+    -10
+   ],
+   "size": [
+    0.88,
+    0.7,
+    0.88
+   ],
+   "rot": 0
+  },
+  {
+   "type": "rock",
+   "at": [
+    26,
+    -10
+   ],
+   "size": [
+    0.92,
+    0.7,
+    0.92
+   ],
+   "rot": 0
+  },
+  {
+   "type": "rock",
+   "at": [
+    29,
+    -10
+   ],
+   "size": [
+    0.5,
+    0.4,
+    0.5
+   ],
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_024",
+   "at": [
+    -26.6,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.24,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_026",
+   "at": [
+    -23.8,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.26,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_054",
+   "at": [
+    -21.0,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.54,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_056",
+   "at": [
+    -18.2,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.56,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_064",
+   "at": [
+    -15.4,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.64,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_066",
+   "at": [
+    -12.6,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.66,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_094",
+   "at": [
+    -9.8,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.94,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_096",
+   "at": [
+    -7.0,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 0.96,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_104",
+   "at": [
+    -4.2,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.04,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_106",
+   "at": [
+    -1.4,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.06,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_134",
+   "at": [
+    1.4,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.34,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_136",
+   "at": [
+    4.2,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.36,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_144",
+   "at": [
+    7.0,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.44,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_146",
+   "at": [
+    9.8,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.46,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_174",
+   "at": [
+    12.6,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.74,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_176",
+   "at": [
+    15.4,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 1.76,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_224",
+   "at": [
+    18.2,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 2.24,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_226",
+   "at": [
+    21.0,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 2.26,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_254",
+   "at": [
+    23.8,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 2.54,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "up_256",
+   "at": [
+    26.6,
+    0.75
+   ],
+   "size": [
+    1.4,
+    1.5
+   ],
+   "height": 2.56,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_024_d040",
+   "at": [
+    -24,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.24,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_026_d040",
+   "at": [
+    -20,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.26,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_040_d040",
+   "at": [
+    -16,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.4,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_044_d040",
+   "at": [
+    -12,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.44,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_046_d040",
+   "at": [
+    -8,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.46,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_070_d040",
+   "at": [
+    -4,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.7,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_084_d040",
+   "at": [
+    0,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.84,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_086_d040",
+   "at": [
+    4,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 0.86,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_100_d040",
+   "at": [
+    8,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 1.0,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_114_d040",
+   "at": [
+    12,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 1.14,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_116_d040",
+   "at": [
+    16,
+    9
+   ],
+   "size": [
+    2.0,
+    0.4
+   ],
+   "height": 1.16,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_070_d088",
+   "at": [
+    20,
+    9
+   ],
+   "size": [
+    2.0,
+    0.88
+   ],
+   "height": 0.7,
+   "rot": 0
+  },
+  {
+   "type": "plateau",
+   "name": "wall_070_d092",
+   "at": [
+    24,
+    9
+   ],
+   "size": [
+    2.0,
+    0.92
+   ],
+   "height": 0.7,
+   "rot": 0
+  },
+  {
+   "type": "spawn",
+   "name": "player",
+   "at": [
+    0,
+    15
+   ],
+   "facing": 270
+  }
+ ],
+ "demo": {
+  "stand": {
+   "at": [
+    0,
+    15
+   ],
+   "facing": 270
+  },
+  "walk": {
+   "points": [
+    [
+     0,
+     15
+    ],
+    [
+     0,
+     11
+    ]
+   ],
+   "speed": 1.25
+  },
+  "compare": {
+   "at": [
+    0,
+    15
+   ],
+   "facing": 270
+  }
+ }
+}

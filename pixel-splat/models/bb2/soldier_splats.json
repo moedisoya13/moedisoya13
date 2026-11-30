@@ -1,0 +1,33 @@
+{
+ "splats": 60000,
+ "iters": 300,
+ "res": 320,
+ "views": 56,
+ "outfit": "none",
+ "per_bone": {
+  "pelvis": 7484,
+  "chest": 9616,
+  "neck": 1294,
+  "head": 3265,
+  "clavL": 796,
+  "upperarmL": 3196,
+  "forearmL": 1950,
+  "handL": 745,
+  "clavR": 788,
+  "upperarmR": 3167,
+  "forearmR": 1897,
+  "handR": 754,
+  "thighL": 6046,
+  "shinL": 3648,
+  "footL": 1487,
+  "toeL": 668,
+  "thighR": 5953,
+  "shinR": 3634,
+  "footR": 1550,
+  "toeR": 618,
+  "fingersL": 508,
+  "thumbL": 188,
+  "fingersR": 537,
+  "thumbR": 211
+ }
+}
