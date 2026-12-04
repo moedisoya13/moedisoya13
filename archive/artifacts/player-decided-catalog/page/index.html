@@ -1,0 +1,1108 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>플레이어 결정 카탈로그</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 레이아웃: 문항 카드가 세로로 이어지는 작전 검토 시트. 문항마다 선택지 영상을 나란히 두고, 아래에 메모 칸을 둔다.
+   한 가지 어두운 화면으로 고정한다(렌더 배경이 어둡기 때문). */
+:root {
+  color-scheme: dark;
+  --bg: #121412;          /* 짙은 올리브 기운 검정 */
+  --panel: #1b1e1b;
+  --panel-2: #232723;
+  --line: #333a33;
+  --fg: #e6e8e1;
+  --muted: #a1a99d;
+  --accent: #e2a640;      /* 신호 호박색 */
+  --accent-ink: #1a1306;
+  --ok: #8fbf7a;
+  --warn: #e07a5f;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+}
+.wrap {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 80px;
+}
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.eyebrow { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+header.top { display: grid; gap: 10px; margin-bottom: 18px; }
+header.top .lede { color: var(--muted); max-width: 68ch; }
+
+/* 진행 표시줄 */
+.status-bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 10px max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.progress { font-family: var(--font-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font-family: var(--font-mono); font-size: 0.75rem; text-decoration: none;
+  color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px;
+}
+.chip.done { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.save-note { font-size: 0.8rem; color: var(--muted); margin-left: auto; }
+.save-note.bad { color: var(--warn); }
+
+/* 묶음 */
+section.group { margin-top: 40px; display: grid; gap: 22px; }
+.group-head { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.group-head p { color: var(--muted); max-width: 72ch; }
+
+/* 문항 */
+article.q { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: grid; gap: 14px; scroll-margin-top: calc(var(--bar-h, 58px) + 12px); }
+.q-head { display: grid; gap: 6px; }
+.q-head .qnum { font-family: var(--font-mono); color: var(--accent); font-size: 0.8rem; letter-spacing: 0.08em; }
+.q-head .ctx { color: var(--muted); max-width: 78ch; }
+.evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.evidence figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.evidence figcaption { font-size: 0.82rem; color: var(--muted); }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 0.82rem; background: transparent; color: var(--muted); border: 0; padding: 4px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); }
+
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.opt {
+  min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: 0;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); overflow: hidden;
+}
+.opt.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.media { background: #0d0e0d; display: grid; place-items: center; min-height: 120px; position: relative; }
+.media video, .media img, .media canvas { width: 100%; height: auto; display: block; }
+.media .pending { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); padding: 30px 12px; text-align: center; }
+.opt-body { padding: 10px 12px 12px; display: grid; gap: 6px; align-content: start; }
+.opt-title { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.opt-title strong { font-weight: 600; }
+.badge { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; padding: 0 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); }
+.badge.rec { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.badge.warn { border-color: var(--warn); color: var(--warn); }
+.opt-body p { font-size: 0.86rem; color: var(--muted); }
+.opt-body p.why { color: var(--fg); }
+.pick {
+  justify-self: start; margin-top: 4px; font: inherit; font-size: 0.85rem; font-weight: 600;
+  background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 12px; cursor: pointer;
+}
+.pick:hover { border-color: var(--accent); }
+.opt.picked .pick { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.story-cap { font-family: var(--font-mono); font-size: 0.76rem; color: var(--fg); padding: 6px 10px; background: #0d0e0d; border-top: 1px solid var(--line); min-height: 2.2em; }
+.timeline { display: flex; height: 6px; background: #0d0e0d; position: relative; }
+.timeline span { height: 100%; border-right: 1px solid #0d0e0d; }
+.timeline i { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--fg); }
+
+.note { display: grid; gap: 6px; }
+.note label { font-size: 0.85rem; color: var(--muted); }
+.note textarea {
+  width: 100%; min-height: 64px; resize: vertical; font: inherit; font-size: 0.9rem;
+  background: #101210; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px;
+}
+.note .state { font-size: 0.76rem; color: var(--muted); font-family: var(--font-mono); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+@media (max-width: 480px) {
+  article.q { padding: 14px; }
+  h1 { font-size: 1.4rem; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">quad-splat-game · 유닛 결정 검토</span>
+    <h1>헬멧·손 결정 카탈로그</h1>
+    <p class="lede">아직 답을 받지 못한 질문을 문항별 영상과 함께 모았습니다. 선택지를 고르고, 필요하면 메모를 남겨 주세요. 고른 것과 메모는 자동으로 저장되고, Claude가 그대로 읽어 다음 작업에 반영합니다. 추천안을 맨 앞에 두었습니다.</p>
+    <div class="legend">
+      <span><b class="badge rec">추천</b> Claude의 추천안</span>
+      <span><b class="badge">자리표시</b> 아직 조형하지 않은 부품을 단순 도형으로 대신 그림</span>
+      <span><b class="badge warn">주의</b> 문제가 있는 선택지(참고용)</span>
+    </div>
+  </header>
+
+  <div class="status-bar" id="status-bar">
+    <span class="progress" id="progress">0 / 0 답함</span>
+    <nav class="chips" id="chips" aria-label="문항 바로가기"></nav>
+    <span class="save-note" id="save-note">저장소 연결 중…</span>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ 문항 정의
+   media: {type:'video'|'image'|'story', src|story}
+   선택지 순서는 추천안이 먼저. */
+const GROUPS = [
+  { id: "helmet", title: "헬멧", lede: "문항마다 한 가지만 바꿔서 렌더했습니다. 영상마다 왼쪽은 큰 렌더, 오른쪽은 게임 크기(헬멧 높이 48 px)를 4배로 확대한 것입니다. 게임 크기에서 차이가 보이는지가 판단의 핵심입니다. 오른쪽은 픽셀 렌더의 명암 처리가 달라서 왼쪽보다 밝게 나옵니다. 1번만 각진 렌즈 판이고 나머지는 둥근 렌즈 판입니다." },
+  { id: "motion", title: "플레이어 기호 동작", lede: "부츠와 총기는 아직 조형 전이라 단순 도형(자리표시)으로 그린 스토리보드입니다. 모양이 아니라 '언제 어떤 기호가 보이는지'만 비교해 주세요." },
+  { id: "hand", title: "손", lede: "손 3차 결과(관통 없는 전환)로 렌더했습니다. 겉모습은 엔진 마네킹 재질 그대로이며 최종 디자인이 아닙니다." },
+  { id: "boots", title: "부츠 발자국 (새 요청)", lede: "“이동 시에 표시되는 발자국의 모델도 제작 바랍니다.” 조형 전에 정해야 할 세 가지입니다. 부츠는 참고 사진이 없어서 아직 아무것도 조형하지 않았습니다. 아래 그림은 모두 단순 도형(자리표시)이고, 모양이 아니라 보여 주는 방식만 비교합니다. 시점이 아직 정해지지 않아 알아보기 쉬운 탑다운으로 그렸습니다." },
+];
+
+const QUESTIONS = [
+  // ---------------- 헬멧
+  { id: "q1", group: "helmet", num: "1", title: "각진 렌즈 판: 하우징의 렌즈 자리",
+    ctx: "각진 판은 렌즈와 테만 바꿔서, 하우징에 둥근 렌즈 자리가 남아 있습니다. 그래서 각진 테 밖으로 원형 윤곽이 함께 보입니다. 참고 사진 3은 하우징이 사선을 따라 코 쪽에서 V자를 만듭니다.",
+    options: [
+      { id: "B", label: "렌즈 자리도 각진 윤곽대로 (V자)", rec: true, media: { type: "video", src: "helmet/q1_B_v_seat.mp4" },
+        text: "렌즈 자리만 바꾸고 하우징의 나머지는 그대로입니다. 이미 스위치로 만들어 두어 고르면 바로 적용됩니다. 왼쪽 큰 렌더에서는 코 쪽 V자가 보이고, 오른쪽 게임 크기에서는 정면에서 렌즈 아래 모양이 조금 달라 보이는 정도입니다(눈으로 본 판단)." },
+      { id: "A", label: "지금 그대로 (둥근 렌즈 자리)", media: { type: "video", src: "helmet/q1_A_round_seat.mp4" },
+        text: "각진 테 밖으로 원형 윤곽이 남고, 잘린 자리는 평평한 회색 면이 됩니다." },
+    ] },
+  { id: "q2", group: "helmet", num: "2", title: "명암: 사진 2의 밝기에 맞출까",
+    ctx: "처음에는 껍데기와 하우징의 밝기 차가 사진보다 약하다고 보았습니다. 사진 2에서 직접 재어 보니, 잴 수 있는 범위에서는 재질의 밝기 비에 차이가 없었습니다(하우징 ÷ 껍데기: 사진 0.83 이하, 지금 렌더 0.83). 다만 사진의 껍데기가 흰색으로 날아가 있어서 실제 사진의 밝기 차는 이보다 클 수도 있고, 얼마나 큰지는 사진에서 잴 수 없습니다. 확실히 다른 것은 화면 전체의 밝기(노출)와 명암 곡선입니다.",
+    options: [
+      { id: "A", label: "지금 그대로", rec: true, media: { type: "video", src: "helmet/q2_A_current.mp4" },
+        text: "재질 값을 그대로 둡니다. 화면 밝기는 헬멧만이 아니라 모든 유닛에 걸리는 값이라, 게임 화면을 조립할 때 함께 정하는 편이 맞다고 봅니다(추정)." },
+      { id: "B", label: "사진 2의 밝기에 맞춤", media: { type: "video", src: "helmet/q2_B_photo.mp4" },
+        text: "재질은 그대로 두고 노출과 명암 곡선만 올렸습니다. 껍데기가 거의 흰색이 되고 유리는 더 검어집니다. 껍데기와 하우징이 함께 밝아져 둘의 경계는 오히려 덜 보입니다.", detail: "q2_values" },
+    ] },
+  { id: "q3", group: "helmet", num: "3", title: "마스크: 단순하게 / 코·입 살리기",
+    ctx: "지금은 확정 표대로 매끈한 검은 덩어리입니다. '눈코입 외 단순화'라는 말씀을 보면 코·입 쪽을 더 살려야 할 수도 있습니다.",
+    evidence: [ { type: "image", src: "helmet/q3_ref_photo2.png", cap: "참고 사진 2의 마스크 부분" } ],
+    options: [
+      { id: "A", label: "지금처럼 단순하게", rec: true, media: { type: "video", src: "helmet/q3_A_simple.mp4" },
+        text: "게임 크기(영상 오른쪽)에서는 검은 덩어리로 읽힙니다. 세부를 넣어도 이 크기에서는 거의 보이지 않을 것으로 봅니다(추정)." },
+      { id: "B", label: "코·입을 살리기 (자료가 더 필요함)", warn: "시안 없음", media: null,
+        text: "시안을 만들지 않았습니다. 위 사진에서 마스크 앞면은 그물 끈과 라벨에 덮여 있고, 코 덮개는 하우징 아래 가장자리와 렌즈에 가려 있으며, 옆모습이 찍힌 사진이 없습니다. 지금 마스크의 정면 윤곽은 이미 이 사진에 맞춘 것이라, 더 살리려면 보이지 않는 모양을 지어내야 합니다. 고르신다면 옆모습 사진이나 원하는 모양을 메모로 알려 주세요." },
+    ] },
+  { id: "q4", group: "helmet", num: "4", title: "호스 길이",
+    ctx: "사진에서는 호스가 가슴까지 내려옵니다. 몸이 없는 기호에서 어디서 끝낼지가 정해지지 않았습니다. 이 문항의 영상만 긴 호스가 들어가도록 화면 틀이 넓습니다(헬멧 크기는 같습니다).",
+    options: [
+      { id: "105", label: "105 mm", rec: true, media: { type: "video", src: "helmet/q4_105.mp4" },
+        text: "지금 임시로 쓰는 길이입니다.",
+        why: "추천 이유: 호스가 주름관으로 읽히면서 기호가 길게 늘어지지 않는 중간 값으로 보았습니다(눈으로 본 판단). 비용: 없습니다. 어느 길이든 값 하나만 바꾸면 됩니다." },
+      { id: "35", label: "35 mm", media: { type: "video", src: "helmet/q4_35.mp4" },
+        text: "마스크 바로 아래에서 끝납니다. 기호가 가장 작게 뭉칩니다." },
+      { id: "210", label: "210 mm", media: { type: "video", src: "helmet/q4_210.mp4" },
+        text: "연결구 아래로 헬멧 높이(약 293 mm)의 70%쯤 늘어집니다. 사진에서는 가슴까지 내려오지만, 몸이 없는 기호에서는 길게 매달린 모양이 됩니다." },
+    ] },
+  { id: "q5", group: "helmet", num: "5", title: "옆·뒤 아래 가장자리",
+    ctx: "옆·뒤 아래가 수평으로 잘려 양동이처럼 보입니다. 이 부분은 참고 사진이 없습니다. 아래 영상으로 보면, 게임 시점 후보 두 가지(60° 쿼터뷰, 탑다운)에서는 이 가장자리가 거의 보이지 않고 돔만 보입니다. 드러나는 것은 헬멧을 눈높이에서 볼 때입니다. 8-1번에서 '화면에서 똑바로 선 헬멧'을 고르시면 그 눈높이 모습이 쓰이므로, 이 문항은 8-1번 답과 맞물립니다.",
+    evidence: [
+      { type: "video", src: "helmet/q5_quarter60.mp4", cap: "60° 쿼터뷰에서 한 바퀴: 거의 안 보임" },
+      { type: "video", src: "helmet/q5_topdown.mp4", cap: "탑다운에서 한 바퀴: 거의 안 보임" },
+      { type: "video", src: "helmet/q2_A_current.mp4", cap: "눈높이에서 한 바퀴: 옆·뒤에서 수평으로 잘린 가장자리가 보임" },
+    ],
+    options: [
+      { id: "A", label: "8-1번 답이 정해질 때까지 지금대로", rec: true, media: null,
+        text: "8-1번에서 위에서 내려다본 헬멧을 고르시면 고칠 필요가 거의 없고, 똑바로 선 헬멧을 고르시면 다듬어야 합니다. 다듬을 때는 옆·뒤 사진을 주시면 그것을 따릅니다. 비용: 없습니다." },
+      { id: "B", label: "지금 다듬기", media: null,
+        text: "사진이 없어서 모양을 지어내야 합니다. 원하는 모양을 메모나 사진으로 알려 주세요. 헬멧 조형과 검증을 다시 돌립니다." },
+    ] },
+
+  // ---------------- 플레이어 기호 동작 (스토리보드)
+  { id: "q6", group: "motion", num: "6", title: "총기 액션 중에 이동하면 어떤 기호를 보여 줄까",
+    ctx: "기획: “사격과 총기 관련 액션 중에는 계속 그 모션이 표시됩니다.” 같은 턴에 사격하다 이동하는 경우가 정해지지 않았습니다.",
+    options: [
+      { id: "A", label: "양손+총기를 유지하며 이동 방향을 향함", rec: true, media: { type: "story", story: "q6A" },
+        text: "총기를 든 채 이동 방향으로 돌아 움직이고, 멈추면 다시 쏩니다.",
+        why: "추천 이유: 총기 액션 중에는 그 모션을 계속 보여 준다는 기획과 맞습니다. 비용: 총기를 든 채 이동하는 모션을 따로 만들어야 합니다." },
+      { id: "B", label: "이동하는 동안은 부츠 발자국, 멈추면 다시 총기", media: { type: "story", story: "q6B" },
+        text: "이동 기호 규칙을 그대로 따릅니다. 따로 만들 모션이 없는 대신 기호가 자주 바뀝니다." },
+    ] },
+  { id: "q7", group: "motion", num: "7", title: "총기 액션이 끝난 뒤 언제 헬멧으로 돌아갈까",
+    ctx: "예를 들어 사격 후 겨냥 자세로 다음 입력을 기다리는 동안입니다.",
+    options: [
+      { id: "A", label: "전투 턴이 이어지는 동안은 유지", rec: true, media: { type: "story", story: "q7A" },
+        text: "적 턴 동안에도 총기 기호를 유지하고, 전투가 끝나면 헬멧으로 돌아갑니다.",
+        why: "추천 이유: 기획의 “사격과 총기 관련 액션 중에는 계속 그 모션이 표시”를 전투가 이어지는 동안으로 넓게 읽었습니다(Claude의 해석). 전투 중에 기호가 가장 덜 바뀝니다. 비용: 전투가 끝났다고 판정하는 기준을 따로 정해야 합니다." },
+      { id: "B", label: "액션이 끝나면 대기 규칙대로(2초 안에) 헬멧", media: { type: "story", story: "q7B" },
+        text: "평소 대기 규칙을 그대로 씁니다. 전투 중에도 헬멧이 자주 보입니다." },
+      { id: "C", label: "다음 입력이 올 때까지 유지", media: { type: "story", story: "q7C" },
+        text: "다음 입력이 이동이면 부츠, 사격이면 총기로 바뀝니다." },
+    ] },
+  { id: "q8a", group: "motion", num: "8-1", title: "“정수리가 12시 방향”의 뜻",
+    ctx: "기획: “기본: 소스의 헬멧. 가벼운 감정 표현이나 두리번은 있으나 기본 표시는 정수리가 12시 방향.” 아래 장면은 부츠로 위쪽, 오른쪽 순서로 이동한 뒤 멈춰서 화면 쪽으로 11자로 돌아서고 헬멧이 되는 모습입니다.",
+    options: [
+      { id: "A", label: "화면에서 똑바로 선 헬멧 (얼굴이 화면 쪽)", rec: true, media: { type: "story", story: "q8aA" },
+        text: "정수리가 화면 위쪽이고, 이동 방향으로 돌지 않습니다.",
+        why: "추천 이유: “정수리가 12시 방향”을 글자 그대로 읽으면 헬멧 그림에서 정수리가 위에 오는 이 모습입니다(Claude가 처음 읽은 뜻). 얼굴이 가장 잘 보입니다. 비용: 게임 시점과 다른 각도라 헬멧만 따로 선 것처럼 보일 수 있고(추정), 5번의 아래 가장자리가 드러납니다." },
+      { id: "B", label: "위에서 내려다본 헬멧, 얼굴이 12시(화면 위쪽)", media: { type: "story", story: "q8aB" },
+        text: "탑다운으로 정수리가 보이고, 얼굴은 늘 화면 위쪽을 향합니다. 원문은 “정수리”가 12시인데, 이 안은 위에서 본 화면에서 “얼굴”이 12시를 향한다고 바꿔 읽은 것입니다." },
+      { id: "C", label: "헬멧이 마지막 이동 방향을 향함", media: { type: "story", story: "q8aC" },
+        text: "얼굴이 마지막으로 이동한 방향을 봅니다. 12시 방향이라는 원문과는 가장 멉니다." },
+    ] },
+  { id: "q8b", group: "motion", num: "8-2", title: "“2초 안 되게 대기 시”의 뜻",
+    ctx: "기획: “이동 코스트 ‘0’ 또는 2초 안 되게 대기 시 화면을 향해 11자로 돌아서고 / 헬멧으로.” 아래 눈금은 멈춘 뒤 흐른 시간이고, 2초 자리에 표시가 있습니다.",
+    options: [
+      { id: "A", label: "멈춘 뒤 2초가 되기 전에 돌아서고 헬멧으로", rec: true, media: { type: "story", story: "q8bA" },
+        text: "멈추면 곧 11자로 돌아서고, 2초가 되기 전에 헬멧으로 바뀝니다. 그림의 0.5초와 1.2초는 보여 주려고 넣은 예시 값이고 기획에 없습니다. 정확한 시점은 동작 단계에서 여쭙니다.",
+        why: "추천 이유: “2초 안 되게”를 “2초가 되기 전에”로 읽었습니다(Claude가 처음 읽은 뜻). 만드는 비용은 두 안이 같습니다." },
+      { id: "B", label: "2초를 다 기다린 뒤 돌아서고 헬멧으로", media: { type: "story", story: "q8bB" },
+        text: "멈춘 채 2초 동안 부츠를 보여 준 뒤 돌아섭니다. 헬멧이 2초 늦게 나옵니다." },
+    ] },
+
+  // ---------------- 부츠 발자국 (자리표시 스토리보드)
+  { id: "b1", group: "boots", num: "14", title: "“발자국”은 무엇을 보여 주나",
+    ctx: "기획: “이동: 전투 부츠의 발자국 애니메이션. … 화면을 향해 11자로 돌아서고 / 헬멧으로.” 발자국이 바닥에 찍히는 자국인지, 걷는 부츠인지에 따라 만들 모델이 달라집니다. 아래 장면은 오른쪽, 위쪽으로 이동한 뒤 멈춰서 11자로 돌아서는 모습입니다.",
+    options: [
+      { id: "prints", label: "밑창 자국이 번갈아 찍힘", rec: true, media: { type: "story", story: "b1prints" },
+        text: "부츠는 보이지 않고 바닥에 자국만 찍힙니다.",
+        why: "추천 이유: 원문이 두 번 모두 “발자국”입니다. 밑창만 조형하면 되어 가장 가볍습니다. 발차기 부츠는 기획대로 따로 만듭니다." },
+      { id: "boots", label: "부츠 한 켤레가 걸음", media: { type: "story", story: "b1boots" },
+        text: "위에서 본 부츠 두 짝이 번갈아 내딛습니다. 자국은 남지 않습니다. 부츠 전체(몸통, 끈, 밑창)를 조형해야 하고, 발차기 부츠와 같은 모델을 쓸 수 있을 것으로 봅니다(추정)." },
+      { id: "both", label: "부츠가 걷고 자국이 남음", media: { type: "story", story: "b1both" },
+        text: "부츠가 걷고, 디딘 자리에 자국이 남았다가 흐려집니다. 부츠 전체와 밑창 자국을 둘 다 만듭니다." },
+    ] },
+  { id: "b2", group: "boots", num: "15", title: "밑창(부츠) 모양을 무엇에 맞출까",
+    ctx: "부츠는 참고 사진이 없습니다. 밑창 윤곽과 무늬(돌기)를 지어내지 않으려면 기준이 필요합니다. 아래 그림의 자국은 자리표시라서 무늬가 없습니다.",
+    evidence: [ { type: "story", story: "b2ref", cap: "지금 자리표시: 앞꿈치와 뒤꿈치 윤곽만 있고 무늬는 없습니다" } ],
+    options: [
+      { id: "real", label: "실제 전투화 자료를 Claude가 찾아 표로 정리", rec: true, media: null,
+        text: "실제로 있는 전투화의 밑창 치수와 무늬를 표로 옮기고, 표를 확인하신 뒤 조형합니다. 어떤 전투화를 기준으로 할지는 제가 정하지 않습니다. 원하는 종류나 시대를 메모에 적어 주시거나, 없으면 후보 몇 종을 표로 드려 고르시게 합니다.",
+        why: "추천 이유: 지어내지 않으면서 손이 가장 덜 갑니다. 비용과 위험: 자료 조사 시간이 듭니다. 웹 검색은 되는 것을 확인했지만, 첫 검색에서는 밑창 치수가 적힌 자료가 나오지 않았고 일부 문헌 사이트는 이 환경에서 막혀 있습니다. 치수를 못 찾으면 사진에서 비율만 읽어 “추정”으로 표시하게 됩니다." },
+      { id: "photo", label: "사진을 주심", media: null,
+        text: "헬멧처럼 주신 사진을 기준으로 합니다. 밑창이 보이는 사진이 필요합니다." },
+      { id: "outline", label: "무늬 없이 윤곽만 먼저", media: null,
+        text: "지금 자리표시처럼 앞꿈치와 뒤꿈치 윤곽만 조형하고, 무늬는 디자인 톤을 논의할 때 정합니다. 가장 빨리 움직임을 볼 수 있습니다." },
+    ] },
+  { id: "b3", group: "boots", num: "16", title: "지나온 자국을 얼마나 남길까",
+    ctx: "자국을 남기는 방식(14번의 첫째·셋째 안)일 때만 해당합니다. 밑창 자국으로 그렸습니다.",
+    options: [
+      { id: "fade", label: "최근 몇 걸음이 흐려지며 남음", rec: true, media: { type: "story", story: "b3fade" },
+        text: "최근 다섯 걸음이 남고 오래된 것부터 흐려집니다.",
+        why: "추천 이유: 방금 지나온 방향이 읽힙니다(추정). 화면에 남는 것이 적습니다." },
+      { id: "two", label: "지금 디딘 두 발만", media: { type: "story", story: "b3two" },
+        text: "현재 위치의 두 자국만 보입니다. 가장 깔끔하지만 자국이 뚝뚝 끊겨 보일 수 있습니다(추정)." },
+      { id: "path", label: "이번 턴에 지나온 길 전체", media: { type: "story", story: "b3path" },
+        text: "턴이 끝날 때까지 지나온 자국이 모두 남습니다. 이동 비용을 되돌려 받는 규칙(되돌아가면 환불)과 함께 쓰면 경로 표시가 됩니다." },
+    ] },
+
+  // ---------------- 손
+  { id: "q9", group: "hand", num: "9", title: "한 손가락 안에서 마디가 굽는 순서",
+    ctx: "펴기 → 주먹 → 펴기를 0.25배 느리게 재생했습니다. 왼쪽은 손등 쪽, 오른쪽은 옆에서 본 모습입니다. 세 가지 모두 관통이 없는 같은 계획이고, 마디의 시간차만 다릅니다. 시간차를 두면 마디마다 움직일 시간이 줄어서 뿌리 먼저나 끝 먼저는 관절이 최대 1.67배 빨라집니다.",
+    evidence: [ { type: "video", src: "hand/q9_all_real.mp4", cap: "실제 속도로 나란히 보기: 왼쪽부터 동시 / 뿌리 먼저 / 끝 먼저" } ],
+    options: [
+      { id: "lockstep", label: "동시에", rec: true, media: { type: "video", src: "hand/q9_lockstep_slow.mp4" },
+        text: "세 마디가 같은 시간에 움직입니다. 추천 이유: 관절이 가장 느리게 움직입니다. 실제 속도(위 영상)로 보면 셋의 차이가 작고, 64 px에서는 더 작아질 것입니다(추정). 사람 손에 더 가까운 순서가 무엇인지는 확인하지 않았습니다." },
+      { id: "proximal", label: "뿌리 마디 먼저 (+0.4)", media: { type: "video", src: "hand/q9_proximal_slow.mp4" },
+        text: "손바닥 쪽 마디가 먼저 굽고 끝 마디가 따라옵니다." },
+      { id: "distal", label: "끝 마디 먼저 (−0.4)", media: { type: "video", src: "hand/q9_distal_slow.mp4" },
+        text: "손끝이 먼저 말리고 뿌리 마디가 따라옵니다." },
+    ] },
+  { id: "q10", group: "hand", num: "10", title: "엄지 우회(비켜 두기)가 자연스러운가",
+    ctx: "손가락끼리 관통하지 않게 하려고, 일부 전환에서는 엄지가 일찍 들려 비켜 있다가 늦게 내려앉습니다. 0.5배 느리게 재생했습니다. 위의 버튼으로 전환을 바꿔 볼 수 있습니다. 별도 점검에서 잰 값: 주먹 ↔ 가리키기에서 지금 계획은 엄지를 끝까지 폈다가 다시 감아서, 엄지 끝이 118 mm를 휘젓습니다(단순 섞기는 9 mm). 이때 엄지 끝마디 속도는 373 °/s입니다. 다른 두 전환에서 엄지 끝마디가 보통 움직이는 속도(244~274 °/s)의 약 1.4~1.5배입니다. 단순 섞기와 견주면 14배인데, 이 전환의 단순 섞기에서는 엄지가 거의 움직이지 않아서(26 °/s) 커진 값입니다. 전환마다 다르게 고르고 싶으시면 메모에 적어 주세요.",
+    pairs: [ ["fist_point", "주먹 ↔ 가리키기"], ["relaxed_point", "편한 손 ↔ 가리키기"], ["flat_fist", "펴기 ↔ 주먹"] ],
+    options: [
+      { id: "C", label: "주먹 ↔ 가리키기에서만 엄지 덜 펴기", rec: true,
+        media: { type: "video", pair: "hand/q10_{pair}_A_plan.mp4", srcFor: { fist_point: "hand/q10_fist_point_C_alt.mp4" } },
+        text: "주먹 ↔ 가리키기만 엄지를 덜 펴고, 나머지 두 전환은 지금 계획 그대로 둡니다.",
+        why: "추천 이유: 엄지 덜 펴기의 이득이 분명한 곳은 주먹 ↔ 가리키기뿐입니다(엄지 끝 거리 118 → 46 mm). 다른 두 전환에서는 이득이 작거나 오히려 나빠집니다(셋째 안 참고). 비용: 주먹 ↔ 가리키기 동작이 지금 계획보다 약 1.2배 길어지고, 엄지를 드는 동작은 여전히 빠릅니다(111 °/s, 단순 섞기 15 °/s). 고르시면 구현 뒤 다시 검증합니다.",
+        pairText: {
+          fist_point: "엄지를 펴지 않고 들기만 합니다. 엄지 끝이 지나는 거리가 118 → 46 mm로 줄고, 끝마디는 단순 섞기보다도 느려집니다(0.55배). 엄지를 드는 동작은 111 °/s(단순 섞기의 7.4배)입니다. 동작 길이는 단순 섞기의 1.6배(지금 계획은 1.3배)입니다.",
+          relaxed_point: "이 전환은 지금 계획 그대로입니다(둘째 안과 같은 영상).",
+          flat_fist: "이 전환은 지금 계획 그대로입니다(둘째 안과 같은 영상).",
+        } },
+      { id: "A", label: "지금 계획 (엄지 비켜 두기)", media: { type: "video", pair: "hand/q10_{pair}_A_plan.mp4" },
+        text: "관통이 없습니다. 엄지가 돌아가는 만큼 경로가 길어집니다.",
+        pairText: {
+          fist_point: "관통이 없습니다. 엄지를 끝까지 폈다가 다시 감습니다. 엄지 끝마디가 373 °/s(단순 섞기 26 °/s)로 움직이고, 엄지 끝이 지나는 거리는 118 mm(단순 섞기 9 mm)입니다.",
+          relaxed_point: "관통이 없습니다. 가리키기로 갈 때 엄지 마디는 단순 섞기의 1.6배 이하로 움직이고, 엄지를 손바닥에서 드는 동작만 3.6배입니다. 돌아올 때는 엄지 우회가 없습니다.",
+          flat_fist: "관통이 없습니다. 주먹을 쥘 때 엄지 끝마디는 단순 섞기의 1.3배, 엄지 들기는 2.9배, 엄지 뿌리 굽힘은 6.3배 빠릅니다. 펼 때는 엄지 우회가 없습니다.",
+        } },
+      { id: "Call", label: "모든 전환에서 엄지 덜 펴기", media: { type: "video", pair: "hand/q10_{pair}_C_alt.mp4" },
+        text: "세 전환 모두에 엄지 덜 펴기를 적용한 것입니다.",
+        pairText: {
+          fist_point: "추천안과 같은 영상입니다.",
+          relaxed_point: "가리키기로 갈 때 엄지를 60%만 폅니다. 끝마디가 조금 느려지지만(단순 섞기의 1.58 → 1.22배) 엄지 끝 거리는 133 → 126 mm로 거의 같습니다. 돌아올 때는 지금 계획에 없던 엄지 우회가 새로 생겨 오히려 나빠집니다(엄지 끝 거리 67 → 122 mm, 동작 길이 1.2배).",
+          flat_fist: "주먹을 쥘 때 엄지를 펴지 않고 들기만 합니다. 끝마디는 느려지지만(1.3 → 0.55배) 엄지 끝 거리는 그대로이고(163 → 164 mm) 동작이 길어집니다(단순 섞기의 1.2 → 1.5배). 펼 때는 관통 기준을 통과한 조합이 없어(기준 −0.15 mm에 0.001~0.008 mm 미달) 지금 계획과 같습니다.",
+        } },
+      { id: "D", label: "한쪽 먼저 (엄지 우회 없음)", media: { type: "video", pair: "hand/q10_{pair}_D_seq.mp4" },
+        text: "네 손가락이 통째로 먼저 움직이고 엄지는 동작 시간의 85%만큼 늦게 따라옵니다. 엄지가 비켜 가지 않는 대신 동작이 1.8배 길어집니다. 가는 이동에만 적용했고, 돌아오는 이동은 원래부터 우회가 없는 지금 계획입니다.",
+        absent: { fist_point: "주먹 ↔ 가리키기에는 이 안이 없습니다. 펴지는 검지가 엄지 밑을 지나가야 해서 어느 쪽을 먼저 움직여도 8 mm 넘게 관통합니다. 이 안을 고르시면 주먹 ↔ 가리키기는 위의 안 중에서 따로 정해야 합니다." } },
+      { id: "B", label: "단순 섞기 (관통 있음)", warn: "관통", media: { type: "video", pair: "hand/q10_{pair}_B_naive.mp4" },
+        text: "우회 없이 모든 마디를 한꺼번에 움직입니다. 빨간 뼈가 관통한 곳입니다. 참고용입니다." },
+    ] },
+  { id: "q11a", group: "hand", num: "11-1", title: "손 겉모습: 맨손인가 장갑인가, 무슨 색인가",
+    ctx: "참고 사진에 손이 보이지 않아 기획이 필요합니다. 아래는 형태는 마네킹 그대로 두고 색만 바꾼 예시입니다. 장갑의 형태(손가락 끝 트임, 덧댐 등)와 재질은 메모나 참고 사진으로 알려 주세요.",
+    norec: "기획이 필요한 문항이라 추천안을 두지 않았습니다.",
+    options: [
+      { id: "glove_black", label: "장갑 · 검정", media: { type: "video", src: "hand/q11_glove_black.mp4" }, text: "색만 바꾼 예시입니다." },
+      { id: "glove_olive", label: "장갑 · 올리브", media: { type: "video", src: "hand/q11_glove_olive.mp4" }, text: "색만 바꾼 예시입니다." },
+      { id: "glove_coyote", label: "장갑 · 코요테(황갈)", media: { type: "video", src: "hand/q11_glove_coyote.mp4" }, text: "색만 바꾼 예시입니다." },
+      { id: "bare", label: "맨손", media: { type: "video", src: "hand/q11_bare_skin.mp4" }, text: "색만 바꾼 예시입니다." },
+      { id: "mannequin", label: "아직 정하지 않음 (마네킹 유지)", media: { type: "video", src: "hand/q11_mannequin.mp4" }, text: "지금 재질입니다." },
+    ] },
+  { id: "q11b", group: "hand", num: "11-2", title: "손목 끝 처리",
+    ctx: "지금은 팔뚝이 조금 붙어 있습니다. 소매나 커프스를 원하시면 메모로 알려 주세요(아직 조형하지 않았습니다).",
+    norec: "기획이 필요한 문항이라 추천안을 두지 않았습니다.",
+    options: [
+      { id: "forearm", label: "팔뚝 토막 (지금)", media: { type: "video", src: "hand/q11_wrist_A_forearm.mp4" }, text: "손목 위로 팔뚝이 조금 이어집니다." },
+      { id: "cut", label: "손목에서 자름", media: { type: "video", src: "hand/q11_wrist_B_cut.mp4" }, text: "손만 떠 있는 기호가 됩니다." },
+    ] },
+  { id: "q12", group: "hand", num: "12", title: "화면에서 손 크기",
+    ctx: "손 길이(손목에서 가운뎃손가락 끝까지)를 픽셀로 맞춰 렌더한 뒤 같은 크기로 확대했습니다. 헬멧과 같은 축척이라면 손 길이는 약 31 px입니다(손 189 mm, 헬멧 높이 293 mm, 헬멧 48 px 기준). 그보다 크게 고르면 손을 헬멧보다 과장해서 그리게 됩니다. 타일 크기는 아직 기획에 없습니다. 위의 버튼으로 시점을 바꿀 수 있고, 맨 아래에 높이 48 px 헬멧을 같은 비율로 두었습니다. 가정: 손을 앞으로 내밀고 손바닥이 아래를 향합니다. 게임 속 손 방향이 아직 정해지지 않아 쿼터뷰에서는 손이 화면 왼쪽 아래로 치우쳐 보입니다. 원하는 방향을 메모로 알려 주세요.",
+    views: [ ["q60", "60° 쿼터뷰"], ["top", "탑다운"] ],
+    options: [
+      { id: "48", label: "48 px", rec: true, media: { type: "video", view: "hand/q12_48_{view}.mp4" }, text: "편 손 길이가 헬멧 높이와 같습니다. 헬멧보다 약 1.5배 과장입니다.",
+        why: "추천 이유: 영상에서 손가락과 가리키는 검지가 구별되는 가장 작은 크기로 보았습니다(Claude가 눈으로 본 판단이니 직접 비교해 주세요). 작을수록 헬멧과의 비율이 덜 어긋납니다." },
+      { id: "64", label: "64 px", media: { type: "video", view: "hand/q12_64_{view}.mp4" }, text: "손가락 마디가 더 또렷합니다. 헬멧보다 약 2배 과장입니다." },
+      { id: "32", label: "32 px", media: { type: "video", view: "hand/q12_32_{view}.mp4" }, text: "헬멧과 거의 같은 축척입니다. 편 손에서 손가락이 뭉쳐 보입니다." },
+      { id: "96", label: "96 px", media: { type: "video", view: "hand/q12_96_{view}.mp4" }, text: "세부가 가장 잘 보입니다. 헬멧보다 약 3배 과장입니다." },
+    ],
+    compare: true },
+  { id: "q13", group: "hand", num: "13", title: "주먹·가리키기의 엄지 자세",
+    ctx: "별도 점검에서 나온 두 가지입니다. ① 주먹: 엄지가 검지 위에만 닿고 중지와는 5 mm 떨어져 있습니다. 엄지 쪽에서 보면 엄지 뿌리와 손바닥 사이에 삼각형 구멍이 보입니다. ② 가리키기: 엄지 세 관절이 모두 움직일 수 있는 한계까지 굽었는데도 중지에 닿지 못하고 멈춥니다(0.6 mm 앞). 아래 영상은 두 자세를 한 바퀴 돌린 것이며, 엄지는 파랑, 검지는 초록입니다.",
+    evidence: [
+      { type: "video", src: "hand/q13_fist_turntable.mp4", cap: "주먹 한 바퀴" },
+      { type: "video", src: "hand/q13_point_turntable.mp4", cap: "가리키기 한 바퀴" },
+    ],
+    options: [
+      { id: "A", label: "지금대로 두고 손 겉모습(11번)을 정한 뒤 다시 보기", rec: true, media: null,
+        text: "장갑인지 맨손인지에 따라 엄지 뿌리 모양이 달라질 수 있어서 나중에 함께 고치는 편이 덜 번거롭습니다(추정). 64 px에서 구멍이 보이는지는 아직 확인하지 않았습니다." },
+      { id: "B", label: "지금 고치기", media: null,
+        text: "주먹 엄지를 검지·중지 위에 얹고, 구멍을 메우고, 가리키기 엄지에 한계 여유를 둡니다. 손 조형과 관절 한계를 고친 뒤 검증(이 컨테이너에서 약 6분)과 테스트를 다시 돌려야 합니다." },
+    ] },
+];
+
+/* 문항별 추가 정보(렌더 후 채움) */
+const DETAILS = {
+  q2_values: "잰 값(밝기 0~1, 영역 중앙값) 사진 2: 껍데기 0.99(날아감) / 하우징 0.82 / 유리 0.08. 지금 렌더: 0.77 / 0.64 / 0.08. 맞춘 렌더(노출 1.0→1.5, 명암 곡선 0→0.5): 0.93 / 0.83 / 0.04.",
+};
+
+/* 헬멧 스프라이트 방향 정의 (렌더 manifest 기준으로 채움)
+   angle: 0 = 화면 쪽(아래), 90 = 오른쪽, 180 = 화면 안쪽(위), 270 = 왼쪽 */
+const SPRITES = {
+  q60: (a) => "helmet/sprites/helmet_dir" + dirIndex(a) + "_192.png",
+  top: (a) => "helmet/sprites/helmet_top_dir" + topIndex(a) + "_192.png",
+  upright: "helmet/sprites/helmet_front_upright_192.png",
+  hand: "hand/sprites/hand_fist_64_q60.png",
+};
+/* 렌더 확인: 쿼터뷰 dirN은 얼굴이 화면 쪽(0)에서 위에서 보아 시계 방향으로 45N° 돈 것 = 화면에서 왼쪽(270)으로 먼저 돎.
+   탑다운 top_dirN은 얼굴이 12시(180)에서 시계 방향으로 45N°. */
+function dirIndex(a) { return ((Math.round(-a / 45) % 8) + 8) % 8; }
+function topIndex(a) { return ((Math.round((180 - a) / 45) % 8) + 8) % 8; }
+
+/* ------------------------------------------------------------------ 스토리보드
+   한 장면 = 구간 목록. 구간: [시작초, 끝초, 기호, 시작칸, 끝칸, 방향°, 설명]
+   기호: helmet | helmetTop | helmetFace | boots | boots11 | gun | gunFire */
+const STORIES = {
+  b1prints: { cols: 5, rows: 3, top: true, feet: "prints", trail: 5, segs: [
+    [0.0, 1.8, "boots", [1, 2], [3, 2], 90, "오른쪽으로 이동: 자국이 번갈아 찍힘"],
+    [1.8, 3.0, "boots", [3, 2], [3, 1], 180, "위쪽으로 이동"],
+    [3.0, 3.5, "boots", [3, 1], [3, 1], 180, "멈춤"],
+    [3.5, 5.0, "boots11", [3, 1], [3, 1], 0, "화면 쪽으로 11자"],
+  ] },
+  b1boots: { cols: 5, rows: 3, top: true, feet: "boots", segs: [
+    [0.0, 1.8, "boots", [1, 2], [3, 2], 90, "오른쪽으로 이동: 부츠가 번갈아 내딛음"],
+    [1.8, 3.0, "boots", [3, 2], [3, 1], 180, "위쪽으로 이동"],
+    [3.0, 3.5, "boots", [3, 1], [3, 1], 180, "멈춤"],
+    [3.5, 5.0, "boots11", [3, 1], [3, 1], 0, "화면 쪽으로 11자"],
+  ] },
+  b1both: { cols: 5, rows: 3, top: true, feet: "both", trail: 5, segs: [
+    [0.0, 1.8, "boots", [1, 2], [3, 2], 90, "오른쪽으로 이동: 부츠가 걷고 자국이 남음"],
+    [1.8, 3.0, "boots", [3, 2], [3, 1], 180, "위쪽으로 이동"],
+    [3.0, 3.5, "boots", [3, 1], [3, 1], 180, "멈춤"],
+    [3.5, 5.0, "boots11", [3, 1], [3, 1], 0, "화면 쪽으로 11자"],
+  ] },
+  b2ref: { cols: 5, rows: 3, top: true, feet: "prints", trail: 5, big: true, segs: [
+    [0.0, 2.6, "boots", [0, 1], [4, 1], 90, "자리표시 자국 (확대)"],
+    [2.6, 3.4, "boots", [4, 1], [4, 1], 90, "자리표시 자국 (확대)"],
+  ] },
+  b3fade: { cols: 5, rows: 3, top: true, feet: "prints", trail: 5, segs: [
+    [0.0, 2.2, "boots", [0, 2], [3, 2], 90, "최근 다섯 걸음이 흐려지며 남음"],
+    [2.2, 3.6, "boots", [3, 2], [3, 0], 180, "최근 다섯 걸음이 흐려지며 남음"],
+    [3.6, 4.4, "boots", [3, 0], [3, 0], 180, "멈춤"],
+  ] },
+  b3two: { cols: 5, rows: 3, top: true, feet: "prints", trail: 2, segs: [
+    [0.0, 2.2, "boots", [0, 2], [3, 2], 90, "지금 디딘 두 발만"],
+    [2.2, 3.6, "boots", [3, 2], [3, 0], 180, "지금 디딘 두 발만"],
+    [3.6, 4.4, "boots", [3, 0], [3, 0], 180, "멈춤"],
+  ] },
+  b3path: { cols: 5, rows: 3, top: true, feet: "prints", trail: Infinity, segs: [
+    [0.0, 2.2, "boots", [0, 2], [3, 2], 90, "지나온 길 전체가 남음"],
+    [2.2, 3.6, "boots", [3, 2], [3, 0], 180, "지나온 길 전체가 남음"],
+    [3.6, 4.4, "boots", [3, 0], [3, 0], 180, "멈춤"],
+  ] },
+  q6A: { cols: 5, rows: 3, segs: [
+    [0.0, 1.4, "gunFire", [1, 2], [1, 2], 90, "내 턴 · 오른쪽으로 사격"],
+    [1.4, 3.4, "gun", [1, 2], [1, 0], 180, "내 턴 · 위쪽으로 이동: 양손+총기를 유지한 채 이동 방향을 향함"],
+    [3.4, 4.8, "gunFire", [1, 0], [1, 0], 90, "내 턴 · 멈추고 다시 오른쪽으로 사격"],
+  ] },
+  q6B: { cols: 5, rows: 3, segs: [
+    [0.0, 1.4, "gunFire", [1, 2], [1, 2], 90, "내 턴 · 오른쪽으로 사격"],
+    [1.4, 3.4, "boots", [1, 2], [1, 0], 180, "내 턴 · 위쪽으로 이동: 부츠 발자국으로 바뀜"],
+    [3.4, 4.8, "gunFire", [1, 0], [1, 0], 90, "내 턴 · 멈추고 사격: 다시 양손+총기"],
+  ] },
+  q7A: { cols: 5, rows: 3, segs: [
+    [0.0, 1.2, "gunFire", [2, 1], [2, 1], 90, "내 턴 · 사격"],
+    [1.2, 3.6, "gun", [2, 1], [2, 1], 90, "적 턴 · 겨냥 자세 유지"],
+    [3.6, 4.4, "gun", [2, 1], [2, 1], 90, "전투 끝"],
+    [4.4, 6.0, "helmet", [2, 1], [2, 1], 0, "전투가 끝나면 헬멧으로"],
+  ] },
+  q7B: { cols: 5, rows: 3, segs: [
+    [0.0, 1.2, "gunFire", [2, 1], [2, 1], 90, "내 턴 · 사격"],
+    [1.2, 2.2, "gun", [2, 1], [2, 1], 90, "액션 끝 · 대기 시작"],
+    [2.2, 4.4, "helmet", [2, 1], [2, 1], 0, "2초가 되기 전에 헬멧으로 (적 턴 중에도 헬멧)"],
+    [4.4, 6.0, "gunFire", [2, 1], [2, 1], 90, "다음 내 턴 · 사격하면 다시 총기"],
+  ] },
+  q7C: { cols: 5, rows: 3, segs: [
+    [0.0, 1.2, "gunFire", [1, 1], [1, 1], 90, "내 턴 · 사격"],
+    [1.2, 3.2, "gun", [1, 1], [1, 1], 90, "다음 입력을 기다리는 동안 겨냥 유지"],
+    [3.2, 5.0, "boots", [1, 1], [3, 1], 90, "이동 입력 → 부츠 발자국"],
+    [5.0, 5.6, "boots11", [3, 1], [3, 1], 0, "멈추면 화면 쪽으로 11자로 돌아섬"],
+    [5.6, 7.0, "helmet", [3, 1], [3, 1], 0, "이어서 헬멧 (대기 규칙)"],
+  ] },
+  q8aA: { cols: 5, rows: 3, segs: [
+    [0.0, 1.0, "boots", [1, 2], [1, 1], 180, "부츠로 위쪽 이동"],
+    [1.0, 2.4, "boots", [1, 1], [3, 1], 90, "오른쪽 이동"],
+    [2.4, 3.0, "boots11", [3, 1], [3, 1], 0, "멈추고 화면 쪽으로 11자로 돌아섬"],
+    [3.0, 5.4, "helmet", [3, 1], [3, 1], 0, "헬멧: 화면에서 똑바로, 얼굴이 화면 쪽 (두리번)"],
+  ] },
+  q8aB: { cols: 5, rows: 3, top: true, segs: [
+    [0.0, 1.0, "boots", [1, 2], [1, 1], 180, "부츠로 위쪽 이동"],
+    [1.0, 2.4, "boots", [1, 1], [3, 1], 90, "오른쪽 이동"],
+    [2.4, 3.0, "boots11", [3, 1], [3, 1], 0, "멈추고 화면 쪽으로 11자로 돌아섬"],
+    [3.0, 5.4, "helmetTop", [3, 1], [3, 1], 180, "헬멧: 위에서 본 정수리, 얼굴이 12시(화면 위쪽)"],
+  ] },
+  q8aC: { cols: 5, rows: 3, segs: [
+    [0.0, 1.0, "boots", [1, 2], [1, 1], 180, "부츠로 위쪽 이동"],
+    [1.0, 2.4, "boots", [1, 1], [3, 1], 90, "오른쪽 이동"],
+    [2.4, 3.0, "boots11", [3, 1], [3, 1], 0, "멈추고 화면 쪽으로 11자로 돌아섬"],
+    [3.0, 5.4, "helmetFace", [3, 1], [3, 1], 90, "헬멧: 마지막 이동 방향(오른쪽)을 향함"],
+  ] },
+  q8bA: { cols: 5, rows: 3, clock: 2.0, segs: [
+    [0.0, 2.0, "boots", [0, 1], [3, 1], 90, "부츠로 이동"],
+    [2.0, 2.5, "boots", [3, 1], [3, 1], 90, "멈춤 (0 s)"],
+    [2.5, 3.2, "boots11", [3, 1], [3, 1], 0, "약 0.5 s: 화면 쪽으로 11자로 돌아섬"],
+    [3.2, 5.6, "helmet", [3, 1], [3, 1], 0, "약 1.2 s: 헬멧 (2초 전)"],
+  ] },
+  q8bB: { cols: 5, rows: 3, clock: 2.0, segs: [
+    [0.0, 2.0, "boots", [0, 1], [3, 1], 90, "부츠로 이동"],
+    [2.0, 4.0, "boots", [3, 1], [3, 1], 90, "멈춘 채 2초 기다림"],
+    [4.0, 4.6, "boots11", [3, 1], [3, 1], 0, "2 s: 화면 쪽으로 11자로 돌아섬"],
+    [4.6, 6.6, "helmet", [3, 1], [3, 1], 0, "약 2.6 s: 헬멧"],
+  ] },
+};
+
+const SEG_COLORS = { gun: "#e2a640", gunFire: "#e2a640", boots: "#7fa3c9", boots11: "#7fa3c9", helmet: "#c9ccc2", helmetTop: "#c9ccc2", helmetFace: "#c9ccc2" };
+
+const imgCache = {};
+function loadImg(src) {
+  if (!src) return null;
+  if (!imgCache[src]) {
+    const im = new Image();
+    im.ok = false;
+    im.onload = () => { im.ok = true; };
+    im.src = src;
+    imgCache[src] = im;
+  }
+  return imgCache[src];
+}
+
+function makeStory(storyId, host, capEl, tlEl) {
+  const st = STORIES[storyId];
+  const total = st.segs[st.segs.length - 1][1];
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", st.segs.map(s => s[6]).join(" → "));
+  host.appendChild(canvas);
+  const W = 420, H = 240;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  // 타임라인 막대
+  st.segs.forEach(s => {
+    const sp = document.createElement("span");
+    sp.style.width = ((s[1] - s[0]) / total * 100) + "%";
+    sp.style.background = SEG_COLORS[s[2]];
+    sp.title = s[6];
+    tlEl.appendChild(sp);
+  });
+  const head = document.createElement("i");
+  tlEl.appendChild(head);
+
+  const tileW = 64, tileH = st.top ? 52 : 34;     // 쿼터뷰는 세로를 눌러서 60° 시점처럼
+  const ox = (W - tileW * st.cols) / 2, oy = 28;
+  const center = (c, r) => [ox + (c + 0.5) * tileW, oy + (r + 0.5) * tileH + (st.top ? 0 : 20)];
+
+  function grid() {
+    ctx.fillStyle = "#0d0e0d"; ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < st.rows; r++) for (let c = 0; c < st.cols; c++) {
+      const x = ox + c * tileW, y = oy + r * tileH + (st.top ? 0 : 20);
+      ctx.fillStyle = (r + c) % 2 ? "#1a1d1a" : "#161916";
+      ctx.fillRect(x, y, tileW - 1, tileH - 1);
+    }
+    ctx.fillStyle = "#6b7268"; ctx.font = "11px 'IBM Plex Mono', monospace";
+    ctx.fillText(st.top ? "탑다운" : "60° 쿼터뷰", 10, 16);
+    ctx.fillText("↓ 화면 쪽", W - 74, H - 10);
+  }
+
+  function rot(a) { return a * Math.PI / 180; }
+  // 방향 벡터: 0 = 아래(화면 쪽), 90 = 오른쪽, 180 = 위, 270 = 왼쪽
+  function dirVec(a) { return [Math.sin(rot(a)), Math.cos(rot(a))]; }
+
+  function drawBoots(x, y, a, t, walking, eleven) {
+    const [dx, dy] = dirVec(a);
+    const px = -dy, py = dx;               // 옆 방향
+    const step = walking ? Math.sin(t * 9) : 0;
+    ctx.fillStyle = "#7fa3c9";
+    [-1, 1].forEach((side, i) => {
+      const off = walking ? (i ? step : -step) * 7 : 0;
+      const cx = x + px * side * 7 + dx * off, cy = y + py * side * 7 * (st.top ? 1 : 0.7) + dy * off * (st.top ? 1 : 0.7);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    if (walking) {   // 지나온 발자국
+      ctx.fillStyle = "rgba(127,163,201,0.25)";
+      for (let k = 1; k <= 3; k++) {
+        ctx.beginPath();
+        ctx.ellipse(x - dx * k * 14 + px * (k % 2 ? 6 : -6), y - dy * k * 14 * (st.top ? 1 : 0.7), 4, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (eleven) {
+      ctx.fillStyle = "#9aa294"; ctx.font = "10px 'IBM Plex Mono', monospace";
+      ctx.fillText("11자", x + 14, y - 12);
+    }
+  }
+
+  // ---- 발자국 문항 전용: 디딘 자리를 미리 계산해 두고 순서대로 보여 줌
+  const ky = st.top ? 0.85 : 0.6;                 // 바닥면의 세로 눌림
+  const FS = st.big ? 2.2 : 1.5;                   // 자국 크기 배율
+  const stamps = [];
+  if (st.feet) {
+    const lat = 6.5 * FS, stride = 17 * FS;
+    const put = (p, a, side, si, frac) => {
+      const [dx, dy] = dirVec(a);
+      stamps.push({ x: p[0] - dy * side * lat, y: p[1] + dx * side * lat * ky, a, si, frac });
+    };
+    const first = st.segs[0];
+    let side = -1;
+    put(center(first[3][0], first[3][1]), first[5], -1, -1, 0);
+    put(center(first[3][0], first[3][1]), first[5], 1, -1, 0);
+    st.segs.forEach((sg, si) => {
+      if (sg[3][0] === sg[4][0] && sg[3][1] === sg[4][1]) return;
+      const p0 = center(sg[3][0], sg[3][1]), p1 = center(sg[4][0], sg[4][1]);
+      const len = Math.hypot(p1[0] - p0[0], (p1[1] - p0[1]) / ky);
+      const n = Math.max(1, Math.round(len / stride));
+      for (let k = 1; k <= n + 1; k++) {
+        const u = Math.min(k, n) / n;
+        put([p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u], sg[5], side, si, k / (n + 1));
+        side = -side;
+      }
+    });
+  }
+  function shapeAt(x, y, a, alpha, asBoot) {
+    const [dx, dy] = dirVec(a);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, ky);
+    ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);   // 발끝이 이동 방향
+    ctx.scale(FS, FS);
+    ctx.globalAlpha = alpha;
+    if (asBoot) {
+      ctx.fillStyle = "#7fa3c9";
+      ctx.beginPath(); ctx.ellipse(0, 0, 5, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2c3e52";
+      ctx.beginPath(); ctx.ellipse(0, -7, 3.4, 3, 0, 0, Math.PI * 2); ctx.fill();   // 발끝 표시
+    } else {
+      ctx.fillStyle = "#c9ccc2";
+      ctx.beginPath(); ctx.ellipse(0, -3.5, 4.6, 6.5, 0, 0, Math.PI * 2); ctx.fill();   // 앞꿈치
+      ctx.beginPath(); ctx.ellipse(0, 7.5, 3.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();    // 뒤꿈치
+    }
+    ctx.restore();
+  }
+  function drawFeet(seg, segIdx, e, x, y) {
+    const showPrints = st.feet !== "boots", showBoots = st.feet !== "prints";
+    const N = st.trail || 5;
+    const seen = stamps.filter(s => s.si < segIdx || (s.si === segIdx && s.frac <= e + 1e-6));
+    if (seg[2] === "boots11") {
+      // 지나온 자국은 그대로 두고, 제자리에서 화면 쪽으로 나란히
+      if (showPrints && N > 2) {
+        const older = seen.slice(0, -2);
+        (N === Infinity ? older : older.slice(-(N - 2))).forEach(s => shapeAt(s.x, s.y, s.a, 0.3, false));
+      }
+      [-1, 1].forEach(sd => shapeAt(x + sd * 6.5 * FS, y, 0, 1, showBoots));
+      ctx.fillStyle = "#9aa294"; ctx.font = "10px 'IBM Plex Mono', monospace";
+      ctx.fillText("11자", x + 18, y - 14);
+      return;
+    }
+    const last = seen.length - 1;
+    if (showPrints) {
+      const from = N === Infinity ? 0 : Math.max(0, seen.length - N);
+      for (let i = from; i <= last; i++) {
+        const age = last - i;
+        if (showBoots && age < 2) continue;         // 부츠가 서 있는 자리
+        const alpha = age < 2 ? 1 : (N === Infinity ? 0.4 : Math.max(0.15, 1 - (age - 1) / (N - 1)));
+        shapeAt(seen[i].x, seen[i].y, seen[i].a, alpha, false);
+      }
+    }
+    if (showBoots) {
+      const cur = seen[last], prev = seen[last - 1] || cur, next = stamps[stamps.indexOf(cur) + 1];
+      let sx = prev.x, sy = prev.y, sa = prev.a;
+      if (next && next.si === segIdx && cur.si === segIdx || (next && next.si === segIdx && cur.si < segIdx)) {
+        const f0 = cur.si === segIdx ? cur.frac : 0;
+        const ph = Math.max(0, Math.min(1, (e - f0) / (next.frac - f0)));
+        sx = prev.x + (next.x - prev.x) * ph; sy = prev.y + (next.y - prev.y) * ph - Math.sin(ph * Math.PI) * 3; sa = next.a;
+      }
+      shapeAt(cur.x, cur.y, cur.a, 1, true);
+      shapeAt(sx, sy, sa, 1, true);
+    }
+  }
+
+  function drawGun(x, y, a, fire, t) {
+    const [dx, dy] = dirVec(a);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(dy, dx));
+    // 총기 자리표시: 회색 막대, 양손: 두 원
+    ctx.fillStyle = "#5b625a"; ctx.fillRect(-10, -4, 34, 8);
+    ctx.fillStyle = "#e8cfa6";
+    ctx.beginPath(); ctx.arc(-6, 7, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, 7, 6, 0, Math.PI * 2); ctx.fill();
+    if (fire && (Math.floor(t * 6) % 2 === 0)) {
+      ctx.fillStyle = "#e2a640";
+      ctx.beginPath(); ctx.moveTo(25, -5); ctx.lineTo(40, 0); ctx.lineTo(25, 5); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#9aa294"; ctx.font = "10px 'IBM Plex Mono', monospace";
+    ctx.fillText("총기·양손 자리표시", x - 44, y + 30);
+  }
+
+  function drawHelmet(kind, x, y, a, t) {
+    let src;
+    if (kind === "helmetTop") src = SPRITES.top(a);
+    else if (kind === "helmetFace") src = SPRITES.q60(a);
+    else src = SPRITES.upright;
+    const im = loadImg(src);
+    const sway = kind === "helmet" ? Math.sin(t * 2.2) * 2.5 : 0;   // 두리번
+    const s = 58;
+    if (im && im.ok) {
+      ctx.drawImage(im, x - s / 2 + sway, y - s * 0.72, s, s);
+    } else {
+      ctx.fillStyle = "#c9ccc2";
+      ctx.beginPath(); ctx.arc(x + sway, y - 14, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#121412";
+      ctx.fillRect(x - 9 + sway, y - 16, 7, 6); ctx.fillRect(x + 2 + sway, y - 16, 7, 6);
+    }
+  }
+
+  let t0 = performance.now(), visible = false, raf = 0;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function frame(now) {
+    const tt = reduce ? total * 0.85 : ((now - t0) / 1000) % total;
+    let seg = st.segs[st.segs.length - 1];
+    for (const s of st.segs) if (tt >= s[0] && tt < s[1]) { seg = s; break; }
+    const u = Math.min(1, (tt - seg[0]) / (seg[1] - seg[0]));
+    const e = u * u * (3 - 2 * u);
+    const c = seg[3][0] + (seg[4][0] - seg[3][0]) * e, r = seg[3][1] + (seg[4][1] - seg[3][1]) * e;
+    const [x, y] = center(c, r);
+    grid();
+    const moving = seg[3][0] !== seg[4][0] || seg[3][1] !== seg[4][1];
+    const kind = seg[2];
+    if (st.feet && (kind === "boots" || kind === "boots11")) drawFeet(seg, st.segs.indexOf(seg), e, x, y);
+    else if (kind === "boots" || kind === "boots11") drawBoots(x, y, seg[5], tt, moving, kind === "boots11");
+    else if (kind === "gun" || kind === "gunFire") drawGun(x, y, seg[5], kind === "gunFire", tt);
+    else drawHelmet(kind, x, y, seg[5], tt);
+
+    if (st.clock) {   // 멈춘 뒤 흐른 시간
+      const stop = st.clock, since = Math.max(0, tt - stop);
+      const bx = 14, by = H - 26, bw = 150;
+      ctx.fillStyle = "#232723"; ctx.fillRect(bx, by, bw, 6);
+      const span = 3.0;
+      ctx.fillStyle = "#7fa3c9"; ctx.fillRect(bx, by, Math.min(1, since / span) * bw, 6);
+      ctx.fillStyle = "#e07a5f"; ctx.fillRect(bx + bw * 2 / span - 1, by - 4, 2, 14);
+      ctx.fillStyle = "#9aa294"; ctx.font = "10px 'IBM Plex Mono', monospace";
+      ctx.fillText("멈춘 뒤 " + since.toFixed(1) + " s", bx, by - 6);
+      ctx.fillText("2 s", bx + bw * 2 / span - 8, by + 20);
+    }
+    if (capEl.textContent !== seg[6]) capEl.textContent = seg[6];
+    head.style.left = (tt / total * 100) + "%";
+    if (visible && !reduce) raf = requestAnimationFrame(frame);
+  }
+  const io = new IntersectionObserver((ents) => {
+    ents.forEach(en => {
+      visible = en.isIntersecting;
+      cancelAnimationFrame(raf);
+      if (visible) raf = requestAnimationFrame(frame);
+    });
+  }, { rootMargin: "100px" });
+  io.observe(canvas);
+  frame(performance.now());   // 정지 상태에서도 첫 장면을 그림
+}
+
+/* ------------------------------------------------------------------ 영상 */
+const videoIO = new IntersectionObserver((ents) => {
+  ents.forEach(en => {
+    const v = en.target;
+    if (en.isIntersecting) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else v.pause();
+  });
+}, { rootMargin: "120px" });
+
+function mediaEl(m, host) {
+  if (!m) { host.remove(); return; }
+  if (m.type === "image") {
+    const im = document.createElement("img");
+    im.src = m.src; im.alt = m.cap || "";
+    im.onerror = () => pending(host, "그림 준비 중");
+    host.appendChild(im);
+    return;
+  }
+  const v = document.createElement("video");
+  v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute("playsinline", "");
+  v.preload = "metadata";
+  v.poster = m.src.replace(/\.mp4$/, ".png");
+  v.src = m.src;
+  v.addEventListener("error", () => pending(host, "영상 준비 중 (렌더 대기)"));
+  host.appendChild(v);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) videoIO.observe(v);
+  else v.controls = true;
+}
+function pending(host, msg) {
+  host.textContent = "";
+  const d = document.createElement("div");
+  d.className = "pending"; d.textContent = msg;
+  host.appendChild(d);
+}
+function showVariant(host, tmpl, o, pEl, vKey, key) {
+  if (pEl) pEl.textContent = (o.pairText && o.pairText[key]) || o.text;
+  if (o.absent && o.absent[key]) { pending(host, o.absent[key]); return; }
+  const m = o.media || {};
+  setVideoSrc(host, (m.srcFor && m.srcFor[key]) || tmpl.replace("{" + vKey + "}", key));
+}
+function setVideoSrc(host, src) {
+  const v = host.querySelector("video");
+  if (!v) { host.textContent = ""; mediaEl({ type: "video", src }, host); return; }
+  v.poster = src.replace(/\.mp4$/, ".png");
+  v.src = src;
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+}
+
+/* ------------------------------------------------------------------ 화면 만들기 */
+const state = {};        // qid -> {choice, note}
+const ui = {};           // qid -> {opts: Map, note, stateEl}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function build() {
+  const main = document.getElementById("main");
+  const chips = document.getElementById("chips");
+  GROUPS.forEach(g => {
+    const sec = el("section", "group");
+    sec.id = "g-" + g.id;
+    const gh = el("div", "group-head");
+    gh.appendChild(el("h2", null, g.title));
+    gh.appendChild(el("p", null, g.lede));
+    sec.appendChild(gh);
+    QUESTIONS.filter(q => q.group === g.id).forEach(q => {
+      sec.appendChild(buildQ(q));
+      const a = el("a", "chip", q.num);
+      a.href = "#" + q.id; a.id = "chip-" + q.id; a.title = q.title;
+      chips.appendChild(a);
+    });
+    main.appendChild(sec);
+  });
+  refreshProgress();
+}
+
+function buildQ(q) {
+  const art = el("article", "q");
+  art.id = q.id;
+  const head = el("div", "q-head");
+  head.appendChild(el("span", "qnum", "질문 " + q.num));
+  head.appendChild(el("h3", null, q.title));
+  head.appendChild(el("p", "ctx", q.ctx));
+  if (q.norec) head.appendChild(el("p", "ctx", q.norec));
+  art.appendChild(head);
+
+  if (q.evidence) {
+    const ev = el("div", "evidence");
+    q.evidence.forEach(m => {
+      const f = el("figure");
+      const box = el("div", "media");
+      f.appendChild(box);
+      if (m.type === "story") {
+        const wrapS = el("div"); wrapS.style.width = "100%";
+        const tl = el("div", "timeline"), capS = el("div", "story-cap");
+        box.style.display = "block";
+        f.style.maxWidth = "440px";
+        box.appendChild(wrapS);
+        makeStory(m.story, wrapS, capS, tl);
+        box.appendChild(tl);
+      } else { if (m.type === "image") f.style.maxWidth = "520px"; mediaEl(m, box); }
+      f.appendChild(el("figcaption", null, m.cap));
+      ev.appendChild(f);
+    });
+    art.appendChild(ev);
+  }
+
+  // 전환/시점 선택
+  let variantKey = null, variants = null;
+  if (q.pairs) { variantKey = "pair"; variants = q.pairs; }
+  if (q.views) { variantKey = "view"; variants = q.views; }
+  const optHosts = [];
+  if (variants) {
+    const seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", q.pairs ? "전환 고르기" : "시점 고르기");
+    variants.forEach(([key, label], i) => {
+      const b = el("button", null, label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+      b.addEventListener("click", () => {
+        seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        optHosts.forEach(([host, tmpl, o, pEl]) => showVariant(host, tmpl, o, pEl, variantKey, key));
+        if (q.compare) updateCompare(key);
+      });
+      seg.appendChild(b);
+    });
+    art.appendChild(seg);
+  }
+
+  const opts = el("div", "opts");
+  const optMap = new Map();
+  q.options.forEach(o => {
+    const card = el("div", "opt");
+    card.dataset.opt = o.id;
+    const box = el("div", "media");
+    card.appendChild(box);
+    if (o.media && o.media.type === "story") {
+      const wrapS = el("div");
+      wrapS.style.width = "100%";
+      const tl = el("div", "timeline");
+      const cap = el("div", "story-cap");
+      box.style.display = "block";
+      box.appendChild(wrapS);
+      makeStory(o.media.story, wrapS, cap, tl);
+      box.appendChild(tl);
+      box.appendChild(cap);
+    } else if (o.media && (o.media.pair || o.media.view)) {
+      optHosts.push([box, o.media.pair || o.media.view, o, null]);
+    } else {
+      mediaEl(o.media, box);
+    }
+    const body = el("div", "opt-body");
+    const tt = el("div", "opt-title");
+    tt.appendChild(el("strong", null, o.label));
+    if (o.rec) tt.appendChild(el("span", "badge rec", "추천"));
+    if (o.warn) tt.appendChild(el("span", "badge warn", o.warn));
+    if (o.media && o.media.type === "story") tt.appendChild(el("span", "badge", "자리표시"));
+    body.appendChild(tt);
+    const pEl = el("p", null, o.text);
+    body.appendChild(pEl);
+    if (o.why) body.appendChild(el("p", "why", o.why));
+    const hostEntry = optHosts.find(h => h[2] === o);
+    if (hostEntry) { hostEntry[3] = pEl; showVariant(hostEntry[0], hostEntry[1], o, pEl, variantKey, variants[0][0]); }
+    if (o.detail && DETAILS[o.detail]) body.appendChild(el("p", "mono", DETAILS[o.detail]));
+    const pick = el("button", "pick", "이걸로 고르기");
+    pick.type = "button";
+    pick.setAttribute("aria-pressed", "false");
+    pick.addEventListener("click", () => choose(q.id, o.id));
+    body.appendChild(pick);
+    card.appendChild(body);
+    opts.appendChild(card);
+    optMap.set(o.id, card);
+  });
+  art.appendChild(opts);
+
+  if (q.compare) {
+    const cmp = el("figure", null);
+    cmp.style.margin = "0";
+    const cv = el("canvas");
+    cv.setAttribute("role", "img");
+    cv.setAttribute("aria-label", "손 크기별 스프라이트와 48 px 헬멧을 같은 비율로 나란히 둔 그림");
+    cv.style.width = "100%"; cv.style.maxWidth = "620px"; cv.style.imageRendering = "pixelated"; cv.style.background = "#0d0e0d";
+    cmp.appendChild(cv);
+    cmp.appendChild(el("figcaption", "ctx", "같은 비율로 나란히: 48 px 헬멧과 손 32 / 48 / 64 / 96 px (주먹, 게임 화면 크기 그대로를 4배 확대)"));
+    art.appendChild(cmp);
+    ui.compareCanvas = cv;
+    updateCompare("q60");
+  }
+
+  const note = el("div", "note");
+  const lab = el("label", null, "메모 (선택 이유, 바꾸고 싶은 점, 다른 안 등)");
+  const ta = el("textarea");
+  ta.id = "note-" + q.id; lab.htmlFor = ta.id;
+  ta.placeholder = "예: B가 좋은데 조금 더 짧게";
+  const stEl = el("span", "state", "");
+  let timer = 0;
+  ta.addEventListener("input", () => {
+    clearTimeout(timer);
+    stEl.textContent = "입력 중…";
+    timer = setTimeout(() => saveNote(q.id, ta.value), 900);
+  });
+  ta.addEventListener("blur", () => { clearTimeout(timer); saveNote(q.id, ta.value); });
+  note.appendChild(lab); note.appendChild(ta); note.appendChild(stEl);
+  art.appendChild(note);
+
+  ui[q.id] = { opts: optMap, note: ta, stateEl: stEl };
+  return art;
+}
+
+function updateCompare(view) {
+  const cv = ui.compareCanvas;
+  if (!cv) return;
+  // 스프라이트는 확대 없이 렌더한 원본 픽셀. 숫자 = 헬멧 높이 / 편 손 길이(px). 캔버스에는 여백이 있어 그림 파일은 그보다 큼.
+  const k = 4, gap = 6, pad = 10, labelH = 16;
+  const items = [["helmet/sprites/helmet_" + (view === "top" ? "top_dir0" : "dir0") + "_h48.png", 78, "헬멧 48"]]
+    .concat([[32, 48], [48, 64], [64, 96], [96, 128]].map(([s, c]) => ["hand/sprites/hand_fist_" + s + "_" + view + ".png", c, "손 " + s]));
+  const W = (pad * 2 + items.reduce((a, it) => a + it[1], 0) + gap * (items.length - 1)) * k, H = (128 + labelH + 4) * k;
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#0d0e0d"; ctx.fillRect(0, 0, W, H);
+  let x = pad * k;
+  items.forEach(([src, c, label]) => {
+    const im = new Image();
+    const xx = x, yy = (4 + (128 - c) / 2) * k;
+    im.onload = () => { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, xx, yy, c * k, c * k); };
+    im.src = src;
+    ctx.fillStyle = "#8a9186"; ctx.font = (9 * k) + "px 'IBM Plex Mono', monospace";
+    ctx.fillText(label, xx + 2 * k, H - 3 * k);
+    x += (c + gap) * k;
+  });
+}
+
+/* ------------------------------------------------------------------ 저장 */
+let db = null, dbOk = false;
+const LS_KEY = "qsg-catalog-v1";
+function lsLoad() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; } }
+function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+
+function applyState(qid) {
+  const s = state[qid] || {};
+  const u = ui[qid];
+  if (!u) return;
+  u.opts.forEach((card, id) => {
+    const on = s.choice === id;
+    card.classList.toggle("picked", on);
+    const b = card.querySelector(".pick");
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = on ? "골랐음" : "이걸로 고르기";
+  });
+  if (document.activeElement !== u.note && typeof s.note === "string" && u.note.value !== s.note) u.note.value = s.note;
+  const chip = document.getElementById("chip-" + qid);
+  if (chip) chip.classList.toggle("done", !!s.choice || !!(s.note && s.note.trim()));
+}
+function refreshProgress() {
+  const n = QUESTIONS.filter(q => state[q.id] && (state[q.id].choice || (state[q.id].note || "").trim())).length;
+  document.getElementById("progress").textContent = n + " / " + QUESTIONS.length + " 답함";
+}
+
+const writing = {};
+const dirty = new Set();   // 저장소 연결 전에 바꾼 문항: 연결되면 올려 보냄
+let synced = false;
+async function write(qid) {
+  lsSave();
+  const u = ui[qid];
+  if (!dbOk) { dirty.add(qid); u.stateEl.textContent = "이 브라우저에만 저장됨"; return; }
+  if (writing[qid]) { writing[qid].again = true; return; }
+  writing[qid] = { again: false };
+  u.stateEl.textContent = "저장 중…";
+  try {
+    do {
+      writing[qid].again = false;
+      const s = state[qid] || {};
+      await db.doc("feedback/" + qid).set({ choice: s.choice || "", note: s.note || "", updatedAt: new Date().toISOString() });
+    } while (writing[qid].again);
+    u.stateEl.textContent = "저장됨";
+  } catch (e) {
+    u.stateEl.textContent = "저장 안 됨 (이 브라우저에만 남음): " + (e && e.code ? e.code : "오류");
+  } finally {
+    delete writing[qid];
+  }
+}
+function choose(qid, optId) {
+  const s = state[qid] || (state[qid] = {});
+  s.choice = s.choice === optId ? "" : optId;   // 다시 누르면 취소
+  applyState(qid); refreshProgress(); write(qid);
+}
+function saveNote(qid, text) {
+  const s = state[qid] || (state[qid] = {});
+  if ((s.note || "") === text) { ui[qid].stateEl.textContent = ui[qid].stateEl.textContent === "입력 중…" ? "저장됨" : ui[qid].stateEl.textContent; return; }
+  s.note = text;
+  applyState(qid); refreshProgress(); write(qid);
+}
+
+async function connect() {
+  const note = document.getElementById("save-note");
+  const local = lsLoad();
+  Object.assign(state, local);
+  QUESTIONS.forEach(q => applyState(q.id));
+  refreshProgress();
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db) {
+    note.textContent = "저장소에 연결할 수 없어 이 브라우저에만 저장됩니다";
+    note.classList.add("bad");
+    return;
+  }
+  let loaded = false;
+  const t = setTimeout(() => { if (!loaded) { note.textContent = "저장소 응답이 늦습니다. 고른 것은 이 브라우저에 먼저 저장됩니다"; note.classList.add("bad"); } }, 10000);
+  db.collection("feedback").onSnapshot((snap) => {
+    dbOk = true;
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(t); note.textContent = "자동 저장됨 · Claude가 읽을 수 있음"; note.classList.remove("bad"); }
+    const onServer = new Set();
+    snap.docs.forEach(d => {
+      const v = d.data() || {};
+      onServer.add(d.id);
+      if (writing[d.id] || dirty.has(d.id)) return;
+      state[d.id] = { choice: typeof v.choice === "string" ? v.choice : "", note: typeof v.note === "string" ? v.note : "" };
+      applyState(d.id);
+    });
+    refreshProgress();
+    // 연결 전에 이 브라우저에만 남은 답을 저장소로 올림
+    const push = new Set(dirty);
+    if (!synced && !snap.metadata.fromCache) {
+      synced = true;
+      Object.keys(state).forEach(id => { const v = state[id]; if (ui[id] && !onServer.has(id) && v && (v.choice || v.note)) push.add(id); });
+    }
+    dirty.clear();
+    push.forEach(id => write(id));
+  }, (e) => {
+    loaded = true; clearTimeout(t);
+    dbOk = false;
+    note.textContent = "저장소 연결이 끊겼습니다. 이 브라우저에만 저장됩니다";
+    note.classList.add("bad");
+  });
+}
+
+build();
+function barHeight() {
+  const b = document.getElementById("status-bar");
+  if (b) document.documentElement.style.setProperty("--bar-h", b.offsetHeight + "px");
+}
+barHeight();
+window.addEventListener("resize", barHeight);
+connect();
+</script>
+
+</body></html>
