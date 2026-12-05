@@ -1,6 +1,7 @@
 # HANDOFF — Pixel art 쿼드 가우시안 스플랫 · BB 필드 테스트
 
-> 인계 **H2** · 작성 2026-11-30 · 이전 세션 `session_01Juyi5CsKe8tKoYnxVEPuQA` ("Pixel art quad gaussian splats 모델링") → 새 세션 **"Pixel art quad gaussian splats · BB 필드 테스트 ×2 (파쿠르 준비)"**
+> 인계 **H3** · 갱신 2026-12-05 · H2를 받은 세션 `session_01Juyi5FnqrET9yVfMPeWnDG` ("Pixel art quad gaussian splats H2")가 올림. **이 줄기(BB 필드 테스트)는 멈춤** — 아래 "H3 갱신" 참고.
+> (H2 원문) 인계 **H2** · 작성 2026-11-30 · 이전 세션 `session_01Juyi5CsKe8tKoYnxVEPuQA` ("Pixel art quad gaussian splats 모델링") → 새 세션 **"Pixel art quad gaussian splats · BB 필드 테스트 ×2 (파쿠르 준비)"**
 > 이 문서 하나로 이어서 작업할 수 있게 썼습니다. H1(니케 시기, 2026-11-25)의 인계 문서는 git 기록(`git show 1ff55e6:pixel-splat/docs/HANDOFF.md`)에 있습니다.
 
 ## 0. 30초 요약
@@ -15,6 +16,14 @@
   - 화면·조작: iPhone 맞춤 화면, 떠다니는 스틱
 - **미결**: 미결 카탈로그 artifact에서 사용자가 답하는 중입니다(§6).
 - **다음 할 일**: §8의 시작 절차를 따릅니다. 미결 briefing을 한 다음, Opus(high) 10회 점검을 제안합니다.
+
+## H3 갱신 (2026-12-05)
+
+- H2를 받은 세션(`session_01Juyi5FnqrET9yVfMPeWnDG`)은 §8의 1~4단계(동기화 확인, 카탈로그 응답 읽기 시도, 미결 briefing)까지 하고, 사용자가 **새 프로젝트 `moedisoya13/quad-splat-game`**(Quad Gaussian splat 던전 크롤 로그라이크)로 옮기면서 이 줄기의 작업을 멈췄습니다. 그쪽 인계는 `quad-splat-game`의 `docs/HANDOFF.md`(H3)입니다.
+- **`pixel-splat/`의 코드·모델·artifact는 H2 이후 바뀐 것이 없습니다.** 아래 §1의 H2 기준값이 그대로 유효합니다(코드 기준 커밋 `1ff55e6`, 인계 커밋 `a07d0e5`).
+- 답을 받지 못하고 남은 질문 세 가지(사용자가 다시 꺼내기 전에는 진행하지 않음): ① 시작 점검 Opus(high) 횟수(10/5/생략) ② `out/play6` 재생성(약 50분) ③ 테스트가 가리키는 모델 경로 `out/bb` → `out/bb2` 수정.
+- 「BB 미결 카탈로그 · H2」(3SjqQBZPDTVxb1ut4m2yuv)와 니케 시기 카탈로그는 2026-12-05 현재 이 계정에서 열리지 않습니다(ArtifactData 404). §6의 미결 표는 응답 없이 그대로입니다.
+- 이 줄기를 다시 열면: 이 문서 §8을 그대로 따르고, 인계 번호를 H4로 올립니다.
 
 ## 1. 버전 동기화 (세션 사이의 기준표)
 
