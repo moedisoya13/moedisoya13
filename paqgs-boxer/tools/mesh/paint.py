@@ -37,7 +37,7 @@ def hairmask(M, X, base):
     pale = sstep(0.62, 0.5, hsv[:, 1] / 255) * sstep(0.55, 0.7, hsv[:, 2] / 255)
     P = M['P3']; mid = (P['eyeR'] + P['eyeL']) / 2; half = np.linalg.norm(P['eyeL'] - P['eyeR'])
     face = (np.abs(X[:, 0] - mid[0]) < 0.9 * half) & (X[:, 2] < mid[2] + 0.012) & (X[:, 2] > P['chin'][2] - 0.02) & (X[:, 1] < mid[1] + 0.03)
-    return pale * ~face
+    return pale * ~face * (1 - eye_zone(M, X))                                # (the mesh's own whites are pale too)
 
 # above the chin, how squarely a drawing must see the surface (overrides the SETUP ramp there): the outboxer's front
 # drawing paints the jaw's sides, which it shows as a strip a few pixels wide, by smearing the edge of the neck's
@@ -57,7 +57,8 @@ def jawline(M, X):
 # the whole eye (`see`): within `r` times the eyes' spacing of each eye it paints what the brow hides from it too (the
 # fold under the brow, which it draws as the black of the lid; the three-quarter and side drawings painted it as grey
 # steps) and surfaces turned as far as 'ramp' from it
-EYES = dict(infighter=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.1, 0.3)))
+EYES = dict(infighter=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.1, 0.3)),
+            outboxer=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.35, 0.55)))
 
 def eye_boxes(name, key, img_w, flip):
     """Boxes (sheet pixels) round a drawing's eyes and brows, from its landmarks."""
@@ -87,9 +88,9 @@ def layers(M, X, N, base=None):
     for v in M['views']:
         see = ez if E and v.key == E.get('see') else None
         col, ok, face, _ = v.sample(X, N, see=see); a = sstep(*v.ramp, face)
-        if see is not None: a = (1 - see) * a + see * sstep(*E['ramp'], face)
         fr = FACE_RAMP.get(M['name'], {}).get(v.key)
         if fr: t = sstep(-0.006, 0.006, X[:, 2] - jawline(M, X)); a = (1 - t) * a + t * sstep(*fr, face)
+        if see is not None: a = (1 - see) * a + see * sstep(*E['ramp'], face)      # (round the eyes, over FACE_RAMP too)
         out.append((v.key, col, ok * a * zf))
     return out
 
