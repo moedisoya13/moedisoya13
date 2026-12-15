@@ -2,5 +2,5 @@ node_modules/
 dist/
 __pycache__/
 
-# 3D sources of tools/mesh (the .fbx uploads, not committed)
+# 3D sources of tools/mesh, unpacked from tools/art/*.fbx (not committed)
 tools/mesh/src/

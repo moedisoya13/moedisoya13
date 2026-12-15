@@ -13,9 +13,10 @@ node bench/qc.mjs <qc> && python3 -I tools/qc.py <qc>   # QC 시트 <qc>/<이름
 npm run typecheck
 ```
 
-3D 소스(메시)에 원화를 입히는 도구 `tools/mesh/` (소스는 저장소 밖: `tools/mesh/src/<이름>/model.fbx · basecolor.jpg`, 또는 `PAQGS_MESH_SRC`):
+3D 소스(메시)에 원화를 입히는 도구 `tools/mesh/`. 소스는 `tools/art/infighter.fbx` · `ourboxer.fbx`(이름은 `.fbx`지만 FBX 본체와 텍스처를 담은 zip 묶음)를 `tools/mesh/src/<이름>/model.fbx · basecolor.jpg`로 풀어 씀(`src/`는 커밋하지 않음; 다른 곳이면 `PAQGS_MESH_SRC`):
 
 ```sh
+for p in infighter:infighter outboxer:ourboxer; do n=${p%%:*}; d=tools/mesh/src/$n; mkdir -p $d && unzip -q -j -o tools/art/${p##*:}.fbx -d $d && (cd $d && mv *.fbx model.fbx && mv *_basecolor.jpg basecolor.jpg); done
 python3 -I tools/mesh/paint.py <infighter|outboxer> <out>     # 원화를 투영한 머리, 18방향 <out>/paint_<이름>.jpg
 python3 -I tools/mesh/compare.py <infighter|outboxer> <out>   # 원화마다 같은 카메라로 본 머리와 나란히 <out>/qc_<이름>.jpg
 python3 -I tools/mesh/grid.py <이름> <석상 1..5> <yaw,...>      # 랜드마크를 읽을 격자 렌더 (landmarks.MESH)
