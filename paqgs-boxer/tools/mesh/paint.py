@@ -56,7 +56,9 @@ def jawline(M, X):
 # eyes: the drawings whose eyes are sampled crisp (`crisp`, from four times their size), and the drawing that paints
 # the whole eye (`see`): within `r` times the eyes' spacing of each eye it paints what the brow hides from it too (the
 # fold under the brow, which it draws as the black of the lid; the three-quarter and side drawings painted it as grey
-# steps) and surfaces turned as far as 'ramp' from it
+# steps) and surfaces turned as far as 'ramp' from it, over FACE_RAMP. The outboxer's ramp is narrower: its eye sockets
+# face the front camera at cos 0.54-0.62 (FACE_RAMP left them to the side drawing), but from 0.1 the black inner end
+# of the brow spreads over the bridge of the nose as a blot at 45 and 70 degrees
 EYES = dict(infighter=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.1, 0.3)),
             outboxer=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.35, 0.55)))
 
