@@ -14,6 +14,8 @@ MESH = dict(infighter=dict(
     eyeR=(0, 230, 440), eyeL=(0, 355, 437), nose=(0, 285, 508), mouth=(0, 292, 547), chin=(0, 300, 600), brow=(0, 292, 432),
     noseS_R=(90, 492.5, 505), lipsS_R=(90, 457.5, 545), chinS_R=(90, 445, 587.5), browS_R=(90, 475, 428), earR=(90, 265, 432),
     crownS_R=(90, 330, 65), backS_R=(90, 45, 420),
+    # the jaw's lower edge (the outline of the face over the neck, seen from the front), two points a side
+    jaw1_R=(0, 230, 559), jaw2_R=(0, 262, 588), jaw1_L=(0, 370, 563), jaw2_L=(0, 342, 589),
 ))
 ART = dict(infighter=dict(
     front=dict(src='infighter.webp', lm=dict(
@@ -30,9 +32,13 @@ ART = dict(infighter=dict(
         chin=(512.1, 284.3), earR=(476.4, 242.9), earR_top=(477.9, 235.7), earR_lobe=(478.6, 256.4), brow=(518.6, 246.4))),
 ),
     outboxer=dict(
-        front=dict(src='outboxer.webp', lm=dict(eyeR=(227.5, 102.5), eyeL=(258.75, 103.75), nose=(243.75, 120), mouth=(242.5, 126.25), chin=(244, 139), brow=(242.5, 95))),
+        # jaw: the drawn jaw line (right: the dark stroke; left: the edge of the shadow the jaw casts on the neck). Without
+        # them the drawing's wider, shorter jaw put that shadow on the face between the mouth and the chin
+        front=dict(src='outboxer.webp', lm=dict(eyeR=(227.5, 102.5), eyeL=(258.75, 103.75), nose=(243.75, 120), mouth=(242.5, 126.25), chin=(244, 139), brow=(242.5, 95),
+                                                jaw1_R=(225.5, 127.5), jaw2_R=(234, 136.4), jaw1_L=(254, 130), jaw2_L=(249.8, 137))),
         side=dict(src='outboxer_turn.webp', lm=dict(eyeR=(766.7, 126.7), noseS_R=(780.8, 140.8), lipsS_R=(771.7, 148.3), chinS_R=(766.7, 160), browS_R=(775, 120),
                                                    earR=(737.5, 125), crownS_R=(756.7, 65.8), backS_R=(692.5, 127))),
-        q34=dict(src='outboxer_turn.webp', lm=dict(eyeR=(493.3, 134.2), eyeL=(512.5, 136.7), nose=(504.2, 149.2), mouth=(500, 155), chin=(499.2, 164.2))),
+        q34=dict(src='outboxer_turn.webp', lm=dict(eyeR=(493.3, 134.2), eyeL=(512.5, 136.7), nose=(504.2, 149.2), mouth=(500, 155), chin=(499.2, 164.2),
+                                                   jaw1_R=(481.4, 151.4), jaw2_R=(491.7, 161.7))),
     ),
 )

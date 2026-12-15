@@ -38,12 +38,29 @@ def hairmask(M, X, base):
     face = (np.abs(X[:, 0] - mid[0]) < 0.9 * half) & (X[:, 2] < mid[2] + 0.012) & (X[:, 2] > P['chin'][2] - 0.02) & (X[:, 1] < mid[1] + 0.03)
     return pale * ~face
 
+# above the chin, how squarely a drawing must see the surface (overrides the SETUP ramp there): the outboxer's front
+# drawing paints the jaw's sides, which it shows as a strip a few pixels wide, by smearing the edge of the neck's
+# shadow across them (a dark band from the mouth's corner to the jaw, seen from 315 to 340 degrees); the
+# three-quarter drawings paint them instead. Below the jaw (jawline) the SETUP ramp holds (the neck's shadow stays crisp).
+FACE_RAMP = dict(outboxer={'front': (0.6, 0.85)})
+
+def jawline(M, X):
+    """Height of the jaw's lower edge over each point: a V from the chin up through the jaw landmarks (the chin's
+    height where there are none), so that the neck under the jaw's sides counts as neck."""
+    P = M['P3']; c = P['chin']; ks = [k for k in ('jaw1_R', 'jaw2_R', 'jaw1_L', 'jaw2_L') if k in P]
+    if not ks: return np.full(len(X), c[2])
+    slope = np.mean([(P[k][2] - c[2]) / max(abs(P[k][0] - c[0]), 1e-3) for k in ks])
+    return c[2] + slope * np.abs(X[:, 0] - c[0])
+
 def layers(M, X, N, base=None):
     zf = sstep(M['chin'] - 0.07, M['chin'] - 0.03, X[:, 2])                    # (the drawings paint the head and the neck; below, the mesh)
     if base is not None: zf = zf * (1 - hairmask(M, X, base))
     out = []
     for v in M['views']:
-        col, ok, face, _ = v.sample(X, N); out.append((v.key, col, ok * sstep(*v.ramp, face) * zf))
+        col, ok, face, _ = v.sample(X, N); a = sstep(*v.ramp, face)
+        fr = FACE_RAMP.get(M['name'], {}).get(v.key)
+        if fr: t = sstep(-0.006, 0.006, X[:, 2] - jawline(M, X)); a = (1 - t) * a + t * sstep(*fr, face)
+        out.append((v.key, col, ok * a * zf))
     return out
 
 def paint(M, X, N, base, match=None):

@@ -26,6 +26,7 @@ def figure(name, i=None, turn=None):
     s = HEIGHT[name] / np.ptp(V[:, 2]); V = (V - [np.median(V[:, 0]), np.median(V[:, 1]), V[:, 2].min()]) * s
     tex = cv2.imread(os.path.join(SRC, name, 'basecolor.jpg'))
     F, UV, _ = fill_holes(V, F, UV)
+    UV = mend_uvs(V, F, UV, tex.shape)
     if turn is None: turn = FIG[name][1] if i in (None, FIG[name][0]) else 0.0
     if turn: V = V @ rot(np.deg2rad(turn)).T
     return V, F, UV, tex
@@ -112,6 +113,26 @@ def fill_holes(V, F, UV, most=8):
             tri = [loop[0], loop[i], loop[i + 1]]; newF.append(tri); newUV.append([uvof[v] for v in tri])
     if newF: F = np.vstack([F, np.array(newF)]); UV = np.concatenate([UV, np.array(newUV)])
     return F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
+
+def mend_uvs(V, F, UV, shape, most=6.0):
+    """Triangles whose texture is stretched over `most` times the median (texels per metre along their most stretched
+    edge) cross the atlas's gaps and show its garbage (white and blue streaks on the outboxer's neck: 350 times, a
+    stripe on its cheek: 62 times); they take the texture point at the middle of a good neighbour (a flat colour)."""
+    h, w = shape[:2]; U = UV * [w, h]
+    e3 = np.stack([np.linalg.norm(V[F[:, i]] - V[F[:, (i + 1) % 3]], axis=1) for i in range(3)], 1)
+    eu = np.stack([np.linalg.norm(U[:, i] - U[:, (i + 1) % 3], axis=1) for i in range(3)], 1)
+    r = (eu / np.maximum(e3, 1e-6)).max(1); bad = r > most * np.median(r)
+    UV = UV.copy(); ok = ~bad
+    # neighbours through shared edges
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); t = np.tile(np.arange(len(F)), 3)
+    key = E[:, 0] * len(V) + E[:, 1]; o = np.argsort(key); key, t = key[o], t[o]
+    same = np.nonzero(key[1:] == key[:-1])[0]; A = np.concatenate([np.stack([t[same], t[same + 1]], 1), np.stack([t[same + 1], t[same]], 1)])
+    for _ in range(50):
+        todo = ~ok[A[:, 0]] & ok[A[:, 1]]
+        if not todo.any(): break
+        dst, src = A[todo, 0], A[todo, 1]; _, first = np.unique(dst, return_index=True); dst, src = dst[first], src[first]
+        UV[dst] = UV[src].mean(1, keepdims=True); ok[dst] = True
+    return UV
 
 def sample_at(img, xs, ys, border=cv2.BORDER_REPLICATE, value=0):
     """Bilinear samples of an image at many points (remap wants a 2D map of modest size)."""
