@@ -1,0 +1,329 @@
+"""Quad Gaussian splats from the painted mesh (the head as paint.py paints it, the body as body.py does):
+  python3 -I tools/mesh/splats.py <infighter|outboxer> [out]  ->  <out>/splats_<name>.json · .bin.gz · _atlas.webp (as the
+                                                                runtime reads them: pack_splats), <out>/splats_<name>.jpg (QC:
+                                                                the splats as written beside the mesh, still and posed)
+A splat is a disc on the surface in the statue's pose (centre, two tangent axes, up to four bones). Its paint is not
+one colour: it reads a picture of the surface. The splats are put into patches that face one way (each the nearest of
+26 directions, joined where they touch), and each patch's surface is drawn straight along its way into an atlas,
+past the patch's edge as far as its splats reach (so a splat that overhangs its patch still finds the surface it
+covers: no seams). A splat carries where its centre falls in the atlas and how its two axes run there (a 2x2 map), so a
+point of the disc reads the atlas where the surface under it was drawn. The mesh's own UVs share one 2048 texture among
+the sheet's five statues (2.6 mm a texel here, in some 1000 pieces): too coarse for the drawings' paint, and too broken.
+Drawn as in src/splat.ts: opaque, the disc cut where its Gaussian has faded (dithered), a fragment sinking with its
+distance from the centre so that of two overlapping discs the nearer centre wins."""
+import os, sys, json
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import numpy as np, cv2, scipy.sparse as sp
+from scipy.spatial import cKDTree
+from scipy.sparse.csgraph import connected_components
+from figure import raster, Cam, sample_at
+import body, paint, rig
+
+# splat radius (m) at most: on the body, and on the head from 2 cm below the chin up (eased in over the 8 cm below: its
+# paint is finer, the eyes drawn from the drawings' eye boxes at 4x); and the atlas's texel there (the sheet draws the
+# body at 2.4 mm a pixel)
+RADIUS = dict(body=0.012, head=0.006)
+TEXEL = dict(body=0.0015, head=0.00075)
+# where the surface bends outward, smaller: a flat disc's rim stands off a surface of curvature k by about R^2 k / 2, and
+# shows as a bulge on the outline (the outboxer's curls came out blunt, the soles' rims swollen, the limbs' outlines a
+# pixel wide at 2 mm a pixel); at most BEND (half a pixel there; 1.75 times the splats of the regions' radii alone),
+# down to RMIN. (Bent inward, the rim sinks into the surface and is hidden.)
+BEND, RMIN = 0.001, 0.003
+# centres at least this many radii apart (each its own; normals more than 73 degrees apart do not count, so the two faces
+# of an ear or a curl both get theirs): every point of the surface then lies within about 0.7 R of a centre, where the
+# disc is solid to 0.85 R (its edge is dithered from there to R)
+SPACING = 0.7
+CUT = (0.72, 0.28)  # the disc is cut at r^2 > 0.72 + 0.28 * dither (as src/splat.ts)
+SINK = 1.5          # a fragment sinks by this many spacings at the disc's edge (r = 1)
+DIRS = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1) if (i, j, k) != (0, 0, 0)], float)
+DIRS /= np.linalg.norm(DIRS, axis=1, keepdims=True)
+SIGNS = np.array([[1, 1], [1, -1], [-1, 1], [-1, -1]], float)
+CONE = np.cos(np.deg2rad(45))   # no splat more than this far off its patch's way
+
+def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+def region(B, z, k):
+    """`k` (RADIUS or TEXEL) at heights z: the head's up to 2 cm below the chin, the body's from 10 cm below it."""
+    return k['head'] + (k['body'] - k['head']) * paint.sstep(B['chin'] - 0.02, B['chin'] - 0.10, z)
+
+def vertex_radius(B):
+    """Each corner's splat radius: its region's, or less where the surface bends outward (the largest outward
+    curvature along the edges from it: the turn of the normal along the edge over its length)."""
+    V, F, N = B['V'], B['F'], B['N']; E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    d = V[E[:, 1]] - V[E[:, 0]]; k = np.maximum(((N[E[:, 1]] - N[E[:, 0]]) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0)
+    kv = np.zeros(len(V)); np.maximum.at(kv, E[:, 0], k); np.maximum.at(kv, E[:, 1], k)
+    return np.clip(np.sqrt(2 * BEND / np.maximum(kv, 1e-6)), RMIN, region(B, V[:, 2], RADIUS))
+
+def radius(B, t, b):
+    """At points of the surface: the corners' radii blended, at most the region's there (so a radius is at most 8 texels)."""
+    F = B['F']; return np.minimum((B['Rv'][F[t]] * b).sum(1), region(B, (B['V'][F[t]][..., 2] * b).sum(1), RADIUS))
+
+def areas(V, F): return 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
+
+def on_surface(B, t, b):
+    V, F = B['V'], B['F']; X = (V[F[t]] * b[..., None]).sum(1); N = unit((B['N'][F[t]] * b[..., None]).sum(1)); return X, N
+
+def graph(X, N, D, reach):
+    """Pairs closer than reach(Di, Dj) (which grows with both) whose normals are within 73 degrees, as a symmetric sparse
+    graph. Found between classes of D (each 1.5 times the last): one reach for all would pair the small ones' crowds."""
+    n = len(X); cls = np.floor(np.log(D / D.min()) / np.log(1.5)).astype(int); I = []; J = []
+    idx = {c: np.nonzero(cls == c)[0] for c in np.unique(cls)}; tree = {c: cKDTree(X[v]) for c, v in idx.items()}
+    for c1 in idx:
+        for c2 in idx:
+            if c2 < c1: continue
+            m = tree[c1].sparse_distance_matrix(tree[c2], float(reach(D[idx[c1]].max(), D[idx[c2]].max())), output_type='ndarray')
+            i, j = idx[c1][m['i']], idx[c2][m['j']]; keep = (m['v'] < reach(D[i], D[j])) & ((N[i] * N[j]).sum(1) > 0.3) & (i != j)
+            I.append(i[keep]); J.append(j[keep])
+    i, j = np.concatenate(I), np.concatenate(J)
+    return sp.coo_matrix((np.ones(2 * len(i), bool), (np.r_[i, j], np.r_[j, i])), shape=(n, n)).tocsr()
+
+def place(B, over=4, seed=0):
+    """The centres: Poisson-disc samples over the surface (from `over` times as many random points, area-weighted by the
+    density wanted, each kept unless a kept one lies within its spacing)."""
+    V, F = B['V'], B['F']; rng = np.random.default_rng(seed); A = areas(V, F); zc = V[F].mean(1)[:, 2]
+    dens = A / (SPACING * B['Rv'][F].mean(1)) ** 2; n = int(over * dens.sum())
+    t = rng.choice(len(F), n, p=dens / dens.sum()); u = rng.random((n, 2)); r = np.sqrt(u[:, 0])
+    b = np.stack([1 - r, r * (1 - u[:, 1]), r * u[:, 1]], 1).astype(np.float32); X, N = on_surface(B, t, b); D = SPACING * radius(B, t, b)
+    G = graph(X, N, D, lambda a, b: (a + b) / 2)
+    alive = np.ones(n, bool); keep = []
+    for k in rng.permutation(n):
+        if alive[k]: keep.append(k); alive[G.indices[G.indptr[k]:G.indptr[k + 1]]] = False
+    k = np.array(keep); return t[k], b[k]
+
+def frames(N):
+    """Two tangent axes for each normal."""
+    ref = np.where(np.abs(N[:, 2:3]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]]); U = unit(np.cross(ref, N)); return U, np.cross(N, U)
+
+def layout(X, N, R, T, U, W, m):
+    """A patch's frame (way, origin, in-plane axes, texel) and the box its splats' discs need in the atlas (texels)."""
+    a = unit(N[m].sum(0)); o = X[m].mean(0); Q = X[m] - o; Q -= np.outer(Q @ a, a)
+    e1 = unit(np.linalg.svd(Q, full_matrices=False)[2][0]) if len(m) > 1 and np.abs(Q).max() > 0 else frames(a[None])[0][0]
+    e2 = np.cross(a, e1); tau = T[m].min()
+    C = (X[m][:, None] + R[m][:, None, None] * (SIGNS[None, :, :1] * U[m][:, None] + SIGNS[None, :, 1:] * W[m][:, None])).reshape(-1, 3) - o
+    uv = np.stack([C @ e1, C @ e2], 1) / tau; lo = np.floor(uv.min(0)) - 2; hi = np.ceil(uv.max(0)) + 2
+    return dict(a=a, o=o, e1=e1, e2=e2, tau=tau, lo=lo, w=int(hi[0] - lo[0]), h=int(hi[1] - lo[1]))
+
+def patches(X, N, R, T, U, W):
+    """Each splat's patch: first the nearest of the 26 directions and the texel (in steps of 25 %), joined where splats
+    touch (within 1.6 spacings); then touching patches merged where that saves atlas (the boxes their discs need: one
+    box for both smaller than the two; the biggest saving first), as long as every splat of the merged one stays within
+    CONE of its way (the wider the cone, the more a texel is drawn out on the surface) and its texels within 30 % of each
+    other. A patch is drawn at its finest texel, so a coarse splat in a fine patch spans too many texels for the 2x2
+    map's int8 (JMAX): the texel steps keep the body's splats out of the head's patches. Returns the labels and each
+    patch's layout."""
+    import heapq
+    n = len(X); D = SPACING * R; cls = np.argmax(N @ DIRS.T, 1) * 64 + np.floor(np.log(T / T.min()) / np.log(1.25)).astype(int)
+    G = graph(X, N, D, lambda a, b: 1.6 * np.maximum(a, b)).tocoo()
+    same = cls[G.row] == cls[G.col]
+    k, lab = connected_components(sp.coo_matrix((np.ones(same.sum()), (G.row[same], G.col[same])), shape=(n, n)), directed=False)
+    mem = [np.nonzero(lab == p)[0] for p in range(k)]; box = [layout(X, N, R, T, U, W, m) for m in mem]; cost = [b['w'] * b['h'] for b in box]
+    ver = [0] * k; adj = [set() for _ in range(k)]
+    for p, q in set(zip(lab[G.row].tolist(), lab[G.col].tolist())):
+        if p != q: adj[p].add(q)
+    alive = np.ones(k, bool); heap = []
+    def push(p, q):
+        both = np.r_[mem[p], mem[q]]; a = unit(N[both].sum(0))
+        if (N[both] @ a).min() < CONE or T[both].max() > 1.3 * T[both].min(): return
+        bx = layout(X, N, R, T, U, W, both); save = cost[p] + cost[q] - bx['w'] * bx['h']
+        if save > 0: heapq.heappush(heap, (-save, p, q, ver[p], ver[q]))
+    for p in range(k):
+        for q in adj[p]:
+            if p < q: push(p, q)
+    while heap:
+        _, p, q, vp, vq = heapq.heappop(heap)
+        if not (alive[p] and alive[q]): continue
+        if (vp, vq) != (ver[p], ver[q]): push(p, q); continue              # (one of them has grown since)
+        mem[p] = np.r_[mem[p], mem[q]]; box[p] = layout(X, N, R, T, U, W, mem[p]); cost[p] = box[p]['w'] * box[p]['h']; ver[p] += 1
+        alive[q] = False; adj[p] |= adj[q]; adj[p] -= {p, q}
+        for r in adj[q] - {p}: adj[r].discard(q); adj[r].add(p)
+        for r in adj[p]: push(min(p, r), max(p, r))
+    keep = np.nonzero(alive)[0]; lab = np.zeros(n, int)
+    for i, p in enumerate(keep): lab[mem[p]] = i
+    return lab, [box[p] for p in keep]
+
+class Flat:
+    """A patch's camera: straight along `a` (from its side), texel `tau`, `off` the texel of the origin."""
+    def __init__(self, o, e1, e2, a, tau, off, w, h): self.o, self.e1, self.e2, self.a, self.tau, self.off, self.w, self.h = o, e1, e2, a, tau, off, w, h
+    def uv(self, X): Q = np.asarray(X) - self.o; return np.stack([Q @ self.e1, Q @ self.e2], -1) / self.tau + self.off
+    def project(self, X): return self.uv(X), -(np.asarray(X) - self.o) @ self.a
+
+def jacobian(cam, U, W, R):
+    """Texels a unit of a disc's axes, in a patch's camera: rows u, v; columns the axes."""
+    return (R / cam.tau)[:, None, None] * np.stack([np.stack([U @ cam.e1, W @ cam.e1], -1), np.stack([U @ cam.e2, W @ cam.e2], -1)], 1)
+
+def discs(cam, c, J, pad=2):
+    """The texels a patch's discs cover (as 20-gons), and `pad` more around them (for the bilinear reads at the rim)."""
+    th = np.linspace(0, 2 * np.pi, 20, endpoint=False); ring = np.stack([np.cos(th), np.sin(th)], 1)
+    pts = np.round((c[:, None] + np.einsum('nij,kj->nki', J, ring) - 0.5) * 16).astype(np.int32); mk = np.zeros((cam.h, cam.w), np.uint8)
+    for poly in pts: cv2.fillConvexPoly(mk, poly, 1, cv2.LINE_8, 4)
+    return cv2.dilate(mk, np.ones((3, 3), np.uint8), iterations=pad).astype(bool)
+
+def pack(masks, slack=1.3):
+    """Places for the patches' masks in one atlas, each as drawn or turned over (transposed): the biggest first, each
+    where it reaches least far down, resting on what is already placed column by column (a skyline that follows the
+    masks' own outlines, so a curved band and its neighbour nest). Returns the width, the height, and per mask
+    (x, y, transposed)."""
+    from numpy.lib.stride_tricks import sliding_window_view
+    area = sum(int(m.sum()) for m in masks); Wa = int(np.ceil(max(np.sqrt(area * slack), max(min(m.shape) for m in masks) + 1) / 4) * 4)
+    sky = np.zeros(Wa, int); at = [None] * len(masks)
+    for i in np.argsort([-max(m.shape) for m in masks], kind='stable'):
+        best = None
+        for tr in (False, True):
+            mk = masks[i].T if tr else masks[i]; h, w = mk.shape
+            if w > Wa: continue
+            occ = mk.any(0); top = mk.argmax(0); bot = h - 1 - mk[::-1].argmax(0)
+            y0 = np.maximum(np.where(occ[None], sliding_window_view(sky, w) - top[None], 0).max(1), 0); reach = y0 + bot[occ].max() + 1
+            j = int(np.argmin(reach))
+            if best is None or reach[j] < best[0]: best = (reach[j], j, int(y0[j]), tr, occ, bot, w)
+        _, x0, y0, tr, occ, bot, w = best; at[i] = (x0, y0, tr); sky[x0:x0 + w] = np.where(occ, y0 + bot + 1, sky[x0:x0 + w])
+    return Wa, int(np.ceil(sky.max() / 4) * 4), at
+
+def bake(B, t, b, rings=2):
+    """The splats' patches drawn into one atlas. Returns the atlas (BGR), and per splat its centre in it and its 2x2 map
+    (texels a unit of the disc's axes), with the patches."""
+    V, F = B['V'], B['F']; X, N = on_surface(B, t, b); R = radius(B, t, b); T = region(B, X[:, 2], TEXEL); U, W = frames(N); lab, lay = patches(X, N, R, T, U, W); ax = np.array([L['a'] for L in lay])
+    Nt = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C = V[F].mean(1)
+    # each triangle's patch: that of the nearest splat facing its way; then grown by `rings` rings over shared corners
+    d, k = cKDTree(X).query(C, 6); ok = (N[k] * Nt[:, None]).sum(-1) > 0.3; first = np.where(ok.any(1), ok.argmax(1), 0)
+    tlab = lab[k[np.arange(len(F)), first]]
+    VT = sp.coo_matrix((np.ones(F.size, bool), (F.ravel(), np.repeat(np.arange(len(F)), 3))), shape=(len(V), len(F))).tocsr()
+    P = []
+    for p in range(len(lay)):
+        m = lab == p; L = lay[p]; a = L['a']; cam = Flat(L['o'], L['e1'], L['e2'], a, L['tau'], -L['lo'], L['w'], L['h'])
+        tri = tlab == p; tri[t[m]] = True        # (with the triangles under its splats: a patch smaller than a triangle has none of its own)
+        for _ in range(rings): tri = np.asarray(VT[np.unique(F[tri])].sum(0)).ravel() > 0
+        tri &= Nt @ a > 0.05
+        zb, tid, bc = raster(V, F[tri], cam); mk = discs(cam, cam.uv(X[m]), jacobian(cam, U[m], W[m], R[m])); tid[~mk] = -1
+        hit = tid >= 0; tid[hit] = np.nonzero(tri)[0][tid[hit]]
+        P.append(dict(cam=cam, tid=tid, bc=bc, mask=mk))
+    hits = np.array([(q['tid'] >= 0).sum() for q in P])
+    if hits.min() == 0: print(f'  ! patches that see no surface: {(hits == 0).sum()}')
+    print(f'  radius (mm) p5/50/95: {np.round(np.percentile(R, [5, 50, 95]) * 1000, 1)}; under the region\'s: {np.mean(R < region(B, X[:, 2], RADIUS) - 1e-5):.0%}')
+    print(f'  splats {len(X)}, patches {len(P)} (splats a patch: median {int(np.median(np.bincount(lab)))}, most {np.bincount(lab).max()}); '
+          f'splats more than 45 degrees off their patch\'s way: {int(((N * ax[lab]).sum(1) < CONE - 1e-6).sum())}')
+    # the paint at every texel that sees the surface, in one go
+    tid = np.concatenate([q['tid'][q['tid'] >= 0] for q in P]); bc = np.concatenate([q['bc'][q['tid'] >= 0] for q in P])
+    col = np.concatenate([body.colour(B, tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
+    Wa, Ha, at = pack([q['mask'] for q in P]); atlas = np.zeros((Ha, Wa, 3), np.uint8); s = 0
+    uvc = np.zeros((len(X), 2)); J = np.zeros((len(X), 2, 2))
+    for p, q in enumerate(P):
+        c = q['cam']; h, w = c.h, c.w; hit = q['tid'] >= 0; tile = np.zeros((h, w, 3), np.uint8); tile[hit] = col[s:s + hit.sum()]; s += hit.sum()
+        if hit.any() and not hit[q['mask']].all():   # texels off the surface (past the outline) take the nearest one on it
+            _, near = cv2.distanceTransformWithLabels((~hit).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+            src = np.zeros(near.max() + 1, int); ys, xs = np.nonzero(hit); src[near[ys, xs]] = ys * w + xs; tile = tile.reshape(-1, 3)[src[near]].reshape(h, w, 3)
+        x0, y0, tr = at[p]; mk = q['mask']; m = lab == p; uv = c.uv(X[m]); Jm = jacobian(c, U[m], W[m], R[m])
+        if tr: tile, mk, uv, Jm = tile.transpose(1, 0, 2), mk.T, uv[:, ::-1], Jm[:, ::-1]
+        dst = atlas[y0:y0 + mk.shape[0], x0:x0 + mk.shape[1]]; dst[mk] = tile[mk]; uvc[m] = uv + [x0, y0]; J[m] = Jm
+    print(f'  atlas {Wa} x {Ha} ({Wa * Ha / 1e6:.2f} M texels; the discs take {sum(q["mask"].sum() for q in P) / (Wa * Ha):.0%})')
+    return atlas, uvc, J, lab, ax, U, W, R
+
+JMAX = 12.0         # the 2x2 maps are stored as int8 of this many texels (a disc's radius is at most 8 x 1.3 texels)
+WEBP = 92           # the atlas's WebP quality (lossless is 4 times the size; at 92 a texel is off by about 2 levels)
+
+def three(P): return np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)
+def figure_of(Q): return np.stack([Q[..., 0], -Q[..., 2], Q[..., 1]], -1)
+
+def pack_splats(S, B, atlas):
+    """The splats as the runtime reads them (three.js coordinates; little-endian, one array after another):
+    centre uint16 x3 (in the box lo..hi), axes int8 x6 (U, V times radius / R), atlas place uint16 x2 (1/16 texel),
+    2x2 map int8 x4 (/ JMAX texels: du/dU, du/dV, dv/dU, dv/dV), bones uint8 x4, weights uint8 x4 (summing to 255);
+    with the meta (JSON) and the atlas (WebP)."""
+    X = three(S['X']); lo = X.min(0) - 1e-4; hi = X.max(0) + 1e-4; Rm = float(S['R'].max())
+    pos = np.round((X - lo) / (hi - lo) * 65535).astype(np.uint16)
+    ax = np.clip(np.round(np.concatenate([three(S['U']), three(S['W'])], 1) * (S['R'] / Rm)[:, None] * 127), -127, 127).astype(np.int8)
+    assert np.abs(S['J']).max() <= JMAX and S['uv'].max() * 16 < 65535
+    uv = np.round(S['uv'] * 16).astype(np.uint16); J = np.clip(np.round(S['J'].reshape(-1, 4) / JMAX * 127), -127, 127).astype(np.int8)
+    w = S['w'] * 255; wi = np.floor(w).astype(int); short = 255 - wi.sum(1)
+    for k in range(4):                                                     # (the largest remainders take what is left)
+        o = np.argsort(-(w - wi), 1)[:, k]; add = short > 0; wi[np.arange(len(w))[add], o[add]] += 1; short -= add
+    ok, webp = cv2.imencode('.webp', atlas, [cv2.IMWRITE_WEBP_QUALITY, WEBP])
+    ref, bind, lift = B['skel']
+    meta = dict(name=B['name'], n=len(X), lo=lo.tolist(), hi=hi.tolist(), R=Rm, sink=SINK * SPACING, cut=CUT, jmax=JMAX, atlas=[atlas.shape[1], atlas.shape[0]],
+                bones=rig.BONES, ref={k: np.round(v, 5).tolist() for k, v in ref.items()}, bind={k: np.round(v, 5).tolist() for k, v in bind.items()}, lift=round(float(lift), 5))
+    data = b''.join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in (pos, ax, uv, J, S['bone'].astype(np.uint8), wi.astype(np.uint8)))
+    return meta, data, webp.tobytes()
+
+def unpack_splats(meta, data, webp):
+    """The splats back from what the runtime reads (figure coordinates), for the QC: it draws what ships."""
+    n = meta['n']; off = 0
+    def take(dt, k):
+        nonlocal off; a = np.frombuffer(data, dt, n * k, off).reshape(n, k); off += a.nbytes; return a
+    pos, ax, uv, J, bone, w = take('<u2', 3), take('i1', 6), take('<u2', 2), take('i1', 4), take('u1', 4), take('u1', 4)
+    lo, hi = np.array(meta['lo']), np.array(meta['hi']); X = figure_of(lo + pos / 65535 * (hi - lo))
+    UR = figure_of(ax[:, :3] / 127 * meta['R']); WR = figure_of(ax[:, 3:] / 127 * meta['R']); R = np.linalg.norm(UR, axis=1)
+    atlas = cv2.imdecode(np.frombuffer(webp, np.uint8), cv2.IMREAD_COLOR)
+    return dict(X=X, U=UR / R[:, None], W=WR / R[:, None], R=R, uv=uv / 16.0, J=J.reshape(n, 2, 2) / 127 * meta['jmax'], bone=bone.astype(int), w=w / 255.0), atlas
+
+def build(name):
+    B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+    Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
+    S = dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, bone=top, w=w, patch=lab, t=t, b=b)
+    return B, S, atlas
+
+# ── the splats drawn as src/splat.ts draws them (for the QC) ────────────────────────────────────────────────────────
+def ign(x, y): return np.modf(52.9829189 * np.modf(0.06711056 * x + 0.00583715 * y)[0])[0]
+
+def render(S, atlas, cam, X=None, U=None, W=None, bg=70):
+    """The splats (at X with axes U, W: the statue's pose unless given) through an orthographic Cam: per pixel the colour
+    and whether a splat covers it."""
+    X = S['X'] if X is None else X; U = S['U'] if U is None else U; W = S['W'] if W is None else W; R = S['R']
+    c, zc = cam.project(X); a, za = cam.project(X + U * R[:, None]); bv, zb = cam.project(X + W * R[:, None]); A = a - c; Bv = bv - c; dza = za - zc; dzb = zb - zc
+    sink = SINK * SPACING * R; zbuf = np.full(cam.h * cam.w, np.inf); out = np.full((cam.h * cam.w, 3), bg, np.float32)
+    det = A[:, 0] * Bv[:, 1] - A[:, 1] * Bv[:, 0]; ok = np.abs(det) > 1e-3
+    k = int(np.ceil(max((np.abs(A[:, 0]) + np.abs(Bv[:, 0])).max(), (np.abs(A[:, 1]) + np.abs(Bv[:, 1])).max()))) + 1; chunk = max(200, int(4e6 // (2 * k + 1) ** 2))
+    for s in range(0, len(X), chunk):
+        idx = np.arange(s, min(s + chunk, len(X)))[ok[s:s + chunk]]
+        if not len(idx): continue
+        g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); px = np.floor(c[idx, 0])[:, None] + gx.ravel()[None]; py = np.floor(c[idx, 1])[:, None] + gy.ravel()[None]
+        qx = px + 0.5 - c[idx, 0:1]; qy = py + 0.5 - c[idx, 1:2]; d = det[idx][:, None]
+        x = (qx * Bv[idx, 1:2] - qy * Bv[idx, 0:1]) / d; y = (A[idx, 0:1] * qy - A[idx, 1:2] * qx) / d; r2 = x * x + y * y
+        keep = (r2 <= CUT[0] + CUT[1] * ign(px + 0.5, py + 0.5)) & (px >= 0) & (px < cam.w) & (py >= 0) & (py < cam.h)
+        si = np.broadcast_to(idx[:, None], keep.shape)[keep]; x, y, r2 = x[keep], y[keep], r2[keep]; pix = (py[keep] * cam.w + px[keep]).astype(np.int64)
+        z = zc[si] + x * dza[si] + y * dzb[si] + sink[si] * r2
+        o = np.lexsort((z, pix)); first = np.r_[True, pix[o][1:] != pix[o][:-1]]; o = o[first]; pix, z, si, x, y = pix[o], z[o], si[o], x[o], y[o]
+        better = z < zbuf[pix]; pix, z, si, x, y = pix[better], z[better], si[better], x[better], y[better]
+        uv = S['uv'][si] + np.einsum('nij,nj->ni', S['J'][si], np.stack([x, y], 1))
+        zbuf[pix] = z; out[pix] = sample_at(atlas, uv[:, 0] - 0.5, uv[:, 1] - 0.5)
+    return out.reshape(cam.h, cam.w, 3), np.isfinite(zbuf).reshape(cam.h, cam.w)
+
+def mesh_render(B, cam, V=None, bg=70):
+    V = B['V'] if V is None else V; zb, tid, bc = raster(V, B['F'], cam); m = tid >= 0; img = np.full((cam.h, cam.w, 3), bg, np.float32)
+    img[m] = body.colour(B, tid[m], bc[m]); return img, m
+
+def compare(a, ma, b, mb):
+    both = ma & mb; d = np.abs(a[both] - b[both]).mean(1); mse = ((a[both] - b[both]) ** 2).mean()
+    return dict(iou=(ma & mb).sum() / max((ma | mb).sum(), 1), mae=float(d.mean()), p99=float(np.percentile(d, 99)), psnr=float(10 * np.log10(255 ** 2 / max(mse, 1e-9))))
+
+def posed(B, S, rots):
+    """The mesh's corners and the splats (centres, axes times radius) moved into a pose by the rig's skinning (each splat
+    by the bones at its centre, as the runtime moves its four corners), in figure coordinates, the soles kept on the
+    floor."""
+    sk = B['skel']; th = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); fig = lambda Q: np.stack([Q[:, 0], -Q[:, 2], Q[:, 1]], 1)
+    mv = lambda P, idx, w: fig(rig.pose(th(P), idx, w, *sk, rots)); V = mv(B['V'], B['idx'], B['w']); dz = np.array([0, 0, -V[:, 2].min()])
+    X = mv(S['X'], S['bone'], S['w']); R = S['R'][:, None]
+    U = (mv(S['X'] + S['U'] * R, S['bone'], S['w']) - X) / R; W = (mv(S['X'] + S['W'] * R, S['bone'], S['w']) - X) / R
+    return V + dz, X + dz, U, W
+
+if __name__ == '__main__':
+    name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
+    import gzip
+    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas); base = os.path.join(out, f'splats_{name}')
+    json.dump(meta, open(base + '.json', 'w')); open(base + '.bin.gz', 'wb').write(gzip.compress(data, 9, mtime=0)); open(base + '_atlas.webp', 'wb').write(webp)
+    print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
+    S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)
+    rows = []
+    for pose, ppm, h, w, up, yaws in ((None, 500, 1000, 520, None, (0, 45, 90, 135, 180, 270)), (None, 2000, 640, 560, B['chin'] + 0.11, (0, 35, 90, 180)),
+                                      ('guard', 500, 1000, 640, None, (0, 45, 90, 315)), ('straight', 500, 1000, 760, None, (0, 45, 90, 315))):
+        V, X, U, W = posed(B, S, rig.POSES[pose]) if pose else (B['V'], S['X'], S['U'], S['W'])
+        tiles = [[], [], []]
+        for yaw in yaws:
+            cam = Cam(np.deg2rad(yaw), 0.0, [np.median(V[:, 0]), np.median(V[:, 1]), 0.98 if up is None else up], ppm, w, h)
+            s, ms = render(S, atlas, cam, X, U, W); m, mm = mesh_render(B, cam, V); q = compare(s, ms, m, mm)
+            print(f'  {pose or "statue":8s} {1000 / ppm:.1f} mm a pixel, yaw {yaw:3d}: outline IoU {q["iou"]:.4f}, colour diff mean {q["mae"]:.2f} (p99 {q["p99"]:.1f}), '
+                  f'PSNR {q["psnr"]:.1f} dB; holes (mesh, no splat) {int((mm & ~ms).sum())} px')
+            diff = np.clip(4 * np.abs(s - m), 0, 255); diff[ms & ~mm] = (255, 0, 255); diff[mm & ~ms] = (0, 255, 255)
+            for k, im in enumerate((s, m, diff)):
+                im = np.clip(im, 0, 255).astype(np.uint8).copy(); cv2.putText(im, f'{("splats", "mesh", "diff x4")[k]} {pose or ""} {yaw}', (6, 18), 0, 0.5, (255, 255, 255), 1); tiles[k].append(im)
+        rows += [np.hstack(r) for r in tiles]
+    Wd = max(r.shape[1] for r in rows); rows = [cv2.copyMakeBorder(r, 0, 0, 0, Wd - r.shape[1], cv2.BORDER_CONSTANT, value=(70, 70, 70)) for r in rows]
+    cv2.imwrite(os.path.join(out, f'splats_{name}.jpg'), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 90])
