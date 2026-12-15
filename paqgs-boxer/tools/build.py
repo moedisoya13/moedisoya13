@@ -39,6 +39,8 @@ CHARS = {
         rcap=dict(upper=150, fore=95, hand=105, thigh=78, shin=85),
         rho=dict(head=1.08, torso=0.72, arm=0.95, leg=0.95, foot=0.8), z0=dict(head=0.035, torso=0.0, arm=0.012, leg=0.0, foot=0.0),
         zcap=dict(torso=0.155, head=0.115), nose=(512, 150, 13, 20, 0.022), nape=178,
+        # the middle of each eye on this sheet, and of the eye the side view shows (pixels of the turn-around sheet)
+        eye=dict(front=[(488, 125.5), (532.5, 125.5)], side=(776.5, 241.6)),
         zbone=dict(hips=0.0, abd=-0.01, chest=-0.01, neck=0.012, head=0.03, clav=0.02, arm=0.012, leg=0.0),
         # the turn-around sheet: its side and back figures (boxes on the sheet), the sole's row, the hanging arm in the side view
         turn=dict(src='infighter_turn.webp', side=(648, 190, 830, 950), back=(840, 190, 1180, 950), sole=940,
@@ -57,15 +59,16 @@ CHARS = {
         rcap=dict(upper=52, fore=42, hand=52, thigh=46, shin=44),
         rho=dict(head=1.0, torso=0.62, arm=0.95, leg=0.95, foot=0.8), z0=dict(head=0.03, torso=0.0, arm=0.01, leg=0.0, foot=0.0),
         zcap=dict(torso=0.118, head=0.135), nose=(243, 110, 7, 11, 0.02), nape=150,
+        eye=dict(front=[(228.6, 103), (260, 103.6)], side=(766.9, 126.3)),
         zbone=dict(hips=0.0, abd=-0.01, chest=-0.01, neck=0.01, head=0.025, clav=0.02, arm=0.01, leg=0.0),
         turn=dict(src='outboxer_turn.webp', side=(655, 60, 812, 820), back=(850, 60, 1135, 820), sole=806,
-                  arm=[(737, 217), (733, 330), (757, 425), (773, 518)], arm_r=[0.075, 0.07, 0.1],
+                  arm=[(737, 217), (733, 330), (757, 425), (773, 518)], arm_r=[0.075, 0.07, 0.1], side_carve=[(655, 60, 812, 400)],
                   # (in the back view the arms hang against the body: their joints are read off it)
                   backJ=dict(upperL=(915, 225), foreL=(898, 335), handL=(888, 415), tipL=(892, 500),
                              upperR=(1078, 225), foreR=(1098, 335), handR=(1108, 415), tipR=(1105, 500)),
                   back_rcap=dict(upper=25, fore=23, hand=34),
                   # (the concept sheet's own back view: smaller, but the arms hang clear of the body as in the front view)
-                  back2=dict(src='outboxer.webp', box=(965, 0, 1200, 612), sole=596,
+                  back2=dict(src='outboxer.webp', box=(965, 0, 1200, 612), sole=596, carve=[(965, 0, 1200, 130)],
                              J=dict(upperL=(1020, 128), foreL=(997, 235), handL=(995, 288), tipL=(999, 372),
                                     upperR=(1160, 128), foreR=(1175, 235), handR=(1172, 288), tipR=(1170, 372)))), squash=0.75,
         face=(243, 104, 34, 44), head_soft=0.012, hair=lambda bgr, y: (bgr[..., 2] > 150) & (bgr[..., 1] > 120) & (bgr[..., 0] < 175) & (bgr[..., 1].astype(int) - bgr[..., 0] > 35) & (y < 150),
@@ -247,7 +250,8 @@ def build(name, debug=None, pitch=None):
         marks = [(C['waist'] - y0, band(['hips'], 0.045, 0.09)), (C['hem'] - y0, band(['shinL', 'shinR'], 0.0, 0.025)), (collar, band(['footL', 'footR'], 0.0, 0.02))]
         lab_ = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(float)
         chin_ = C['face'][1] + C['face'][3] - y0
-        side.calibrate([(wy(r), turn.edge_look(lab_, fg, r, cols)) for r, cols in marks] + [(wy(chin_), 'chin')])
+        eye_ = [(wy(np.mean([e[1] for e in C['eye']['front']]) - y0), float(C['eye']['side'][1] - C['turn']['side'][1]))] if 'eye' in C else []
+        side.calibrate([(wy(r), turn.edge_look(lab_, fg, r, cols)) for r, cols in marks] + [(wy(chin_), 'chin')] + eye_)
         side.cover(wy(C['waist'] - y0) - C.get('band', 0.07), wy(C['hem'] - y0))     # (the waistband: about 7 cm on both)
         print('  side view rows of chin / waist / hem / collar:', side.marks[1][1:-1][::-1].tolist(), 'by height alone:', [round(side.sole - wy(r) / side.S) for r in [chin_] + [m[0] for m in marks]])
     flat_sole = (yy > sole + 2) if side is not None else np.zeros_like(fg)    # with a real profile the shoe keeps its depth down to a flat sole
@@ -273,11 +277,26 @@ def build(name, debug=None, pitch=None):
             if g == 'head' and C.get('head_soft', 0) > 0.005:               # (a mop of hair over a brow: a slope, not a shelf)
                 md_, hd_ = (ndi.gaussian_filter1d(v, C['head_soft'] / S) for v in (md_, hd_))
             # each part reaches the profile where it is thickest in a row (where it thins to nothing the ratio means little)
-            mrow = np.where(G[g], Z[g], 0).max(1); ok_ = mrow > 0.3 * mrow.max()
-            kk = np.interp(rows_, rows_[ok_], np.clip(hd_[ok_] / mrow[ok_], 0.25, 3.0))
+            mrow = np.where(G[g], Z[g], 0).max(1); ok_ = mrow > 0.3 * mrow.max(); top_k = 3.0
+            if g == 'head':
+                # a head is the side view's outline right up to the crown (a relief thins to an edge there, and the head
+                # with it); a tuft that stands above the side view's crown is as deep as it is wide
+                ok_ = mrow > 0.06 * mrow.max(); top_k = 8.0
+                tuft = rows_ < top; hd_ = np.where(tuft, 0.45 * G[g].sum(1), hd_)
+            kk = np.interp(rows_, rows_[ok_], np.clip(hd_[ok_] / mrow[ok_], 0.25, top_k))
             kk = ndi.gaussian_filter1d(kk, (C.get('head_soft', 0.005) if g == 'head' else 0.014) / S)
             kk = np.minimum(kk, ndi.gaussian_filter1d(hd_ / np.maximum(mrow, 1.0), 2.0) * 1.03)        # (and nowhere beyond the outline)
             Zf[g], Zb[g] = md_[:, None] + kk[:, None] * Z[g], md_[:, None] - kk[:, None] * Z[g]; mids[g] = md_
+            if g == 'head' and 'eye' in C:
+                # the eyes lie back under the brow, as far as the side view draws its eye behind the face's outline (a relief
+                # alone is round there, and the two drawings' eyes then sit on different parts of the head)
+                (xa, ya), (xb, yb) = C['eye']['front']; er = int(round((ya + yb) / 2 - y0)); half = abs(xb - xa) / 2
+                zt = (C['eye']['side'][0] - C['turn']['side'][0] - side.xr) * side.S / S
+                rel = float(np.mean([Zf[g][er, int(round(x - x0))] for x in (xa, xb)])) - md_[er]
+                r0 = float(np.clip(1 - (zt - md_[er]) / max(rel, 1.0), 0, 0.6))
+                sock = r0 * sstep(0.2, 0.85, np.abs(xx - ((xa + xb) / 2 - x0)) / half) * np.exp(-((yy - er) / (0.013 / S)) ** 2)
+                Zf[g] = md_[:, None] + (Zf[g] - md_[:, None]) * (1 - sock)
+                print(f'  eyes: {rel * S * 100:.1f} cm forward of the head\'s middle by the relief, {(zt - md_[er]) * S * 100:.1f} cm in the side view (set back by {r0:.2f})')
             if g in ('head', 'torso'):
                 # a neck is a column, however wide the shoulders it rises from: beside it the body falls back
                 fx, fy, frx, fry = C['face']; jr, cr = fy - y0 + 0.5 * fry, fy - y0 + fry; rn = int(min(H - 1, cr + 0.025 / S))
@@ -354,7 +373,7 @@ def build(name, debug=None, pitch=None):
     if sheetT is not None:
         Tb = C['turn']; sheetB = sheetT
         if 'back2' in Tb:                                                    # (a back view on another sheet, its arms clear of the body)
-            sheetB = cv2.imread(os.path.join(HERE, 'art', Tb['back2']['src'])); Tb = dict(back=Tb['back2']['box'], sole=Tb['back2']['sole'], backJ=Tb['back2'].get('J', {}), torso_spans=False)
+            sheetB = cv2.imread(os.path.join(HERE, 'art', Tb['back2']['src'])); Tb = dict(back=Tb['back2']['box'], sole=Tb['back2']['sole'], backJ=Tb['back2'].get('J', {}), torso_spans=False, back_carve=Tb['back2'].get('carve', ()))
         real, okb = turn.back_paint(sheetB, Tb, dict(img=img, fg=fg, base=base, names=names, J=J, top=top, sole=sole, cuts=cuts), split,
                                     debug=f'{debug}/{name}_backfig.png' if debug else None)
         back = np.where(okb[..., None], real, back)

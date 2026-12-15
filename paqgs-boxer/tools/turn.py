@@ -12,9 +12,9 @@ from scipy import ndimage as ndi
 from matte import matte
 
 
-def figure(sheet, box, sole, flip=False, rim=2):
+def figure(sheet, box, sole, flip=False, rim=2, carve=()):
     """One figure of a sheet cut from the paper: (image, mask, top row, sole row) in the box's pixels."""
-    img, fg, _ = matte(sheet, box)
+    img, fg, _ = matte(sheet, box, carve=carve)
     fg = fg.astype(bool); fg[sole - box[1] + 3:] = False                 # the shadow under the shoes:
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(int); band = np.zeros_like(fg); band[sole - box[1] - 16:] = True
     grey = (np.hypot(lab[..., 1] - 128, lab[..., 2] - 128) < 14) & (lab[..., 0] > 45) & (lab[..., 0] < 140)   # a dry grey stroke, neither sole nor leather
@@ -26,7 +26,8 @@ def figure(sheet, box, sole, flip=False, rim=2):
     # (paper showing in a nick of the outline, under a hem say, is not paint either: left in, it runs on over whatever
     # of the model lies outside this drawing's outline)
     paper = np.median(lab[~cv2.dilate(fg.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)], axis=0)
-    halo = (np.linalg.norm(lab - paper, axis=-1) < 16) & (ndi.distance_transform_edt(fg) <= rim + 2)
+    # (and a scan's fringe along a dark edge is whiter than the paper itself)
+    dl = lab - paper; halo = ((np.linalg.norm(dl, axis=-1) < 16) | ((dl[..., 0] > 0) & (np.hypot(dl[..., 1], dl[..., 2]) < 12))) & (ndi.distance_transform_edt(fg) <= rim + 2)
     if (inner & ~halo).sum() > 0.5 * inner.sum(): inner &= ~halo
     _, ind = ndi.distance_transform_edt(~inner, return_indices=True)
     img = np.where((fg & ~inner)[..., None], img[ind[0], ind[1]], img)
@@ -167,8 +168,10 @@ def centre_lines(J, masks, cuts, names):
             hem = cuts.get('hem' + s); at = (hem - a[1]) / (b[1] - a[1]) if hem is not None else 0
             out[g] = [a - 0.12 * (b - a)] + ([a + at * (b - a)] if 0.15 < at < 0.9 else []) + [b, b + 1.3 * (c - b)]   # (the trunks' hem is a stop on the thigh)
         elif g == 'torso':
-            x = J['chest'][0]; stops = [top] + [v for v in (cuts['waist'],) if top + 4 < v < bot - 4] + [bot]     # (a hem is ragged and slanted: no stop there)
-            out[g] = [(x, v) for v in stops]
+            x = J['chest'][0]; stops = [v for v in (cuts['waist'],) if top + 4 < v < bot - 4] + [bot]            # (a hem is ragged and slanted: no stop there)
+            # (the neck is not always right over the chest: a drawing that leans has its top where its neck is)
+            xt = float(np.nonzero(masks[g][int(top):int(top) + 4])[1].mean()); cy = float(np.clip(J['chest'][1], top + 4, stops[0] - 4))
+            out[g] = [(xt, top), (x, cy)] + [(x, v) for v in stops]
         else:
             x = float(np.nonzero(masks[g])[1].mean()); out[g] = [(x, top), (x, bot)]
     return out
@@ -177,7 +180,7 @@ def centre_lines(J, masks, cuts, names):
 def back_paint(sheet, T, front, split, debug=None):
     """The back view carried onto the front's parts. front: img, fg, base (part masks), names, J, top, sole,
     cuts (neck_cut, waist, hem, collar, head_x, cx, rcap). Returns (image in the front's pixels, where it is valid)."""
-    imgB, fgB, topB, soleB = figure(sheet, T['back'], T['sole'], flip=True)
+    imgB, fgB, topB, soleB = figure(sheet, T['back'], T['sole'], flip=True, carve=T.get('back_carve', ()))
     A = front; H, W = A['fg'].shape
     JB, s = transfer(A['J'], A['fg'], A['top'], A['sole'], fgB, topB, soleB)
     for k, (x, y) in T.get('backJ', {}).items():                            # joints read off the back view (sheet pixels), where the pose differs
@@ -231,7 +234,7 @@ class Side:
     """The side view: the body's front and back extent at every height, and the paint of its sides."""
 
     def __init__(self, sheet, T, height, arm_r, debug=None):
-        self.img, self.fg, top, bot = figure(sheet, T['side'], T['sole'])
+        self.img, self.fg, top, bot = figure(sheet, T['side'], T['sole'], carve=T.get('side_carve', ()))
         self.S = height / (bot - top); self.sole = bot; H, W = self.fg.shape; x0, y0 = T['side'][0], T['side'][1]
         _, ind = ndi.distance_transform_edt(~self.fg, return_indices=True); self.img = self.img[ind[0], ind[1]]   # (paper never shows: the edge's paint runs on)
         # the plumb line through the ankle: the middle of the shin where it is narrowest above the shoe
@@ -272,6 +275,7 @@ class Side:
         lab = cv2.cvtColor(self.img, cv2.COLOR_BGR2LAB).astype(float); ok = self.fg & ~self.arm      # (the arm in front is not the body's edge)
         for Y, look in sorted(marks, key=lambda m: m[0]):
             r0 = int(self.sole - Y / self.S)
+            if isinstance(look, float): ys.append(Y); rs.append(look); continue      # (a row read off the drawing)
             if look == 'chin':
                 # under the chin the outline steps back to the neck: the biggest such step below the nose
                 lo, hi = int(max(r0 - 0.04 * (self.sole - self.top), self.top + 12)), int(r0 + 0.04 * (self.sole - self.top))
