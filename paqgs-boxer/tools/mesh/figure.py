@@ -96,14 +96,16 @@ def shade(N, cam, key=(0.35, -0.75, 0.55)):
     k = cam.R.T @ (np.asarray(key, float) / np.linalg.norm(key)); l = np.clip(N @ k, 0, 1)
     return 0.3 + 0.7 * l
 
-def fill_holes(V, F, UV, most=8, big=40, tex=None):
+def fill_holes(V, F, UV, most=8, big=40, tex=None, clip=False):
     """Close the holes (boundary loops) with fans, wound as their neighbours: the small ones (at most `most` edges) from
     a corner, where a new corner takes the UV the vertex has in a triangle beside it; the larger ones (at most `big`)
     from a new point at the loop's middle, each new triangle one flat colour (the loop may run over several of the
     atlas's islands): the texture at its loop vertex, or with `tex`, where that is darker than the loop's vertex of
     median brightness, at that one (about one in twenty came out over 20 % darker than their loop: dark shards in the
     patch). Through the larger holes on the back of the neck and the shoulders the inside of the front of the neck
-    showed, as dark shards, from behind."""
+    showed, as dark shards, from behind. With `clip` the larger ones are cut into ears in the loop's own plane instead,
+    where the loop seen square to that plane does not cross itself (a fan over a curved seam folds some of its triangles
+    over: 3 in 24 faced into the glove they closed), each triangle the colour at its ear's tip."""
     he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = lambda a, b: a.astype(np.int64) * len(V) + b
     have = set(key(he[:, 0], he[:, 1]).tolist())
     bnd = [(a, b) for a, b in he.tolist() if key(np.int64(b), np.int64(a)) not in have]       # a->b with nobody on b->a
@@ -126,16 +128,43 @@ def fill_holes(V, F, UV, most=8, big=40, tex=None):
             for i in range(1, len(loop) - 1):
                 tri = [loop[0], loop[i], loop[i + 1]]; newF.append(tri); newUV.append([uvof[v] for v in tri])
         else:
-            c = len(V) + len(newV); newV.append(V[loop].mean(0))
             src = list(loop)
             if tex is not None:                                              # (the darker half lifted to the median)
                 lum = texcol(np.array([uvof[v] for v in loop])[None], tex)[0] @ [0.114, 0.587, 0.299]
                 mid = int(np.argsort(lum)[len(loop) // 2]); src = [loop[mid] if lum[i] < lum[mid] else v for i, v in enumerate(loop)]
+            tris = ears(V[loop]) if clip else None
+            if tris is not None:
+                for a_, b_, c_ in tris: newF.append([loop[a_], loop[b_], loop[c_]]); newUV.append([uvof[src[b_]]] * 3)
+                continue
+            c = len(V) + len(newV); newV.append(V[loop].mean(0))
             for i in range(len(loop)):
                 tri = [c, loop[i], loop[(i + 1) % len(loop)]]; newF.append(tri); newUV.append([uvof[src[i]]] * 3)
     if newV: V = np.vstack([V, np.array(newV)])
     if newF: F = np.vstack([F, np.array(newF)]); UV = np.concatenate([UV, np.array(newUV)])
     return V, F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
+
+def ears(P):
+    """A loop of points (n, 3) cut into triangles (index triples, wound as the loop) in its own plane (Newell's normal),
+    or None where the loop seen square to that plane crosses itself."""
+    n = len(P); N = np.zeros(3)
+    for i in range(n): a, b = P[i], P[(i + 1) % n]; N += [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])]
+    N /= max(np.linalg.norm(N), 1e-12); u = np.cross(N, [1.0, 0, 0] if abs(N[0]) < 0.9 else [0, 1.0, 0]); u /= np.linalg.norm(u); v = np.cross(N, u)
+    Q = np.stack([(P - P.mean(0)) @ u, (P - P.mean(0)) @ v], 1)                  # (counter-clockwise, seen from N)
+    cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    for i in range(n):                                                            # (does it cross itself)
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1: continue
+            a, b, c, d = Q[i], Q[(i + 1) % n], Q[j], Q[(j + 1) % n]
+            if cr(a, b, c) * cr(a, b, d) < 0 and cr(c, d, a) * cr(c, d, b) < 0: return None
+    idx = list(range(n)); out = []
+    while len(idx) > 3:
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            if cr(Q[i0], Q[i1], Q[i2]) <= 1e-12: continue                           # (a reflex corner)
+            if any(cr(Q[i0], Q[i1], Q[j]) >= 0 and cr(Q[i1], Q[i2], Q[j]) >= 0 and cr(Q[i2], Q[i0], Q[j]) >= 0 for j in idx if j not in (i0, i1, i2)): continue
+            out.append((i0, i1, i2)); idx.pop(k); break
+        else: return None
+    return out + [tuple(idx)]
 
 def free(V, F, UV, tex, box, lo, hi, below, above, body):
     """A glove fused to the body, cut free along the cheapest seam in the face graph within `box`: the glove's and the
@@ -169,7 +198,7 @@ def free(V, F, UV, tex, box, lo, hi, below, above, body):
     seam = np.intersect1d(np.unique(F[gl]), np.unique(F[reg & ~gl]))
     m = -np.ones(len(V), int); m[seam] = len(V) + np.arange(len(seam)); V = np.vstack([V, V[seam]])
     F = F.copy(); sel = np.isin(F, seam) & gl[:, None]; F[sel] = m[F[sel]]
-    V, F, UV, _ = fill_holes(V, F, UV, most=8, big=600, tex=tex.astype(np.float32))
+    V, F, UV, _ = fill_holes(V, F, UV, most=8, big=600, tex=tex.astype(np.float32), clip=True)
     return V, F, UV
 
 def mend_uvs(V, F, UV, shape, most=6.0):
