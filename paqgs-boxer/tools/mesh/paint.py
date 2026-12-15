@@ -119,14 +119,18 @@ def layers(M, X, N, base=None):
         out.append((v.key, col, ok * a * zf))
     return out
 
-def paint(M, X, N, base, match=None):
-    """The drawings laid over each other in order (the front drawing on top), the mesh's own colour beneath."""
+def paint(M, X, N, base, match=None, under=None):
+    """The drawings laid over each other in order (the front drawing on top), the mesh's own colour beneath; with
+    `under` (a colour per point: the body's paint, body.py) beneath them instead from 7 cm below the chin down, blended
+    in from 3 cm below it (where the drawings of the head fade out), the hair test left out there."""
     L = layers(M, X, N, base)
     if match is not None:
         L = [(k, c * match[k][0] + match[k][1] if k in match else c, a) for k, c, a in L]
         if 'mesh' in match:
             hm = hairmask(M, X, base)[:, None] if 'hair' in match else 0.0
             skin = base * match['mesh'][0] + match['mesh'][1]; hair = base * match['hair'][0] if 'hair' in match else 0
+            if under is not None:
+                s = sstep(M['chin'] - 0.03, M['chin'] - 0.07, X[:, 2])[:, None]; skin = (1 - s) * skin + s * under; hm = hm * (1 - s)
             if 'skin' in match:
                 nw = nape(M, X); keep = LIFT[M['name']]
                 L = [(k, lighten(c, match['skin'], keep['nape'], nw), a) for k, c, a in L]

@@ -18,8 +18,9 @@ FIG = dict(infighter=(1, 0.0), outboxer=(3, -77.0))
 # `above`) and the body (past x `body`)
 FREE = dict(outboxer=[dict(box=((-9, -0.06), (-9, 0.08), (0.745, 0.955)), lo=0.785, hi=0.915, below=(-0.24, -0.13), above=(-0.24, -0.1), body=-0.12)])
 
-def figure(name, i=None, turn=None):
-    """Figure i (1..5, left to right on the sheet) as a mesh in metres: x the figure's left, y back (the face looks to -y), z up from the soles."""
+def figure(name, i=None, turn=None, origin=False):
+    """Figure i (1..5, left to right on the sheet) as a mesh in metres: x the figure's left, y back (the face looks to -y), z up from the soles.
+    With `origin`, also each triangle's index among the source's (-1 for those added to close holes)."""
     g = load(os.path.join(SRC, name, 'model.fbx')); V = g['V']; F = g['idx'].reshape(-1, 3)
     uv = g['layers']['LayerElementUV0']; UV = uv['UV'].reshape(-1, 2)[uv['UVIndex']].reshape(-1, 3, 2)
     i = FIG[name][0] if i is None else i
@@ -28,7 +29,7 @@ def figure(name, i=None, turn=None):
     n = len(V); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     _, lab = connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)
     fl = lab[F[:, 0]]; big = np.argmax(np.bincount(fl[fm])); keep = fm & (fl == big)
-    F, UV = F[keep], UV[keep]; used = np.unique(F); remap = -np.ones(n, int); remap[used] = np.arange(len(used)); F = remap[F]; V = V[used]
+    O = np.nonzero(keep)[0]; F, UV = F[keep], UV[keep]; used = np.unique(F); remap = -np.ones(n, int); remap[used] = np.arange(len(used)); F = remap[F]; V = V[used]
     s = HEIGHT[name] / np.ptp(V[:, 2]); V = (V - [np.median(V[:, 0]), np.median(V[:, 1]), V[:, 2].min()]) * s
     tex = cv2.imread(os.path.join(SRC, name, 'basecolor.jpg'))
     V, F, UV, _ = fill_holes(V, F, UV, tex=tex.astype(np.float32))
@@ -37,6 +38,7 @@ def figure(name, i=None, turn=None):
     if turn: V = V @ rot(np.deg2rad(turn)).T
     if i == FIG[name][0] and turn == FIG[name][1]:
         for f in FREE.get(name, []): V, F, UV = free(V, F, UV, tex, **f)
+    if origin: return V, F, UV, tex, np.r_[O, np.full(len(F) - len(O), -1)]
     return V, F, UV, tex
 
 def vnormals(V, F):
