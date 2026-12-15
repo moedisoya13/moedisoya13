@@ -13,7 +13,7 @@ node bench/qc.mjs <qc> && python3 -I tools/qc.py <qc>   # QC 시트 <qc>/<이름
 npm run typecheck
 ```
 
-3D 소스(메시)에 원화를 입히는 도구 `tools/mesh/`. 소스는 `tools/art/infighter.fbx` · `ourboxer.fbx`(이름은 `.fbx`지만 FBX 본체와 텍스처를 담은 zip 묶음)를 `tools/mesh/src/<이름>/model.fbx · basecolor.jpg`로 풀어 씀(`src/`는 커밋하지 않음; 다른 곳이면 `PAQGS_MESH_SRC`):
+3D 소스(메시)에 원화를 입히는 도구 `tools/mesh/`. 소스는 `tools/art/infighter.fbx` · `ourboxer.fbx`(이름은 `.fbx`지만 FBX 본체와 텍스처를 담은 zip 묶음)를 `tools/mesh/src/<이름>/model.fbx · basecolor.jpg`로 풀어 씀(`src/`는 커밋하지 않음; 다른 곳이면 `PAQGS_MESH_SRC`). `tools/art/infighter_2.fbx` · `ourboxer_2.fbx`는 같은 메시를 부위별 조각(`_part_N`; 글러브 · 머리 · 머리카락 · 허리띠 · 트렁크 · 양말 · 신발은 따로, 맨살은 근육 덩어리처럼)으로 나눈 판으로, 텍스처는 새 UV로 다시 구운 것(인파이터는 조각 경계에 흰 금; 쓰지 않음). 몸 칠의 부위 라벨로만 씀:
 
 ```sh
 for p in infighter:infighter outboxer:ourboxer; do n=${p%%:*}; d=tools/mesh/src/$n; mkdir -p $d && unzip -q -j -o tools/art/${p##*:}.fbx -d $d && (cd $d && mv *.fbx model.fbx && mv *_basecolor.jpg basecolor.jpg); done
