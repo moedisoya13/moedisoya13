@@ -1,0 +1,121 @@
+"""Meshes from the 3D sources: load, cut out one figure, rasterize (orthographic, z-buffer, barycentrics)."""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import numpy as np, cv2, scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
+from fbx import load
+# the 3D sources (not in git): <SRC>/<name>/model.fbx and basecolor.jpg, from the .fbx uploads (zip archives)
+SRC = os.environ.get('PAQGS_MESH_SRC', os.path.join(HERE, 'src'))
+HEIGHT = dict(infighter=1.80, outboxer=1.98)
+
+# which statue's head is used, and how far it is turned so that its face looks down -y (degrees): the outboxer's front
+# statue hangs its head (the face is all but lost under the hair); its side statue holds it up
+FIG = dict(infighter=(1, 0.0), outboxer=(3, -77.0))
+
+def figure(name, i=None, turn=None):
+    """Figure i (1..5, left to right on the sheet) as a mesh in metres: x the figure's left, y back (the face looks to -y), z up from the soles."""
+    g = load(os.path.join(SRC, name, 'model.fbx')); V = g['V']; F = g['idx'].reshape(-1, 3)
+    uv = g['layers']['LayerElementUV0']; UV = uv['UV'].reshape(-1, 2)[uv['UVIndex']].reshape(-1, 3, 2)
+    i = FIG[name][0] if i is None else i
+    xs = np.sort(V[:, 0]); gp = np.nonzero(np.diff(xs) > 0.01)[0]; cuts = [-9] + [(xs[k] + xs[k + 1]) / 2 for k in gp] + [9]
+    fm = (V[F[:, 0], 0] > cuts[i - 1]) & (V[F[:, 0], 0] < cuts[i])
+    n = len(V); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    _, lab = connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)
+    fl = lab[F[:, 0]]; big = np.argmax(np.bincount(fl[fm])); keep = fm & (fl == big)
+    F, UV = F[keep], UV[keep]; used = np.unique(F); remap = -np.ones(n, int); remap[used] = np.arange(len(used)); F = remap[F]; V = V[used]
+    s = HEIGHT[name] / np.ptp(V[:, 2]); V = (V - [np.median(V[:, 0]), np.median(V[:, 1]), V[:, 2].min()]) * s
+    tex = cv2.imread(os.path.join(SRC, name, 'basecolor.jpg'))
+    F, UV, _ = fill_holes(V, F, UV)
+    if turn is None: turn = FIG[name][1] if i in (None, FIG[name][0]) else 0.0
+    if turn: V = V @ rot(np.deg2rad(turn)).T
+    return V, F, UV, tex
+
+def vnormals(V, F):
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V)
+    for k in range(3): np.add.at(N, F[:, k], fn)
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+def rot(yaw=0.0, pitch=0.0):
+    c, s = np.cos(yaw), np.sin(yaw); R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    cp, sp_ = np.cos(pitch), np.sin(pitch); P = np.array([[1, 0, 0], [0, cp, -sp_], [0, sp_, cp]])
+    return P @ R
+
+class Cam:
+    """Orthographic: the model turned by `yaw` (and `pitch`), seen from -y; image right = turned x, image down = -z.
+    centre: the world point at the image's middle; ppm: pixels per metre."""
+    def __init__(self, yaw, pitch, centre, ppm, w, h):
+        self.R = rot(yaw, pitch); self.c = np.asarray(centre, float); self.ppm = ppm; self.w, self.h = w, h
+    def project(self, X):
+        Q = (np.asarray(X) - self.c) @ self.R.T
+        return np.stack([Q[..., 0] * self.ppm + self.w / 2, -Q[..., 2] * self.ppm + self.h / 2], -1), Q[..., 1]
+    def dir(self): return self.R.T @ np.array([0, -1.0, 0])     # from the model toward the camera
+
+def raster(V, F, cam):
+    """Per pixel: depth (inf where empty), triangle id (-1), barycentrics."""
+    P, D = cam.project(V); w, h = cam.w, cam.h
+    zb = np.full((h, w), np.inf); tid = np.full((h, w), -1, np.int64); bc = np.zeros((h, w, 3), np.float32)
+    T = P[F]; Dz = D[F]
+    lo = np.floor(T.min(1)).astype(int); hi = np.ceil(T.max(1)).astype(int)
+    vis = (hi[:, 0] >= 0) & (lo[:, 0] < w) & (hi[:, 1] >= 0) & (lo[:, 1] < h)
+    for t in np.nonzero(vis)[0]:
+        x0, y0 = max(lo[t, 0], 0), max(lo[t, 1], 0); x1, y1 = min(hi[t, 0], w - 1), min(hi[t, 1], h - 1)
+        if x1 < x0 or y1 < y0: continue
+        (ax, ay), (bx, by), (cx, cy) = T[t]; den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-12: continue
+        xx, yy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        l0 = ((by - cy) * (xx - cx) + (cx - bx) * (yy - cy)) / den; l1 = ((cy - ay) * (xx - cx) + (ax - cx) * (yy - cy)) / den; l2 = 1 - l0 - l1
+        m = (l0 >= -1e-6) & (l1 >= -1e-6) & (l2 >= -1e-6)
+        if not m.any(): continue
+        z = l0 * Dz[t, 0] + l1 * Dz[t, 1] + l2 * Dz[t, 2]
+        sub = zb[y0:y1 + 1, x0:x1 + 1]; m &= z < sub
+        if not m.any(): continue
+        sub[m] = z[m]; tid[y0:y1 + 1, x0:x1 + 1][m] = t; bc[y0:y1 + 1, x0:x1 + 1][m] = np.stack([l0, l1, l2], -1)[m]
+    return zb, tid, bc
+
+def surface(V, F, tid, bc, attr):
+    """An attribute (per vertex, or per triangle corner: shape (nF, 3, k)) at the rasterized pixels."""
+    m = tid >= 0; out = np.zeros(tid.shape + (attr.shape[-1],), np.float32); t = tid[m]; b = bc[m]
+    A = attr[F[t]] if attr.ndim == 2 else attr[t]
+    out[m] = (A * b[..., None]).sum(1); return out
+
+def texcol(UVpix, tex):
+    u, v = UVpix[..., 0].ravel(), UVpix[..., 1].ravel()
+    return sample_at(tex, u * tex.shape[1] - 0.5, (1 - v) * tex.shape[0] - 0.5).reshape(UVpix.shape[:-1] + (3,))
+
+def shade(N, cam, key=(0.35, -0.75, 0.55)):
+    """Lit from the camera's upper left, whichever way it looks."""
+    k = cam.R.T @ (np.asarray(key, float) / np.linalg.norm(key)); l = np.clip(N @ k, 0, 1)
+    return 0.3 + 0.7 * l
+
+def fill_holes(V, F, UV, most=8):
+    """Close the small holes (boundary loops of at most `most` edges) with fans, wound as their neighbours.
+    A new corner takes the UV the vertex has in a triangle beside it."""
+    he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = lambda a, b: a.astype(np.int64) * len(V) + b
+    have = set(key(he[:, 0], he[:, 1]).tolist())
+    bnd = [(a, b) for a, b in he.tolist() if key(np.int64(b), np.int64(a)) not in have]       # a->b with nobody on b->a
+    nxt = {}
+    for a, b in bnd: nxt.setdefault(b, []).append(a)                                         # the hole runs b->a
+    uvof = {}
+    for t in range(len(F)):
+        for k in range(3): uvof.setdefault(int(F[t, k]), UV[t, k])
+    seen = set(); newF = []; newUV = []; sizes = []
+    for a, b in bnd:
+        if (b, a) in seen: continue
+        loop = [b]; cur = a; ok = True
+        while cur != b:
+            if len(loop) > most or len(nxt.get(cur, [])) != 1: ok = False; break
+            loop.append(cur); cur = nxt[cur][0]
+        for i in range(len(loop)): seen.add((loop[i], loop[(i + 1) % len(loop)]))
+        if not ok or len(loop) < 3: continue
+        sizes.append(len(loop))
+        for i in range(1, len(loop) - 1):
+            tri = [loop[0], loop[i], loop[i + 1]]; newF.append(tri); newUV.append([uvof[v] for v in tri])
+    if newF: F = np.vstack([F, np.array(newF)]); UV = np.concatenate([UV, np.array(newUV)])
+    return F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
+
+def sample_at(img, xs, ys, border=cv2.BORDER_REPLICATE, value=0):
+    """Bilinear samples of an image at many points (remap wants a 2D map of modest size)."""
+    n = len(xs); k = 512; m = -(-n // k) * k
+    mx = np.full(m, -1, np.float32); my = np.full(m, -1, np.float32); mx[:n] = xs; my[:n] = ys
+    out = cv2.remap(img, mx.reshape(-1, k), my.reshape(-1, k), cv2.INTER_LINEAR, borderMode=border, borderValue=value)
+    return out.reshape((m,) + img.shape[2:])[:n]

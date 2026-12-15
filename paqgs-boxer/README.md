@@ -13,6 +13,19 @@ node bench/qc.mjs <qc> && python3 -I tools/qc.py <qc>   # QC 시트 <qc>/<이름
 npm run typecheck
 ```
 
+3D 소스(메시)에 원화를 입히는 도구 `tools/mesh/` (소스는 저장소 밖: `tools/mesh/src/<이름>/model.fbx · basecolor.jpg`, 또는 `PAQGS_MESH_SRC`):
+
+```sh
+python3 -I tools/mesh/paint.py <infighter|outboxer> <out>     # 원화를 투영한 머리, 18방향 <out>/paint_<이름>.jpg
+python3 -I tools/mesh/compare.py <infighter|outboxer> <out>   # 원화마다 같은 카메라로 본 머리와 나란히 <out>/qc_<이름>.jpg
+python3 -I tools/mesh/grid.py <이름> <석상 1..5> <yaw,...>      # 랜드마크를 읽을 격자 렌더 (landmarks.MESH)
+```
+
+- `fbx.py` 바이너리 FBX 읽기. `figure.py` 시트의 다섯 석상 중 하나를 떼어 m 단위로(부스러기 제거, 작은 구멍 메움), 래스터화.
+- `landmarks.py` 메시(격자 렌더에서 읽은 픽셀)와 원화(시트 픽셀)의 같은 이름 점: 눈 · 눈썹 · 코 · 입 · 턱 · 귀 · 윤곽.
+- `project.py` 원화마다 랜드마크로 카메라(회전 · 축척 · 이동)를 맞추고, 남는 어긋남은 매끈한 휨(thin-plate spline)으로. 원화 카메라에서 가려진 면은 칠하지 않음. 옆 · 3/4 그림은 좌우를 뒤집어 반대쪽에도.
+- `paint.py` 정면 그림을 맨 위에, 옆 · 뒤 · 3/4를 그 아래, 메시 텍스처를 바닥에 겹침(면이 그림을 정면으로 볼수록 불투명). 그림끼리의 색은 채널별 배율만으로 정면 그림에 맞춤. 아웃복서의 컬은 형상이 있으므로 메시 자체의 칠을 원화의 머리색으로 맞춰 씀.
+
 - `tools/build.py` 원화의 정면을 종이에서 떼어 몸의 부분으로 나누고, 옆모습(`tools/turn.py`)으로 앞뒤 두께를, 뒷모습으로 등의 그림을 얻어 방향 있는 가우시안 원판(surfel)으로 뽑습니다. splat마다 뼈 넷까지의 가중치.
 - `src/splat.ts` 불러오기와 셰이더(뼈 텍스처로 스키닝, 보는 방향에 따라 정면 · 뒷면 · 옆면 그림을 고름). `src/rig.ts` 모델의 관절 20개.
 - 원화: `tools/art/`(무손실 WebP). 인물마다 콘셉트 시트(정면을 뽑는 그림)와 턴어라운드 시트(옆 · 뒤). 아웃복서의 등은 콘셉트 시트의 뒷모습(팔이 몸에서 떨어져 있음)에서 얻습니다. `outboxer_sheet2.webp`는 2026-12-15에 다시 받은 아웃복서 시트로, `outboxer.webp`와 픽셀까지 같은 그림입니다(빌더는 쓰지 않음).
