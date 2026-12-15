@@ -12,6 +12,12 @@ HEIGHT = dict(infighter=1.80, outboxer=1.98)
 # statue hangs its head (the face is all but lost under the hair); its side statue holds it up
 FIG = dict(infighter=(1, 0.0), outboxer=(3, -77.0))
 
+# where a glove rests against the body in the statue it is fused to it (the outboxer's right glove to the trunks' front,
+# from 0.81 to 0.89 m): cut free in `box` (x, y, z ranges, after the turn) between the glove's piece below `lo` and the
+# forearm's piece above `hi` (each apart from the body at that height; the pieces nearest the points `below` and
+# `above`) and the body (past x `body`)
+FREE = dict(outboxer=[dict(box=((-9, -0.06), (-9, 0.08), (0.745, 0.955)), lo=0.785, hi=0.915, below=(-0.24, -0.13), above=(-0.24, -0.1), body=-0.12)])
+
 def figure(name, i=None, turn=None):
     """Figure i (1..5, left to right on the sheet) as a mesh in metres: x the figure's left, y back (the face looks to -y), z up from the soles."""
     g = load(os.path.join(SRC, name, 'model.fbx')); V = g['V']; F = g['idx'].reshape(-1, 3)
@@ -29,6 +35,8 @@ def figure(name, i=None, turn=None):
     UV = mend_uvs(V, F, UV, tex.shape)
     if turn is None: turn = FIG[name][1] if i in (None, FIG[name][0]) else 0.0
     if turn: V = V @ rot(np.deg2rad(turn)).T
+    if i == FIG[name][0] and turn == FIG[name][1]:
+        for f in FREE.get(name, []): V, F, UV = free(V, F, UV, tex, **f)
     return V, F, UV, tex
 
 def vnormals(V, F):
@@ -128,6 +136,41 @@ def fill_holes(V, F, UV, most=8, big=40, tex=None):
     if newV: V = np.vstack([V, np.array(newV)])
     if newF: F = np.vstack([F, np.array(newF)]); UV = np.concatenate([UV, np.array(newUV)])
     return V, F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
+
+def free(V, F, UV, tex, box, lo, hi, below, above, body):
+    """A glove fused to the body, cut free along the cheapest seam in the face graph within `box`: the glove's and the
+    forearm's pieces (see FREE) on one side, the rest of those two bands and the faces past x `body` on the other. An
+    edge costs its length, down to 8 % where the surface folds inward (the crease where glove meets body). The glove's
+    faces get their own copies of the seam's vertices; both openings are capped (fill_holes)."""
+    from scipy.sparse.csgraph import maximum_flow, breadth_first_order
+    C = V[F].mean(1); FN = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); FN /= np.maximum(np.linalg.norm(FN, axis=1), 1e-12)[:, None]
+    (x0, x1), (y0, y1), (z0, z1) = box
+    reg = (C[:, 0] > x0) & (C[:, 0] < x1) & (C[:, 1] > y0) & (C[:, 1] < y1) & (C[:, 2] > z0) & (C[:, 2] < z1)
+    def piece(sel, at):
+        fs = np.nonzero(sel)[0]; e = np.concatenate([F[fs][:, [0, 1]], F[fs][:, [1, 2]]]); n = len(V)
+        _, lab = connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)
+        lab_f = lab[F[fs, 0]]; near = lab_f[np.argmin(np.linalg.norm(C[fs, :2] - at, axis=1))]
+        out = np.zeros(len(F), bool); out[fs[lab_f == near]] = True; return out
+    low = reg & (V[F, 2].max(1) < lo); high = reg & (V[F, 2].min(1) > hi)
+    src = piece(low, below) | piece(high, above); snk = ((low | high) & ~src) | (reg & (C[:, 0] > body))
+    ids = np.nonzero(reg)[0]; idx = -np.ones(len(F), int); idx[ids] = np.arange(len(ids)); n = len(ids)
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); T = np.tile(np.arange(len(F)), 3)
+    key = np.minimum(E[:, 0], E[:, 1]).astype(np.int64) * len(V) + np.maximum(E[:, 0], E[:, 1]); o = np.argsort(key, kind='stable')
+    key, T, E = key[o], T[o], E[o]; same = np.nonzero(key[1:] == key[:-1])[0]
+    fa, fb = T[same], T[same + 1]; L = np.linalg.norm(V[E[same, 0]] - V[E[same, 1]], axis=1); inn = reg[fa] & reg[fb]
+    fa, fb, L = fa[inn], fb[inn], L[inn]
+    cosa = np.clip((FN[fa] * FN[fb]).sum(1), -1, 1); fold = ((C[fb] - C[fa]) * FN[fa]).sum(1) > 0
+    t = np.clip((1 - cosa - 0.05) / 0.45, 0, 1); cap = np.maximum(1, np.round(L * (1 - 0.92 * t * t * (3 - 2 * t) * fold) * 1e5)).astype(np.int32)
+    s_, t_ = n, n + 1; inf = np.int32(10 ** 9); S, K = idx[np.nonzero(src)[0]], idx[np.nonzero(snk)[0]]
+    G = sp.csr_matrix((np.concatenate([cap, cap, np.full(len(S), inf, np.int32), np.full(len(K), inf, np.int32)]),
+                       (np.concatenate([idx[fa], idx[fb], np.full(len(S), s_), K]), np.concatenate([idx[fb], idx[fa], S, np.full(len(K), t_)]))), shape=(n + 2, n + 2))
+    G.sum_duplicates(); R = G - maximum_flow(G, s_, t_).flow; R.data[R.data < 0] = 0; R.eliminate_zeros()
+    side = breadth_first_order(R, s_, directed=True, return_predecessors=False); gl = np.zeros(len(F), bool); gl[ids[side[side < n]]] = True
+    seam = np.intersect1d(np.unique(F[gl]), np.unique(F[reg & ~gl]))
+    m = -np.ones(len(V), int); m[seam] = len(V) + np.arange(len(seam)); V = np.vstack([V, V[seam]])
+    F = F.copy(); sel = np.isin(F, seam) & gl[:, None]; F[sel] = m[F[sel]]
+    V, F, UV, _ = fill_holes(V, F, UV, most=8, big=600, tex=tex.astype(np.float32))
+    return V, F, UV
 
 def mend_uvs(V, F, UV, shape, most=6.0):
     """Triangles whose texture is stretched over `most` times the median (texels per metre along their most stretched
