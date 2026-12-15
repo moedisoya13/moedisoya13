@@ -1,0 +1,14 @@
+{
+  "name": "paqgs-boxer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Painted fighters as skinned quad Gaussian splats: the two body types of the concept art, modelled first, then moved by pixel-boxer's motion",
+  "scripts": {
+    "bench": "vite --port 5198 --strictPort",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:splats": "python3 -I tools/build.py all"
+  },
+  "dependencies": { "three": "0.185.1" },
+  "devDependencies": { "@types/three": "0.185.4", "typescript": "5.9.3", "vite": "6.4.1" }
+}
