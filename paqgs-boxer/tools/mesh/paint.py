@@ -84,6 +84,28 @@ def eye_zone(M, X):
         c = P[k] + [0, 0, 0.15 * d]; t = np.maximum(t, sstep(r, 0.7 * r, np.linalg.norm(X - c, axis=1)))
     return t
 
+# the shade the shading fixes left, lightened: of a colour darker than the skin (in the curls: than the hair) keep
+# `nape` (`hair`) of its darkness. Behind the outboxer's ears the drawings paint the shadow of hair the mesh models
+# otherwise, broad and near-black (the back drawing's band under the curls RGB 67 43 39 where the skin is 221 107 53;
+# the side drawings' patches behind the ears); the undersides of the mesh's own curls are olive-brown.
+LIFT = dict(outboxer=dict(nape=0.35, hair=0.5))
+LUM = np.array([0.114, 0.587, 0.299], np.float32)                               # (BGR)
+
+def lighten(c, ref, keep, w=1.0):
+    """Colours darker than `ref` moved toward it: from 10 % darker on, up to (1 - keep) of the way (all of that from
+    45 % darker), times w."""
+    d = 1 - (c @ LUM) / max(float(ref @ LUM), 1e-3)
+    return c + ((1 - keep) * sstep(0.1, 0.45, d) * w)[:, None] * (ref - c)
+
+def nape(M, X):
+    """0..1: behind the ears (the back of the head and of the neck) as far down as the drawings paint, the ears
+    themselves left out."""
+    P = M['P3']; ears = [P[k] for k in ('earR', 'earL') if k in P]
+    if not ears: return np.zeros(len(X), np.float32)
+    y = np.mean([e[1] for e in ears]); t = sstep(y, y + 0.025, X[:, 1]) * sstep(M['chin'] - 0.07, M['chin'] - 0.03, X[:, 2])
+    for e in ears: t = t * sstep(0.03, 0.04, np.linalg.norm(X - e, axis=1))
+    return t
+
 def layers(M, X, N, base=None):
     zf = sstep(M['chin'] - 0.07, M['chin'] - 0.03, X[:, 2])                    # (the drawings paint the head and the neck; below, the mesh)
     if base is not None: zf = zf * (1 - hairmask(M, X, base))
@@ -104,7 +126,12 @@ def paint(M, X, N, base, match=None):
         L = [(k, c * match[k][0] + match[k][1] if k in match else c, a) for k, c, a in L]
         if 'mesh' in match:
             hm = hairmask(M, X, base)[:, None] if 'hair' in match else 0.0
-            base = (1 - hm) * (base * match['mesh'][0] + match['mesh'][1]) + hm * (base * match['hair'][0] if 'hair' in match else 0)
+            skin = base * match['mesh'][0] + match['mesh'][1]; hair = base * match['hair'][0] if 'hair' in match else 0
+            if 'skin' in match:
+                nw = nape(M, X); keep = LIFT[M['name']]
+                L = [(k, lighten(c, match['skin'], keep['nape'], nw), a) for k, c, a in L]
+                skin = lighten(skin, match['skin'], keep['nape'], nw); hair = lighten(hair, match['hairref'], keep['hair'])
+            base = (1 - hm) * skin + hm * hair
     out = base.copy(); 
     for k, c, a in L[::-1]: out = a[:, None] * c + (1 - a[:, None]) * out
     return np.clip(out, 0, 255), L
@@ -154,6 +181,11 @@ def colour_match(M):
         m = wt > 0.05
         g = [np.average(tgt[m, ch], weights=wt[m]) / max(np.average(base[m, ch], weights=wt[m]), 1e-3) for ch in range(3)]
         match['hair'] = (np.clip(np.array(g), 0.5, 1.5), np.zeros(3))
+    # what LIFT lightens toward: the skin behind the ears and the curls, each its median colour in the mesh's paint
+    if M['name'] in LIFT and 'hair' in match:
+        sk = nape(M, X) * (1 - hm) > 0.5; hr = hm > 0.5
+        match['skin'] = np.median(base[sk] * match['mesh'][0] + match['mesh'][1], 0).astype(np.float32)
+        match['hairref'] = np.median(base[hr] * match['hair'][0], 0).astype(np.float32)
     return match
 
 def render(M, yaw, pitch=0.0, match=None, w=420, h=480):
@@ -172,7 +204,8 @@ def render(M, yaw, pitch=0.0, match=None, w=420, h=480):
 if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
     M = build(name); match = colour_match(M)
-    for k, v in match.items(): print('  colour', k, 'gain', np.round(v[0], 2), 'offset', np.round(v[1], 1))
+    for k, v in match.items():
+        print('  colour', k, *(('gain', np.round(v[0], 2), 'offset', np.round(v[1], 1)) if isinstance(v, tuple) else ('BGR', np.round(v))))
     rows = []
     for row in ([0, 20, 45, 70, 90, 135], [180, 225, 270, 290, 315, 340]):
         tiles = []
