@@ -29,7 +29,7 @@ REGION = {'skin': 0, 'trunks': 1, 'glove': 2, 'shoe': 3, 'hair': 4, 'sock': 5}
 # Joints are pixels of the source sheet (the character's left is the image's right).
 CHARS = {
     'infighter': dict(
-        src='infighter.webp', box=(0, 0, 1024, 1536), matte=dict(close=[(630, 1290, 820, 1510), (180, 1290, 370, 1510)]),
+        src='infighter.webp', box=(0, 0, 1024, 1536), matte=dict(close=[(630, 1290, 820, 1510), (180, 1290, 370, 1510)], carve=[(331, 442, 347, 456), (494, 862, 509, 908)]),
         height=1.80, top=38, sole=1500, pitch=5.0, cx=506,
         J=dict(hips=(506, 660), abd=(508, 565), chest=(510, 460), neck=(512, 236), head=(512, 196),
                upperL=(704, 288), foreL=(799, 500), handL=(812, 700), tipL=(800, 885),
@@ -42,11 +42,12 @@ CHARS = {
         zbone=dict(hips=0.0, abd=-0.01, chest=-0.01, neck=0.012, head=0.03, clav=0.02, arm=0.012, leg=0.0),
         # the turn-around sheet: its side and back figures (boxes on the sheet), the sole's row, the hanging arm in the side view
         turn=dict(src='infighter_turn.webp', side=(648, 190, 830, 950), back=(840, 190, 1180, 950), sole=940,
-                  arm=[(715, 330), (735, 450), (765, 535), (790, 615)], arm_r=[0.085, 0.06, 0.075]), squash=0.75,
+                  arm=[(716, 335), (722, 450), (753, 532), (779, 622)], arm_r=[0.095, 0.08, 0.1]), squash=0.75,
         face=(512, 132, 50, 82), hair=lambda bgr, y: (bgr.max(-1) < 70) & (y < 105),
     ),
     'outboxer': dict(
-        src='outboxer.webp', box=(60, 0, 440, 1086), matte=dict(drop=[(385, 655, 440, 1000), (150, 1040, 262, 1086), (418, 1030, 440, 1086), (60, 0, 112, 70), (60, 1063, 440, 1086)]),
+        src='outboxer.webp', box=(60, 0, 440, 1086), matte=dict(drop=[(385, 655, 440, 1000), (150, 1040, 262, 1086), (418, 1030, 440, 1086), (60, 0, 112, 70), (60, 1063, 440, 1086)],
+                                                              carve=[(60, 0, 440, 478), (325, 493, 356, 630), (122, 520, 142, 630), (236, 588, 250, 612), (251, 609, 266, 627), (321, 612, 340, 638)]),
         height=1.98, top=22, sole=1054, pitch=3.0, cx=242,
         J=dict(hips=(242, 436), abd=(241, 372), chest=(241, 302), neck=(241, 172), head=(243, 136),
                upperL=(327, 191), foreL=(346, 352), handL=(370, 524), tipL=(368, 652),
@@ -58,11 +59,15 @@ CHARS = {
         zcap=dict(torso=0.118, head=0.135), nose=(243, 110, 7, 11, 0.02), nape=150,
         zbone=dict(hips=0.0, abd=-0.01, chest=-0.01, neck=0.01, head=0.025, clav=0.02, arm=0.01, leg=0.0),
         turn=dict(src='outboxer_turn.webp', side=(655, 60, 812, 820), back=(850, 60, 1135, 820), sole=806,
-                  arm=[(712, 215), (722, 330), (752, 425), (768, 515)], arm_r=[0.05, 0.04, 0.06],
+                  arm=[(737, 217), (733, 330), (757, 425), (773, 518)], arm_r=[0.075, 0.07, 0.1],
                   # (in the back view the arms hang against the body: their joints are read off it)
                   backJ=dict(upperL=(915, 225), foreL=(898, 335), handL=(888, 415), tipL=(892, 500),
                              upperR=(1078, 225), foreR=(1098, 335), handR=(1108, 415), tipR=(1105, 500)),
-                  back_rcap=dict(upper=25, fore=23, hand=34)), squash=0.75,
+                  back_rcap=dict(upper=25, fore=23, hand=34),
+                  # (the concept sheet's own back view: smaller, but the arms hang clear of the body as in the front view)
+                  back2=dict(src='outboxer.webp', box=(965, 0, 1200, 612), sole=596,
+                             J=dict(upperL=(1020, 128), foreL=(997, 235), handL=(995, 288), tipL=(999, 372),
+                                    upperR=(1160, 128), foreR=(1175, 235), handR=(1172, 288), tipR=(1170, 372)))), squash=0.75,
         face=(243, 104, 34, 44), head_soft=0.012, hair=lambda bgr, y: (bgr[..., 2] > 150) & (bgr[..., 1] > 120) & (bgr[..., 0] < 175) & (bgr[..., 1].astype(int) - bgr[..., 0] > 35) & (y < 150),
     ),
 }
@@ -144,6 +149,15 @@ def split(fg, J, P):
         G['foot' + s] = component(fg & side & (yy > P['collar']), (J['foot' + s][0], P['collar'] + 30))
         leg = strip(noarm, J['thigh' + s], J['shin' + s], -0.12, 1.0, cap['thigh'], free_below=P['hem']) | strip(noarm, J['shin' + s], J['foot' + s], -0.05, 1.3, cap['shin'], free_below=0)
         G['leg' + s] = component(leg & (yy <= P['collar'] + OV) & side, J['shin' + s])
+    # the trunks' ragged hem hangs lower than the row they are cut at: what of it is plainly cloth (no skin's colour) and
+    # hangs from that row is trunks still (left to the leg it stands out from the thigh as a shelf)
+    if P.get('lab') is not None:
+        lab = P['lab'].astype(int); cloth = (np.hypot(lab[..., 1] - 128, lab[..., 2] - 128) < 20) | (lab[..., 2] < 122)
+        cand = (G['legL'] | G['legR']) & cloth & (yy > P['hem'] - 2) & (yy <= P['hem'] + P['fringe'])
+        cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0
+        n_, lb = cv2.connectedComponents(cand.astype(np.uint8)); hang = np.unique(lb[int(P['hem']) - 1][cand[int(P['hem']) - 1]])
+        fringe = np.isin(lb, hang[hang > 0]) & (yy > P['hem']) & fg
+        for s in 'LR': G['leg' + s] = G['leg' + s] & ~fringe
     hx0, hx1 = P['head_x']
     G['head'] = component(fg & (yy < P['neck_cut']) & (xx > hx0) & (xx < hx1), (J['head'][0], J['head'][1] - 40))
     taken = G['head'] | G['armL'] | G['armR'] | G['footL'] | G['footR'] | ((G['legL'] | G['legR']) & (yy > P['hem']))
@@ -191,7 +205,8 @@ def build(name, debug=None, pitch=None):
     img = np.where((fg & ~inner)[..., None], img[ind[0], ind[1]], img)
 
     # ── groups ──
-    cuts = dict(cx=cx, neck_cut=C['neck_cut'] - y0, head_x=(C['head_x'][0] - x0, C['head_x'][1] - x0), hem=C['hem'] - y0, collar=C['collar'] - y0, waist=C['waist'] - y0, rcap=C['rcap'])
+    cuts = dict(cx=cx, neck_cut=C['neck_cut'] - y0, head_x=(C['head_x'][0] - x0, C['head_x'][1] - x0), hem=C['hem'] - y0, collar=C['collar'] - y0, waist=C['waist'] - y0, rcap=C['rcap'],
+                lab=cv2.cvtColor(img, cv2.COLOR_BGR2LAB), fringe=int(0.07 / S))
     G, names = split(fg, J, cuts); cap = C['rcap']
     base = {g: G[g].copy() for g in names}
     # trunks under a glove: carry the trunks' edge on down behind it
@@ -233,6 +248,7 @@ def build(name, debug=None, pitch=None):
         lab_ = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(float)
         chin_ = C['face'][1] + C['face'][3] - y0
         side.calibrate([(wy(r), turn.edge_look(lab_, fg, r, cols)) for r, cols in marks] + [(wy(chin_), 'chin')])
+        side.cover(wy(C['waist'] - y0) - C.get('band', 0.07), wy(C['hem'] - y0))     # (the waistband: about 7 cm on both)
         print('  side view rows of chin / waist / hem / collar:', side.marks[1][1:-1][::-1].tolist(), 'by height alone:', [round(side.sole - wy(r) / side.S) for r in [chin_] + [m[0] for m in marks]])
     flat_sole = (yy > sole + 2) if side is not None else np.zeros_like(fg)    # with a real profile the shoe keeps its depth down to a flat sole
     Z = {g: poisson_height(G[g], (joins[g] | flat_sole) if g.startswith('foot') else joins.get(g)) * C['rho'][g.rstrip('LR')] for g in names}
@@ -336,11 +352,14 @@ def build(name, debug=None, pitch=None):
         back = np.where(sk_t[..., None], np.clip(back * shade, 0, 255).astype(np.uint8), back)
 
     if sheetT is not None:
-        real, okb = turn.back_paint(sheetT, C['turn'], dict(img=img, fg=fg, base=base, names=names, J=J, top=top, sole=sole, cuts=cuts), split,
+        Tb = C['turn']; sheetB = sheetT
+        if 'back2' in Tb:                                                    # (a back view on another sheet, its arms clear of the body)
+            sheetB = cv2.imread(os.path.join(HERE, 'art', Tb['back2']['src'])); Tb = dict(back=Tb['back2']['box'], sole=Tb['back2']['sole'], backJ=Tb['back2'].get('J', {}), torso_spans=False)
+        real, okb = turn.back_paint(sheetB, Tb, dict(img=img, fg=fg, base=base, names=names, J=J, top=top, sole=sole, cuts=cuts), split,
                                     debug=f'{debug}/{name}_backfig.png' if debug else None)
         back = np.where(okb[..., None], real, back)
     # each kind of surface blurred within itself: the colour of what the sheet never showed (the sides)
-    sig = 0.012 / S
+    sig = 0.03 / S
     def smooth(im):
         out_ = im.copy()
         pale = (sat < 60) & (img.min(-1) > 150)
@@ -348,7 +367,7 @@ def build(name, debug=None, pitch=None):
             wide = rid in (REGION['shoe'], REGION['glove'])          # a shoe's or glove's side: one calm colour
             for sub in ((pale, ~pale) if rid == REGION['glove'] else (np.ones_like(fg),)):   # (cuffs apart from leather)
                 mk = fg & (region == rid) & sub
-                if mk.any(): out_[mk] = masked_blur(im, mk, sig * (4 if wide else 1))[mk]
+                if mk.any(): out_[mk] = masked_blur(im, mk, sig * (2 if wide else 1))[mk]
         return out_
     frontS = smooth(front); backS = smooth(back)
 
@@ -427,7 +446,7 @@ def build(name, debug=None, pitch=None):
             w[BI['clavL']] = clL; w[BI['clavR']] = clR; w[BI['abd']] = abdw
             # trunks: below the hip joints each side goes with its thigh
             hy = (J['thighL'][1] + J['thighR'][1]) / 2
-            a_leg = sstep(hy - 10, hy + 0.55 * (C['hem'] - y0 - hy), yy + 0.0 * xx) * 0.85
+            a_leg = sstep(hy - 0.03 / S, hy + 0.9 * (C['hem'] - y0 - hy), yy + 0.0 * xx) * 0.85     # (over the whole trunk leg: a short blend tears the cloth open when the thigh lifts)
             sL = sstep(-22, 22, xx - cx + 0.0 * yy)
             w[BI['thighL']] = hipsw * a_leg * sL; w[BI['thighR']] = hipsw * a_leg * (1 - sL); w[BI['hips']] = hipsw * (1 - a_leg)
         w = np.maximum(w, 0); w /= np.maximum(w.sum(0, keepdims=True), 1e-6)
@@ -447,6 +466,9 @@ def build(name, debug=None, pitch=None):
         base_g = g.rstrip('LR') if g not in ('head', 'torso') else g
         m = G[g][ipy, ipx]
         if not m.any(): continue
+        # a thigh runs on up inside the trunks so that the cut does not show, but only a hand's breadth is ever needed:
+        # the rest, turning with the thigh alone, comes out through the cloth when the knee lifts
+        emit = m & (py > C['hem'] - y0 - 0.06 / S) if base_g == 'leg' else m
         z = Z[g]; zs = cv2.GaussianBlur(z, (0, 0), 1.0)
         zx = np.gradient(zs, axis=1)[ipy, ipx]; zy = np.gradient(zs, axis=0)[ipy, ipx]
         zg = z[ipy, ipx]; own_here = (own[ipy, ipx] == gi); own_back = (ownB[ipy, ipx] == gi)
@@ -463,8 +485,18 @@ def build(name, debug=None, pitch=None):
             iy, ix = ind[0][ipy, ipx], ind[1][ipy, ipx]
         else: iy, ix = ipy, ipx
         fown = front[iy, ix]; bown = back[iy, ix]; rown = region[iy, ix]
-        fc = np.where(own_here[..., None], fcol, fown); bc = np.where(own_back[..., None], bcol, bown)
         fsm = frontS[iy, ix]; bsm = backS[iy, ix]
+        if g == 'torso':
+            # trunks behind a hanging glove: their ground colour (the nearest paint that shows is as likely a stripe's end
+            # or the cuff's edge, and would be drawn out over the whole hidden flank)
+            tr = py > C['waist'] - y0                                     # (below the waistband's top the torso group is trunks)
+            for own_, src_, near_, calm_ in ((own_here, front, fown, fsm), (own_back, back, bown, bsm)):
+                seen = src_[ipy, ipx][tr & own_ & m].astype(np.float32); hid = tr & ~own_ & m
+                if len(seen) > 60 and hid.any():
+                    _, lab_, cen = cv2.kmeans(seen, 3, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5), 4, cv2.KMEANS_PP_CENTERS)
+                    ground = cen[int(np.argmax(np.bincount(lab_.ravel(), minlength=3)))].astype(np.uint8)
+                    near_[hid] = ground; calm_[hid] = ground
+        fc = np.where(own_here[..., None], fcol, fown); bc = np.where(own_back[..., None], bcol, bown)
         rg = np.where(own_here, region[ipy, ipx], rown)
         isfoot = base_g == 'foot'
         Pfront = world(px, py, Zf[g][ipy, ipx], foot=isfoot); Pback = world(px, py, Zb[g][ipy, ipx])
@@ -480,13 +512,13 @@ def build(name, debug=None, pitch=None):
             # (blurrier the more it turns away from the sheet's view); elsewhere, a flat colour
             mode = np.where(own_here, 1, 0) if sgn > 0 else np.where(own_back, 2, 0)
             lod = np.clip(0.7 * np.log2(1.0 / np.maximum(np.abs(N[..., 2]), 0.03)), 0, 4)
-            sel = m
+            sel = emit
             out['pos'].append(P[sel]); out['nrm'].append(N[sel]); out['col'].append(cols[sel]); out['reg'].append(rg[sel])
             out['bw'].append(wm_[:, sel].T); out['aux'].append(np.stack([mode[sel], lod[sel], (np.abs(N[..., 2]) < 0.5)[sel], np.full(int(sel.sum()), gi)], -1))
             # walls: where neighbouring samples are far apart in depth, fill the gap
             for dy, dx in ((0, 1), (1, 0)):
                 a = (slice(0, m.shape[0] - dy), slice(0, m.shape[1] - dx)); b = (slice(dy, None), slice(dx, None))
-                both = m[a] & m[b]
+                both = emit[a] & emit[b]
                 Pa, Pb = P[a][both], P[b][both]; dist = np.linalg.norm(Pb - Pa, axis=-1)
                 nfill = np.clip(np.round(dist / (qw * 1.15)).astype(int) - 1, 0, 40)
                 for kf in range(1, int(nfill.max()) + 1 if len(nfill) else 0):
@@ -506,7 +538,7 @@ def build(name, debug=None, pitch=None):
                     out['aux'].append(fl_)
         # rim: join the two shells where the mask ends
         er = cv2.erode(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-        rim = m & ~er
+        rim = m & ~er & emit
         if g in joins: rim &= ~(cv2.dilate(joins[g].astype(np.uint8), np.ones((2 * gs + 3, 2 * gs + 3), np.uint8)) > 0)[ipy, ipx]   # open ends stay open
         if rim.any():
             Pf = Pfront[rim]; Pb_ = Pback[rim]

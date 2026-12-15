@@ -1,10 +1,11 @@
 """Foreground matte for a figure painted on plain paper.
 Background = paper-coloured pixels connected to the image border (so the white of a sock or a
 shoe, enclosed by the figure, stays), refined with GrabCut; `keep`/`drop` rectangles fix the
-places where white kit touches the paper or where the sheet has notes and cast shadows."""
+places where white kit touches the paper or where the sheet has notes and cast shadows; `carve`
+rectangles, the stretches of the outline whose nicks hold paper that was taken for the figure."""
 import numpy as np, cv2
 
-def matte(bgr, box, tol=4.5, drop=(), keep=(), grab=True, hole=3.0, close=()):
+def matte(bgr, box, tol=4.5, drop=(), keep=(), grab=True, hole=3.0, close=(), carve=()):
     x0, y0, x1, y1 = box
     im = bgr[y0:y1, x0:x1]
     lab = cv2.cvtColor(im, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -54,6 +55,18 @@ def matte(bgr, box, tol=4.5, drop=(), keep=(), grab=True, hole=3.0, close=()):
         ff = cv2.copyMakeBorder(r2, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
         cv2.floodFill(ff, None, (0, 0), 2)
         r[...] = np.maximum(r, (ff[1:-1, 1:-1] != 2).astype(np.uint8))
+    # paper in a narrow nick of the outline (between the trunks' legs, in an armpit, between a forearm and the hip)
+    # that the cut smoothed over: inside the given rectangles, a patch of the paper's own colour that lies on the
+    # outline is paper (white kit is told from paper by where it is: the rectangles keep clear of it)
+    if carve:
+        near = cv2.dilate((fg == 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        n, lb, st, cen = cv2.connectedComponentsWithStats(((d < tol) & (fg > 0)).astype(np.uint8))
+        for i in range(1, n):
+            if st[i, 4] < 12: continue
+            px, py = cen[i][0] + x0, cen[i][1] + y0
+            if not any(a <= px < c and b <= py < e for (a, b, c, e) in carve): continue
+            mk = lb == i
+            if (mk & near).any() and d[mk].mean() < 4.0: fg[mk] = 0
     # one figure: the largest piece
     n, lb, st, _ = cv2.connectedComponentsWithStats(fg)
     if n > 2: fg = (lb == 1 + int(np.argmax(st[1:, 4]))).astype(np.uint8)

@@ -23,6 +23,11 @@ def figure(sheet, box, sole, flip=False, rim=2):
     n, lb, st, _ = cv2.connectedComponentsWithStats(fg.astype(np.uint8))
     if n > 2: fg = lb == (1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])))
     inner = cv2.erode(fg.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * rim + 1, 2 * rim + 1))) > 0
+    # (paper showing in a nick of the outline, under a hem say, is not paint either: left in, it runs on over whatever
+    # of the model lies outside this drawing's outline)
+    paper = np.median(lab[~cv2.dilate(fg.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)], axis=0)
+    halo = (np.linalg.norm(lab - paper, axis=-1) < 16) & (ndi.distance_transform_edt(fg) <= rim + 2)
+    if (inner & ~halo).sum() > 0.5 * inner.sum(): inner &= ~halo
     _, ind = ndi.distance_transform_edt(~inner, return_indices=True)
     img = np.where((fg & ~inner)[..., None], img[ind[0], ind[1]], img)
     if flip: img, fg = img[:, ::-1].copy(), fg[:, ::-1].copy()
@@ -200,7 +205,7 @@ def back_paint(sheet, T, front, split, debug=None):
         cap = int(max(W, fgB.shape[1]))
         calm = 0.022 if g in ('torso', 'head') else 0.008                    # (the trunk's edge against an arm is not an outline: follow it loosely)
         ca, cb_ = [2 * int(calm * h_ / 2) + 3 for h_ in (A['sole'] - A['top'], soleB - topB)]
-        if g == 'torso' and 'backJ' in T: ys, xs, q = carry_spans(A['base'][g], spans(A['base'][g], A['J'], cA['waist']), spans(GB[g], JB, cB['waist']))
+        if g == 'torso' and T.get('torso_spans', 'backJ' in T): ys, xs, q = carry_spans(A['base'][g], spans(A['base'][g], A['J'], cA['waist']), spans(GB[g], JB, cB['waist']))
         else: ys, xs, q = carry(A['base'][g], tables(A['base'][g], linesA[g], cap, ca), tables(GB[g], linesB[g], cap, cb_))
         mx[ys, xs] = q[:, 0]; my[ys, xs] = q[:, 1]
     _, ind = ndi.distance_transform_edt(~fgB, return_indices=True)
@@ -241,10 +246,7 @@ class Side:
         for (a, b), r in zip(zip(self.poly[:-1], self.poly[1:]), arm_r):
             cv2.line(am, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), 1, int(2 * r / self.S))
         self.arm = (am > 0) & self.fg
-        # the body as it would be without the arm in front of it: its paint carried on under the arm
-        _, ind = ndi.distance_transform_edt(self.arm | ~self.fg, return_indices=True, sampling=(3.0, 1.0))
-        self.body = np.where(self.arm[..., None], self.img[ind[0], ind[1]], self.img)
-        self.sheet = np.hstack([self.img, self.body]); self.W = W                 # (left: as drawn, for the arm; right: the body alone)
+        self.W = W
         xmin = np.zeros(H); xmax = np.zeros(H); okF = np.zeros(H, bool); okB = np.zeros(H, bool)
         for r in range(H):
             xs = np.nonzero(self.fg[r])[0]
@@ -254,6 +256,7 @@ class Side:
         rr = np.arange(H)
         fill = lambda v, ok: ndi.gaussian_filter1d(np.interp(rr, rr[ok], v[ok]), 1.5) if ok.sum() > 2 else v
         self.xmin, self.xmax = fill(xmin, okB), fill(xmax, okF); self.top = top
+        self.debug = debug
         if debug:
             vis = np.where(self.fg[..., None], self.img, 255).astype(np.uint8); vis[self.arm] = (vis[self.arm] * 0.5 + np.array([255, 0, 255]) * 0.5).astype(np.uint8)
             cv2.line(vis, (int(self.xr), 0), (int(self.xr), H), (0, 200, 0), 1)
@@ -276,6 +279,41 @@ class Side:
             else: ys.append(Y); rs.append(float(snap_like(lab, ok, r0, [(0, W)], 0.05 * (self.sole - self.top), look)))
         ys.append((self.sole - self.top) * self.S); rs.append(float(self.top))
         self.marks = (np.array(ys), np.array(rs))
+
+    def cover(self, Ytop, Ybot):
+        """The body as it would be without the arm in front of it (the right half of `sheet`; the left is as drawn, for the arm).
+        Skin and the waistband: row by row, the middle colour of what shows of the body at that height, so a band carries on
+        under the arm. The trunks between heights Ytop and Ybot (metres; under the waistband, down to the hem): their own
+        ground colour, since a stripe that happens to show beside the arm does not run on across what is hidden.
+        The paint is taken a little way clear of the arm (right beside it is still forearm, cuff or glove), and what no
+        drawing shows comes out plain rather than streaked."""
+        H, W = self.fg.shape
+        clear = max(3, int(0.03 / self.S)); wide = cv2.dilate(self.arm.astype(np.uint8), np.ones((1, 2 * clear + 1), np.uint8)) > 0
+        hid = wide | ~self.fg; fill = self.img.astype(np.float32).copy()
+        r0, r1 = int(round(float(self.row(Ytop)))), int(round(float(self.row(Ybot))))
+        ground = None; zone = np.zeros((H, W), bool); zone[r0:r1] = True; px = self.img[zone & ~hid].astype(np.float32)
+        if len(px) >= 60:
+            _, lab_, cen = cv2.kmeans(px, 3, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5), 4, cv2.KMEANS_PP_CENTERS)
+            big = int(np.argmax(np.bincount(lab_.ravel(), minlength=3))); ground = cen[big]
+        todo = []; span = max(2, int(0.012 / self.S))
+        for r in range(H):
+            xs = np.nonzero(self.arm[r])[0]
+            if not len(xs): continue
+            seen = self.img[max(0, r - span):r + span + 1][~hid[max(0, r - span):r + span + 1]].astype(np.float32)
+            if ground is not None and r0 <= r < r1:
+                if len(seen): seen = seen[np.linalg.norm(seen - ground, axis=1) < 45]
+                fill[r, xs] = np.median(seen, axis=0) if len(seen) >= 12 else ground; continue
+            if len(seen) < 12: todo.append((r, xs)); continue
+            fill[r, xs] = np.median(seen, axis=0)
+        if todo:                                                           # a row the arm covers from edge to edge: the paint of the nearest row that has some
+            done = self.arm.copy()
+            for r, run in todo: done[r, run] = False
+            known = ~self.arm | done; _, ind = ndi.distance_transform_edt(~known, return_indices=True)
+            for r, run in todo: fill[r, run] = fill[ind[0][r, run], ind[1][r, run]]
+        m = self.arm.astype(np.float32); calm = cv2.GaussianBlur(fill * m[..., None], (0, 0), 1.5) / np.maximum(cv2.GaussianBlur(m, (0, 0), 1.5), 1e-3)[..., None]
+        self.body = np.where(self.arm[..., None], np.clip(calm, 0, 255).astype(np.uint8), self.img)
+        self.sheet = np.hstack([self.img, self.body])
+        if getattr(self, 'debug', None): cv2.imwrite(self.debug.replace('.png', '_body.png'), self.sheet)
 
     def row(self, Y):
         if getattr(self, 'marks', None) is None: return np.clip(self.sole - np.asarray(Y, float) / self.S, self.top, self.sole)

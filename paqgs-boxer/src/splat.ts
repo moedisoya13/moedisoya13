@@ -167,7 +167,10 @@ void main() {
     col = mix(vCol, tex, 1.0 - steep * (1.0 - smoothstep(0.55, 0.85, vSeen.x)));
   }
   // from the flank, the side view's painting: surfaces that face the flank take it early, the rest only side-on
-  float fl = smoothstep(mix(0.75, 0.3, steep), mix(0.95, 0.65, steep), vSeen.y) * step(0.5, vFlank.z);
+  // the side view's paint: for what faced the flank; a surface that faced the sheet's view keeps its own paint until it
+  // is seen all but edge-on (down the flank's view such a surface is one line of the side drawing, drawn out in streaks)
+  float turned = smoothstep(0.15, 0.7, vPaint.x > 0.5 ? vPaint.y : 4.0);
+  float fl = smoothstep(mix(0.96, mix(0.75, 0.3, steep), turned), mix(1.0, mix(0.95, 0.65, steep), turned), vSeen.y) * step(0.5, vFlank.z);
   if (fl > 0.0) col = mix(col, texture(uFlank, vFlank.xy).rgb, fl);
   if (uRecolor > 0.0) {
     if (skinW > 0.0) {
