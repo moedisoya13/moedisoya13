@@ -8,7 +8,7 @@ from scipy.optimize import least_squares
 from scipy.interpolate import RBFInterpolator
 from figure import *
 from grid import head_cam
-from paper import fgmask
+from paper import fgmask, crisp
 import landmarks as lmk
 ART = os.path.join(HERE, '..', 'art') + os.sep
 
@@ -87,13 +87,20 @@ class View:
             w, h = int(hi[0] - lo[0]) * up, int(hi[1] - lo[1]) * up
             def project(_, X): P_, D_ = c.cam.project(X); return (P_ - lo) * up, D_
         self.zb = raster(V, F, _C())[0]
-    def sample(self, X, N, eps=0.005):
-        """Colour of the drawing at surface points X (normals N), and how much to trust it there."""
+        self.hi, self.k = None, 1
+    def crispen(self, boxes, k=4):
+        """Sample the drawing from `k` times its size, its ink and whites crisp inside `boxes` (sheet pixels, x0 y0 x1 y1)."""
+        self.hi, self.k = crisp(self.img, boxes, k), k
+    def sample(self, X, N, eps=0.005, see=None):
+        """Colour of the drawing at surface points X (normals N), and how much to trust it there. `see` (0..1 per point):
+        taken as seen whatever lies in front of it."""
         P, D = self.cam.project(X); q = (P - self.lo) * self.up
         ui = np.clip(q[:, 0].astype(int), 0, self.zb.shape[1] - 1); vi = np.clip(q[:, 1].astype(int), 0, self.zb.shape[0] - 1)
         vis = (D <= self.zb[vi, ui] + eps).astype(np.float32)
+        if see is not None: vis = np.maximum(vis, see)
         S = (P + self.warp(P)).astype(np.float32)
-        col = sample_at(self.img, S[:, 0], S[:, 1]).astype(np.float32)
+        if self.hi is None: col = sample_at(self.img, S[:, 0], S[:, 1]).astype(np.float32)
+        else: col = sample_at(self.hi, (S[:, 0] + 0.5) * self.k - 0.5, (S[:, 1] + 0.5) * self.k - 0.5).astype(np.float32)
         inside = sample_at(self.fg, S[:, 0], S[:, 1], cv2.BORDER_CONSTANT, 0)
         face = np.clip(N @ self.cam.dir(), 0, 1)
         return col, vis * inside, face, S

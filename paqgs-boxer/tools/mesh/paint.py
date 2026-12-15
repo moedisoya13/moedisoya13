@@ -23,6 +23,7 @@ def build(name):
     views = []
     for k, fl, y, ramp in SETUP[name]:
         v = View(name, k, V, Fn, P3, flip=fl, yaw0=y, lean=(k in LEVEL.get(name, ())) or None); v.ramp = ramp; views.append(v)
+        if k in EYES.get(name, {}).get('crisp', ()): v.crispen(eye_boxes(name, v.key, v.img.shape[1], fl))
         print(f'  {v.key:7s} turn (yaw pitch roll) {np.round(np.rad2deg(v.cam.p[:3]), 1)} landmarks {len(v.ks)} miss rms {np.sqrt((v.err ** 2).sum(1).mean()):.1f} px')
     return dict(name=name, V=V, F=F, UV=UV, tex=tex, N=N, P3=P3, views=views, chin=chin)
 
@@ -52,12 +53,41 @@ def jawline(M, X):
     slope = np.mean([(P[k][2] - c[2]) / max(abs(P[k][0] - c[0]), 1e-3) for k in ks])
     return c[2] + slope * np.abs(X[:, 0] - c[0])
 
+# eyes: the drawings whose eyes are sampled crisp (`crisp`, from four times their size), and the drawing that paints
+# the whole eye (`see`): within `r` times the eyes' spacing of each eye it paints what the brow hides from it too (the
+# fold under the brow, which it draws as the black of the lid; the three-quarter and side drawings painted it as grey
+# steps) and surfaces turned as far as 'ramp' from it
+EYES = dict(infighter=dict(crisp=('front', 'q34', 'side'), see='front', r=0.42, ramp=(0.1, 0.3)))
+
+def eye_boxes(name, key, img_w, flip):
+    """Boxes (sheet pixels) round a drawing's eyes and brows, from its landmarks."""
+    lm = dict(lmk.ART[name][key.rstrip('~')]['lm'])
+    if flip: lm = mirrored(lm, img_w)
+    mouth = [np.array(lm[k], float) for k in ('mouth', 'mouthR', 'mouthL', 'lipsS_R', 'lipsS_L') if k in lm]
+    out = []
+    for k in ('eyeR', 'eyeL'):
+        if k not in lm or not mouth: continue
+        e = np.array(lm[k], float); s = min(np.linalg.norm(e - m) for m in mouth)
+        out.append((e[0] - 0.45 * s, e[1] - 0.35 * s, e[0] + 0.45 * s, e[1] + 0.3 * s))
+    return out
+
+def eye_zone(M, X):
+    """0..1: how far a point is inside the zone round either eye (a ball reaching up to the brow)."""
+    E = EYES.get(M['name']); P = M['P3']
+    if not E or 'eyeR' not in P: return np.zeros(len(X), np.float32)
+    d = np.linalg.norm(P['eyeL'] - P['eyeR']); r = E['r'] * d; t = np.zeros(len(X), np.float32)
+    for k in ('eyeR', 'eyeL'):
+        c = P[k] + [0, 0, 0.15 * d]; t = np.maximum(t, sstep(r, 0.7 * r, np.linalg.norm(X - c, axis=1)))
+    return t
+
 def layers(M, X, N, base=None):
     zf = sstep(M['chin'] - 0.07, M['chin'] - 0.03, X[:, 2])                    # (the drawings paint the head and the neck; below, the mesh)
     if base is not None: zf = zf * (1 - hairmask(M, X, base))
-    out = []
+    out = []; E = EYES.get(M['name'], {}); ez = eye_zone(M, X) if E else None
     for v in M['views']:
-        col, ok, face, _ = v.sample(X, N); a = sstep(*v.ramp, face)
+        see = ez if E and v.key == E.get('see') else None
+        col, ok, face, _ = v.sample(X, N, see=see); a = sstep(*v.ramp, face)
+        if see is not None: a = (1 - see) * a + see * sstep(*E['ramp'], face)
         fr = FACE_RAMP.get(M['name'], {}).get(v.key)
         if fr: t = sstep(-0.006, 0.006, X[:, 2] - jawline(M, X)); a = (1 - t) * a + t * sstep(*fr, face)
         out.append((v.key, col, ok * a * zf))
