@@ -16,6 +16,8 @@ MESH = dict(infighter=dict(
     crownS_R=(90, 330, 65), backS_R=(90, 45, 420),
     # the jaw's lower edge (the outline of the face over the neck, seen from the front), two points a side
     jaw1_R=(0, 230, 559), jaw2_R=(0, 262, 588), jaw1_L=(0, 370, 563), jaw2_L=(0, 342, 589),
+    # from behind: the ears, the hair's lower edge on the middle line, the neck's outline a little below
+    earB_L=(180, 170, 445), earB_R=(180, 455, 455), napeB=(180, 330, 455), neckB_L=(180, 217, 569), neckB_R=(180, 436, 569),
 ))
 ART = dict(infighter=dict(
     front=dict(src='infighter.webp', lm=dict(
@@ -40,5 +42,6 @@ ART = dict(infighter=dict(
                                                    earR=(737.5, 125), crownS_R=(756.7, 65.8), backS_R=(692.5, 127))),
         q34=dict(src='outboxer_turn.webp', lm=dict(eyeR=(493.3, 134.2), eyeL=(512.5, 136.7), nose=(504.2, 149.2), mouth=(500, 155), chin=(499.2, 164.2),
                                                    jaw1_R=(481.4, 151.4), jaw2_R=(491.7, 161.7))),
+        back=dict(src='outboxer_turn.webp', lm=dict(earB_L=(974, 132), earB_R=(1032.5, 132), napeB=(1005, 131.25), neckB_L=(984, 152), neckB_R=(1023, 152))),
     ),
 )

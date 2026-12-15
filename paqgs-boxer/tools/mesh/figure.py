@@ -25,7 +25,7 @@ def figure(name, i=None, turn=None):
     F, UV = F[keep], UV[keep]; used = np.unique(F); remap = -np.ones(n, int); remap[used] = np.arange(len(used)); F = remap[F]; V = V[used]
     s = HEIGHT[name] / np.ptp(V[:, 2]); V = (V - [np.median(V[:, 0]), np.median(V[:, 1]), V[:, 2].min()]) * s
     tex = cv2.imread(os.path.join(SRC, name, 'basecolor.jpg'))
-    F, UV, _ = fill_holes(V, F, UV)
+    V, F, UV, _ = fill_holes(V, F, UV)
     UV = mend_uvs(V, F, UV, tex.shape)
     if turn is None: turn = FIG[name][1] if i in (None, FIG[name][0]) else 0.0
     if turn: V = V @ rot(np.deg2rad(turn)).T
@@ -88,9 +88,12 @@ def shade(N, cam, key=(0.35, -0.75, 0.55)):
     k = cam.R.T @ (np.asarray(key, float) / np.linalg.norm(key)); l = np.clip(N @ k, 0, 1)
     return 0.3 + 0.7 * l
 
-def fill_holes(V, F, UV, most=8):
-    """Close the small holes (boundary loops of at most `most` edges) with fans, wound as their neighbours.
-    A new corner takes the UV the vertex has in a triangle beside it."""
+def fill_holes(V, F, UV, most=8, big=40):
+    """Close the holes (boundary loops) with fans, wound as their neighbours: the small ones (at most `most` edges) from
+    a corner, where a new corner takes the UV the vertex has in a triangle beside it; the larger ones (at most `big`)
+    from a new point at the loop's middle, each new triangle one flat colour (the texture at its loop vertex: the loop
+    may run over several of the atlas's islands). Through the larger holes on the back of the neck and the shoulders
+    the inside of the front of the neck showed, as dark shards, from behind."""
     he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = lambda a, b: a.astype(np.int64) * len(V) + b
     have = set(key(he[:, 0], he[:, 1]).tolist())
     bnd = [(a, b) for a, b in he.tolist() if key(np.int64(b), np.int64(a)) not in have]       # a->b with nobody on b->a
@@ -99,20 +102,26 @@ def fill_holes(V, F, UV, most=8):
     uvof = {}
     for t in range(len(F)):
         for k in range(3): uvof.setdefault(int(F[t, k]), UV[t, k])
-    seen = set(); newF = []; newUV = []; sizes = []
+    seen = set(); newF = []; newUV = []; newV = []; sizes = []
     for a, b in bnd:
         if (b, a) in seen: continue
         loop = [b]; cur = a; ok = True
         while cur != b:
-            if len(loop) > most or len(nxt.get(cur, [])) != 1: ok = False; break
+            if len(loop) > big or len(nxt.get(cur, [])) != 1: ok = False; break
             loop.append(cur); cur = nxt[cur][0]
         for i in range(len(loop)): seen.add((loop[i], loop[(i + 1) % len(loop)]))
         if not ok or len(loop) < 3: continue
         sizes.append(len(loop))
-        for i in range(1, len(loop) - 1):
-            tri = [loop[0], loop[i], loop[i + 1]]; newF.append(tri); newUV.append([uvof[v] for v in tri])
+        if len(loop) <= most:
+            for i in range(1, len(loop) - 1):
+                tri = [loop[0], loop[i], loop[i + 1]]; newF.append(tri); newUV.append([uvof[v] for v in tri])
+        else:
+            c = len(V) + len(newV); newV.append(V[loop].mean(0))
+            for i in range(len(loop)):
+                tri = [c, loop[i], loop[(i + 1) % len(loop)]]; newF.append(tri); newUV.append([uvof[loop[i]]] * 3)
+    if newV: V = np.vstack([V, np.array(newV)])
     if newF: F = np.vstack([F, np.array(newF)]); UV = np.concatenate([UV, np.array(newUV)])
-    return F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
+    return V, F, UV, np.bincount(sizes) if sizes else np.zeros(1, int)
 
 def mend_uvs(V, F, UV, shape, most=6.0):
     """Triangles whose texture is stretched over `most` times the median (texels per metre along their most stretched

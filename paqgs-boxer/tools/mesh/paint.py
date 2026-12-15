@@ -9,7 +9,7 @@ from project import *
 SETUP = dict(infighter=[('front', False, 0, (0.45, 0.7)), ('side', False, 90, (0.25, 0.5)), ('side', True, -90, (0.25, 0.5)),
                         ('back', False, 180, (0.25, 0.5)), ('q34', False, 25, (0.6, 0.8)), ('q34', True, -25, (0.6, 0.8))],
              outboxer=[('front', False, 0, (0.45, 0.7)), ('side', False, 90, (0.25, 0.5)), ('side', True, -90, (0.25, 0.5)),
-                       ('q34', False, 25, (0.6, 0.8)), ('q34', True, -25, (0.6, 0.8))])
+                       ('back', False, 180, (0.25, 0.5)), ('q34', False, 25, (0.6, 0.8)), ('q34', True, -25, (0.6, 0.8))])
 
 def sstep(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
@@ -31,10 +31,11 @@ def build(name):
 MESH_HAIR = dict(outboxer=True)
 
 def hairmask(M, X, base):
-    """How much a point is hair, by the mesh's own colour (pale and little saturated), outside the face itself."""
+    """How much a point is hair, by the mesh's own colour (pale and little saturated, or gold: hue 12 and over where the
+    skin's is 7 to 10, which takes in the curls' shaded undersides too), outside the face itself."""
     if not MESH_HAIR.get(M['name']): return np.zeros(len(X), np.float32)
     hsv = cv2.cvtColor(np.clip(base, 0, 255).astype(np.uint8)[None], cv2.COLOR_BGR2HSV)[0].astype(np.float32)
-    pale = sstep(0.62, 0.5, hsv[:, 1] / 255) * sstep(0.55, 0.7, hsv[:, 2] / 255)
+    pale = np.maximum(sstep(0.62, 0.5, hsv[:, 1] / 255) * sstep(0.55, 0.7, hsv[:, 2] / 255), sstep(10.5, 12.0, hsv[:, 0]))
     P = M['P3']; mid = (P['eyeR'] + P['eyeL']) / 2; half = np.linalg.norm(P['eyeL'] - P['eyeR'])
     face = (np.abs(X[:, 0] - mid[0]) < 0.9 * half) & (X[:, 2] < mid[2] + 0.012) & (X[:, 2] > P['chin'][2] - 0.02) & (X[:, 1] < mid[1] + 0.03)
     return pale * ~face * (1 - eye_zone(M, X))                                # (the mesh's own whites are pale too)
