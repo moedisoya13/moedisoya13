@@ -1,0 +1,386 @@
+"""A fighter built from a single T-pose mesh (tools/art/<name>.glb: one closed surface, its own paint, no skeleton):
+the mesh in metres, the joints found on it, the fists closed, skin weights over the deform bones, and what the other
+tools ask of a model (splats.py, mass, the QC).
+  python3 -I tools/mesh/model.py <name> [out]  ->  <out>/model_<name>.jpg (joints, weights, poses), prints what it found
+Coordinates are the figure's (x his left, y back, z up, metres), as rig.py's. What is particular to a fighter (his
+height, and any joint level read by eye instead of found) is in tools/characters/<name>.json."""
+import os, sys, json
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import numpy as np, cv2, scipy.sparse as sp
+from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.linalg import splu
+import glb, rig
+from figure import vnormals, raster, surface, texcol, Cam, shade
+
+ART = os.path.join(HERE, '..', 'art'); CARDS = os.path.join(HERE, '..', 'characters')
+sstep = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+
+def card(name):
+    p = os.path.join(CARDS, name + '.json'); return json.load(open(p)) if os.path.exists(p) else None
+
+def load(name):
+    """The source in the figure's axes and metres (the feet on the floor, the card's height), its corners welded where
+    the UV seams split them (the surface is then one closed sheet), the UVs kept per triangle corner."""
+    C = card(name); G = glb.load(os.path.join(ART, C['source'])); s = C['height'] / (G['V'][:, 1].max() - G['V'][:, 1].min())
+    V = np.stack([G['V'][:, 0], -G['V'][:, 2], G['V'][:, 1] - G['V'][:, 1].min()], 1) * s
+    _, first, inv = np.unique(np.round(V * 1e6).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
+    UV = np.stack([G['UV'][:, 0], 1 - G['UV'][:, 1]], 1)[G['F']]                 # (v from the bottom, as figure.texcol reads it)
+    return dict(name=name, card=C, V=V[first], F=inv[G['F']], UV=UV, tex=G['img']['basecolor'], nrm=G['img'].get('normal'), rm=G['img'].get('rm'), scale=s, holds=G['holds'])
+
+# ── the joints, found on the surface ─────────────────────────────────────────────────────────────────────────────────
+def outlines(V, F, z):
+    """The outlines at height z: (centroid, perimeter, the points)."""
+    return [((m * l[:, None]).sum(0) / l.sum(), float(l.sum()), m) for m, l in rig.section(V, F, z)]
+
+def arm_at(V, F, x, sg=1):
+    """The arm's outline square to its length at x (T-pose: the highest outline there that is more than a loose loop;
+    past the knuckles, the highest finger): centroid (x, y, z), perimeter, points (x, y, z), and how many outlines
+    there are at its height (the fingers, where they have parted)."""
+    o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x)
+    if not o: return None
+    big = [q for q in o if q[1] > 0.15] or o; c, p, m = max(big, key=lambda q: q[0][1])
+    return np.array([sg * c[2], c[0], c[1]]), p, np.stack([sg * m[:, 2], m[:, 0], m[:, 1]], 1), sum(1 for q in o if abs(q[0][1] - c[1]) < 0.1 and q[1] > 0.04)
+
+def levels(V, F, C):
+    """Where the joints are along the limbs and up the trunk (m), each the narrowest place in its stretch of the body
+    (the card's `levels` instead where given). k: the fighter's size against a man of 1.80 m."""
+    H = V[:, 2].max(); X = V[:, 0].max(); k = H / 1.8; L = {}
+    xs = np.arange(0.30 * X, 0.80 * X, 0.005); pa = np.array([arm_at(V, F, x)[1] for x in xs])
+    pick = lambda lo, hi: float(xs[(xs >= lo * X) & (xs <= hi * X)][np.argmin(pa[(xs >= lo * X) & (xs <= hi * X)])])
+    L['elbow'] = pick(0.36, 0.54)
+    # the armpit: coming in from the elbow, where the arm's outline has grown by a quarter over the upper arm's
+    up = float(np.median(pa[(xs > L['elbow'] * 0.62) & (xs < L['elbow'] * 0.85)])); x = L['elbow'] * 0.8
+    while x > 0.05 and arm_at(V, F, x)[1] < 1.25 * up: x -= 0.005
+    L['armpit'] = x; L['shx'] = x + 0.005 * k
+    c = arm_at(V, F, (L['shx'] + L['elbow']) / 2)[0]; L['shoulder'] = float(c[2])
+    # the hand: the knuckles a little inside where the fingers part (three outlines or more at the hand's height)
+    x = 0.8 * X; parted = None
+    while x < X - 0.01:
+        a = arm_at(V, F, x)
+        if a and a[3] >= 3 and parted is None: parted = x
+        x += 0.005
+    # (a glove can hold the fingers together past the knuckles: then a hand's length from the tip, 4.7 % of his height)
+    L['parted'] = parted if parted is not None else X; L['knuckle'] = min(L['parted'] - 0.022 * k, X - 0.047 * H)
+    L['wrist'] = pick((L['knuckle'] - 0.17 * k) / X, (L['knuckle'] - 0.09 * k) / X)
+    # the legs: the knee the narrowest between the calf and the thigh
+    leg = lambda z: min((o for o in outlines(V, F, z) if o[0][0] > 0.02), key=lambda o: abs(o[0][0] - 0.15 * k), default=None)
+    zs = np.arange(0.24 * H, 0.40 * H, 0.005); pl = np.array([leg(z)[1] for z in zs]); L['knee'] = float(zs[(zs >= 0.27 * H) & (zs <= 0.37 * H)][np.argmin(pl[(zs >= 0.27 * H) & (zs <= 0.37 * H)])])
+    L['ankle'] = 0.06 * H
+    # the trunk: the legs meet at the crotch; the waist is the narrowest above it
+    z = 0.42 * H
+    while z < 0.7 * H:
+        o = outlines(V, F, z)
+        if any(abs(q[0][0]) < 0.03 and np.ptp(q[2][:, 0]) > 0.2 * k for q in o) and not any(q[0][0] > 0.05 and q[1] > 0.3 for q in o): break
+        z += 0.005
+    L['crotch'] = z
+    mid = lambda z: max((o for o in outlines(V, F, z) if abs(o[0][0]) < 0.08), key=lambda o: o[1], default=None)
+    zs = np.arange(L['crotch'] + 0.08, L['shoulder'] - 0.15 * k, 0.005); L['abd'] = float(zs[np.argmin([mid(z)[1] for z in zs])])
+    L['hip'] = L['abd'] - 0.55 * (L['abd'] - L['crotch']); L['hips'] = L['hip'] + 0.04 * k; L['hipx'] = 0.1 * k
+    L['chest'] = L['abd'] + 0.6 * (L['shoulder'] - L['abd']); L['spine2'] = (L['abd'] + L['chest']) / 2
+    # the neck: the narrowest above the shoulders; its joint where the trapezius has come down to 2.6 times that
+    zs = np.arange(L['shoulder'] + 0.04 * k, L['shoulder'] + 0.22 * k, 0.005); wd = np.array([np.ptp(m[2][:, 0]) if m else np.inf for m in map(mid, zs)]); i = int(np.argmin(wd))
+    L['neckmin'] = float(zs[i]); L['neck'] = float(zs[np.argmax(wd < 2.6 * wd[i])]) - 0.01; L['chin'] = L['neckmin'] + 0.01 * k; L['head'] = L['chin'] + 0.035 * k
+    L.update(C.get('levels', {})); return {a: round(float(b), 4) for a, b in L.items()}
+
+# ── the skeleton: the 22 joints (and root) every fighter shares, and the deform bones particular to the skin ───────────
+# Deform bones are not animated: each follows a control bone by a rule (src/skeleton.ts does the same at runtime).
+#   twist  the limb's own turn about its length shared along it (t: 0 at the joint that leads the limb, 1 the whole):
+#          the upper arm, the forearm and the thigh are each three bones from joint to joint (t0, t1, and the bone itself)
+#   curl   a finger bone turned by a fixed angle toward the palm (the fist)
+TWIST = {'t0': 0.0, 't1': 0.5}
+FIST = dict(fing=np.deg2rad(88), fing2=np.deg2rad(95), thumb=np.deg2rad(55), thumb_in=np.deg2rad(35))
+
+def deform_bones():
+    D = []
+    for sd in 'LR':
+        for b in ('upper', 'fore', 'thigh'):
+            for key, t in TWIST.items(): D.append(dict(name=f'{b}{sd}.{key}', parent=rig.PARENT[b + sd], of=b + sd, rule='twist', t=t))
+        D += [dict(name='fing' + sd, parent='hand' + sd, of='hand' + sd, rule='curl', key='fing'), dict(name='fing2' + sd, parent='fing' + sd, of='hand' + sd, rule='curl', key='fing2'),
+              dict(name='thumb' + sd, parent='hand' + sd, of='hand' + sd, rule='curl', key='thumb')]
+    return D
+DEFORM = deform_bones(); ALL = rig.BONES + [d['name'] for d in DEFORM]; DEF = {d['name']: d for d in DEFORM}
+PARENT = dict(rig.PARENT, **{d['name']: d['parent'] for d in DEFORM})
+
+def hand_parts(V, F, L, sg):
+    """The hand's points (figure axes) as the fingers and thumb lie in the T-pose: the knuckles' middle, the fingers'
+    middle joints and tips, the thumb's root and tip."""
+    X = sg * V[:, 0]; tipx = X.max(); kn, k = L['knuckle'], V[:, 2].max() / 1.8
+    def fingers(x):
+        o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x)
+        o = [q for q in o if abs(q[0][1] - L['shoulder']) < 0.12 and q[1] > 0.02]
+        if not o: return None
+        hi = max(q[0][1] for q in o); fs = [q for q in o if q[0][1] > hi - 0.03]        # (the thumb hangs lower)
+        P = np.concatenate([q[2] for q in fs]); c = P.mean(0); return np.array([sg * x, c[0], c[1]])
+    knuck = fingers(kn); tip = fingers(tipx - 0.012 * k); pip = knuck + 0.45 * (tip - knuck)
+    # the thumb: the lowest, foremost outline between the wrist and the knuckles
+    th = []
+    for x in np.arange(L['wrist'] + 0.02 * k, tipx, 0.004):
+        o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x); o = [q for q in o if abs(q[0][1] - L['shoulder']) < 0.12 and q[1] > 0.02]
+        lo = [q for q in o if q[0][1] < knuck[2] - 0.01 and q[0][0] < knuck[1] - 0.02] if len(o) >= 2 else []
+        if lo: q = min(lo, key=lambda q: q[0][1]); th.append(np.array([sg * x, q[0][0], q[0][1]]))
+        elif len(th): break
+    th = np.array(th); root = th[0] + (th[0] - th[-1]) * 0.35 if len(th) > 1 else knuck
+    return dict(knuck=knuck, pip=pip, tip=tip, troot=root, ttip=th[-1] if len(th) else knuck)
+
+def joints(M):
+    """The joints and end points (figure axes) in the T-pose."""
+    V, F = M['V'], M['F']; L = M['L']; H = V[:, 2].max(); k = H / 1.8; J = {}
+    for b in ('hips', 'abd', 'spine2', 'chest', 'neck'):
+        x = rig.middle(V, F, L[b]); J[b] = np.array([x, rig.depth_mid(V, F, L[b], x), L[b]])
+    mh, ms = rig.middle(V, F, L['hip']), rig.middle(V, F, L['shoulder'])
+    hx = rig.middle(V, F, L['head']); J['head'] = np.array([hx, rig.depth_mid(V, F, L['head'], hx, 0.03), L['head']])
+    top = V[np.hypot(V[:, 0] - hx, V[:, 1] - J['head'][1]) < 0.05]; J['top'] = np.array([hx, J['head'][1], top[:, 2].max() - 0.02])
+    for sd, sg in (('L', 1), ('R', -1)):
+        knee = rig.centre(V, F, L['knee'], (sg * 0.15 * k, 0.05)); sock = rig.centre(V, F, 0.25 * k, (knee[0], knee[1]))
+        t = (L['ankle'] - knee[2]) / (sock[2] - knee[2]); ank = knee + (sock - knee) * t
+        hx_ = mh + sg * L['hipx']; hip = np.array([hx_, rig.depth_mid(V, F, L['hip'], hx_), L['hip']])
+        foot = V[(np.abs(V[:, 0] - ank[0]) < 0.08 * k) & (V[:, 2] < 0.08)]; heel, tip = foot[:, 1].max(), foot[:, 1].min()
+        toe = rig.shoe_at(V, F, heel + rig.TOE * (tip - heel), ank[0]); end = rig.shoe_at(V, F, tip + 0.03, toe[0])
+        J['thigh' + sd], J['shin' + sd], J['foot' + sd], J['toe' + sd], J['tip' + sd] = hip, knee, ank, toe, end
+        a = lambda x: arm_at(V, F, x, sg)[0]
+        sh = a(L['shx']); sh[0] = sg * L['shx']; el, wr = a(L['elbow']), a(L['wrist'])
+        Hd = hand_parts(V, F, L, sg)
+        J['clav' + sd] = np.array([ms + (sh[0] - ms) * 0.14, sh[1], sh[2] + 0.025 * k]); J['upper' + sd], J['fore' + sd], J['hand' + sd] = sh, el, wr
+        J['glove' + sd] = Hd['knuck']; J['fing' + sd] = Hd['knuck']; J['fing2' + sd] = Hd['pip']; J['fingtip' + sd] = Hd['tip']; J['thumb' + sd] = Hd['troot']; J['thumbtip' + sd] = Hd['ttip']
+        for key, f in (('t0', 1 / 3), ('t1', 2 / 3)):
+            for b, e in (('upper', 'fore'), ('fore', 'hand'), ('thigh', 'shin')): J[f'{b}{sd}.{key}'] = J[b + sd] + f * (J[e + sd] - J[b + sd])
+    J['chin'] = np.array([hx, V[np.abs(V[:, 2] - L['chin']) < 0.006, 1].min(), L['chin']])
+    return {a: np.asarray(b, float) for a, b in J.items()}
+
+def segments(J):
+    """Each deform-carrying bone's stretch of the body (for the weights): a limb bone split in three for its twist bones."""
+    S = {}
+    for b in rig.BONES[1:]: S[b] = (J[b], J[rig.END[b]])
+    for sd in 'LR':
+        S['clav' + sd] = (J['clav' + sd], J['clav' + sd] + rig.REACH * (J['upper' + sd] - J['clav' + sd]))
+        for b, e in (('upper', 'fore'), ('fore', 'hand'), ('thigh', 'shin')):
+            S[f'{b}{sd}.t0'] = (J[b + sd], J[f'{b}{sd}.t0']); S[f'{b}{sd}.t1'] = (J[f'{b}{sd}.t0'], J[f'{b}{sd}.t1']); S[b + sd] = (J[f'{b}{sd}.t1'], J[e + sd])
+        S['hand' + sd] = (J['hand' + sd], J['fing' + sd]); S['fing' + sd] = (J['fing' + sd], J['fing2' + sd]); S['fing2' + sd] = (J['fing2' + sd], J['fingtip' + sd]); S['thumb' + sd] = (J['thumb' + sd], J['thumbtip' + sd])
+    return S
+
+ENDS = ('head', 'fing2L', 'fing2R', 'thumbL', 'thumbR', 'toeL', 'toeR')
+
+def jawline(X, J):
+    """Height of the head's lower edge over each point: from the chin rising to 1 cm under the head's joint behind it."""
+    c = J['chin']; h = J['head']; t = np.clip((X[:, 1] - c[1]) / max(h[1] - c[1], 1e-3), 0, 1); return c[2] - 0.005 + t * (h[2] - 0.01 - c[2] + 0.005)
+
+def labels(V, F, J):
+    """As rig.labels, over every deform bone: each vertex the bone nearest along the surface from where that bone's own
+    rays leave the body; above the jaw, the head."""
+    S = segments(J); bones = ALL[1:]; n = len(V)
+    T = V[F]; Nf = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); Nf /= np.maximum(np.linalg.norm(Nf, axis=1, keepdims=True), 1e-15)
+    Dall = np.stack([rig.seg_dist(V, *S[b]) for b in bones], 1)
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); ew = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1)
+    G = np.full((n, len(bones)), np.inf)
+    for bi, b in enumerate(bones):
+        a, c = S[b]; ax = (c - a) / np.linalg.norm(c - a); u = np.cross(ax, [0.3, 0.2, 1.0]); u /= np.linalg.norm(u); w = np.cross(ax, u)
+        ang = np.linspace(0, 2 * np.pi, 24, endpoint=False); dirs = np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * w; ends = b in ENDS
+        ts = np.linspace(0.05, 1.0 if ends else 0.95, 9); O = np.repeat(a + ts[:, None] * (c - a), len(dirs), 0); D = np.tile(dirs, (len(ts), 1))
+        if ends: O = np.vstack([O, np.repeat(c[None], 13, 0)]); D = np.vstack([D, ax, *(ax * 0.6 + dirs[::2] * 0.8)])
+        D = D / np.linalg.norm(D, axis=1, keepdims=True)
+        near = rig.seg_dist(T.reshape(-1, 3), a, c).reshape(-1, 3).min(1) < 0.45; idx = np.nonzero(near)[0]
+        t, f = rig.exits(O, D, T[idx], Nf[idx]); hit = f >= 0; Xh = O[hit] + D[hit] * t[hit, None]
+        own = np.argmin(np.stack([rig.seg_dist(Xh, *S[q]) for q in bones], 1), 1) == bi
+        sv = np.unique(F[idx[f[hit][own]]].ravel())
+        if not len(sv): continue
+        src = n; rows = np.concatenate([e[:, 0], e[:, 1], np.full(len(sv), src)]); cols = np.concatenate([e[:, 1], e[:, 0], sv])
+        g = sp.coo_matrix((np.concatenate([ew, ew, Dall[sv, bi] + 1e-6]), (rows, cols)), (n + 1, n + 1)).tocsr()
+        G[:, bi] = dijkstra(g, indices=src)[:n]
+    lab = np.argmin(G, 1); lost = ~np.isfinite(G.min(1)); lab[lost] = np.argmin(Dall[lost], 1)
+    lab[V[:, 2] > jawline(V, J)] = bones.index('head')
+    return lab, Dall
+
+def weights(V, F, J, keep=4, heat=rig.HEAT):
+    """As rig.weights (heat diffusion over the surface from each vertex's own bone), over every deform bone."""
+    bones = ALL[1:]; n = len(V); lab, Dall = labels(V, F, J); d = Dall[np.arange(n), lab]; L, Mv = rig.cotan(V, F); Hh = heat / np.maximum(d, 0.01) ** 2
+    held = V[:, 2] > jawline(V, J) + 0.01; Hh[held] = 1e9 / np.maximum(Mv[held], 1e-12)
+    A = splu((L + sp.diags(Mv * Hh)).tocsc()); Wt = np.zeros((n, len(bones)))
+    for bi in range(len(bones)):
+        rhs = Mv * Hh * (lab == bi)
+        if rhs.any(): Wt[:, bi] = A.solve(rhs)
+    Wt = np.clip(Wt, 0, 1); top = np.argsort(-Wt, 1)[:, :keep]; w = np.take_along_axis(Wt, top, 1); w /= w.sum(1, keepdims=True)
+    return top + 1, w.astype(np.float32), lab + 1
+
+# ── rest pose, bind, posing ──────────────────────────────────────────────────────────────────────────────────────────
+three = lambda P: np.stack([np.asarray(P)[..., 0], np.asarray(P)[..., 2], -np.asarray(P)[..., 1]], -1)
+
+def skeleton(J):
+    """The control bones' rest pose and bind (rig.skeleton: the limbs hanging straight down in the rest pose, the bind
+    turning them out into the T-pose), and the deform bones': a twist bone at its limb's joint with its limb's bind, a
+    finger bone at its joint in the hand's frame."""
+    ref, bind, lift = rig.skeleton(J); Q = {a: three(b) for a, b in J.items()}
+    Wh = {sd: rig.towards(Q['glove' + sd] - Q['hand' + sd]) for sd in 'LR'}
+    for d in DEFORM:
+        if d['rule'] == 'twist': ref[d['name']] = ref[d['of']]; (bind.__setitem__(d['name'], bind[d['of']]) if d['of'] in bind else None)
+        else: sd = d['name'][-1]; ref[d['name']] = ref['hand' + sd] + Wh[sd].T @ (Q[d['name']] - Q['hand' + sd])
+    return ref, bind, lift
+
+def rotm(axis, a):
+    axis = np.asarray(axis, float); axis = axis / np.linalg.norm(axis); K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+def curls(ref):
+    """Each finger bone's turn toward the palm in the fist (local, in the hand's rest frame: the hand hangs down, the
+    palm toward the body): about the line of the knuckles."""
+    C = {}
+    for sd, sg in (('L', 1), ('R', -1)):
+        d = ref['fing2' + sd] - ref['fing' + sd]; d /= np.linalg.norm(d); palm = np.array([-sg, 0, 0.0]); palm -= d * (d @ palm); palm /= np.linalg.norm(palm)
+        ax = np.cross(d, palm); C['fing' + sd] = rotm(ax, FIST['fing']); C['fing2' + sd] = rotm(ax, FIST['fing2'])
+        C['thumb' + sd] = rotm(d, sg * FIST['thumb_in']) @ rotm(ax, FIST['thumb'])
+    return C
+
+def swing_twist(D):
+    """D = S T with T a turn about the bone's own length (y): (S, the twist's angle)."""
+    tr_ = np.trace(D); w = np.sqrt(max(1 + tr_, 1e-12)) / 2; y = (D[0, 2] - D[2, 0]) / (4 * w); a = 2 * np.arctan2(y, w)
+    return D @ rotm([0, 1, 0], -a), a
+
+def world(ref, rots, bind=None, move=None, hips_dy=0.0, fist=1.0, twist=True):
+    """Every bone's world rotation and place: the control bones from their local turns (rig.world), the deform bones by
+    their rules (`bind`: the control bones' bind turns, for the twist; at the bind itself the twist bones are their
+    limb's and the fingers open)."""
+    R, P = rig.world(ref, rots, hips_dy, move); C = curls(ref)
+    for d in DEFORM:
+        nm, p, o = d['name'], d['parent'], d['of']
+        if d['rule'] == 'twist':
+            Q = R[p].T @ R[o]; Qb = rig.from_euler(bind[o]) if bind is not None and o in bind else np.eye(3)
+            S, a = swing_twist(Qb.T @ Q); R[nm] = R[p] @ Qb @ S @ rotm([0, 1, 0], (d['t'] if twist else 1.0) * a); P[nm] = P[o]
+        else:
+            Cm = C[nm]
+            if fist != 1.0: ax, ang = axis_angle(C[nm]); Cm = rotm(ax, ang * fist)
+            R[nm] = R[p] @ Cm; P[nm] = P[p] + R[p] @ (ref[nm] - ref[p])
+    return R, P
+
+def axis_angle(Rm):
+    a = np.arccos(np.clip((np.trace(Rm) - 1) / 2, -1, 1))
+    if a < 1e-9: return np.array([1.0, 0, 0]), 0.0
+    return np.array([Rm[2, 1] - Rm[1, 2], Rm[0, 2] - Rm[2, 0], Rm[1, 0] - Rm[0, 1]]) / (2 * np.sin(a)), a
+
+def skin_mats(skel, rots, move=None, fist=1.0, twist=True):
+    """Per bone (ALL's order) the skinning transform from the T-pose to the pose: rotation and translation."""
+    ref, bind, lift = skel; Rb, Pb = world(ref, bind, bind, None, -lift, fist=0.0); Rp, Pp = world(ref, rots, bind, move, 0.0, fist, twist)
+    A = np.stack([Rp[b] @ Rb[b].T for b in ALL]); t = np.stack([Pp[b] - A[i] @ Pb[b] for i, b in enumerate(ALL)]); return A, t
+
+def pose(V3, idx, w, skel, rots, move=None, fist=1.0, dq=False, twist=True):
+    """The T-pose's points (three.js axes) moved into a pose: linear blend skinning, or dual quaternions (dq)."""
+    A, t = skin_mats(skel, rots, move, fist, twist)
+    if not dq:
+        M = (w[..., None, None] * A[idx]).sum(1); T = (w[..., None] * t[idx]).sum(1); return np.einsum('nij,nj->ni', M, V3) + T
+    q = np.stack([quat(a) for a in A]); qd = np.stack([0.5 * qmul(np.r_[0, tt], qq) for tt, qq in zip(t, q)])
+    q0 = q[idx]; s = np.sign((q0 * q0[:, :1]).sum(-1)); s[s == 0] = 1
+    b0 = (w[..., None] * s[..., None] * q0).sum(1); be = (w[..., None] * s[..., None] * qd[idx]).sum(1); nrm = np.linalg.norm(b0, axis=1, keepdims=True); b0 /= nrm; be /= nrm
+    Rm = np.stack([qmat(x) for x in b0]); tr_ = 2 * qmul_n(be, conj_n(b0))[:, 1:]; return np.einsum('nij,nj->ni', Rm, V3) + tr_
+
+def quat(Rm):
+    w = np.sqrt(max(0, 1 + np.trace(Rm))) / 2
+    if w > 1e-6: return np.array([w, (Rm[2, 1] - Rm[1, 2]) / (4 * w), (Rm[0, 2] - Rm[2, 0]) / (4 * w), (Rm[1, 0] - Rm[0, 1]) / (4 * w)])
+    ax, a = axis_angle(Rm); return np.r_[np.cos(a / 2), np.sin(a / 2) * ax]
+def qmul(a, b):
+    return np.array([a[0] * b[0] - a[1:] @ b[1:], *(a[0] * b[1:] + b[0] * a[1:] + np.cross(a[1:], b[1:]))])
+def qmul_n(a, b):
+    return np.c_[a[:, 0] * b[:, 0] - (a[:, 1:] * b[:, 1:]).sum(1), a[:, :1] * b[:, 1:] + b[:, :1] * a[:, 1:] + np.cross(a[:, 1:], b[:, 1:])]
+def conj_n(a): return a * [1, -1, -1, -1]
+def qmat(q):
+    w, x, y, z = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+def build(name, cache=None):
+    """The fighter: mesh, levels, joints, weights (cached in `cache`), skeleton."""
+    M = load(name); M['L'] = levels(M['V'], M['F'], M['card']); J = joints(M); M['J'] = J
+    at = os.path.join(cache, f'model_{name}.npz') if cache else None
+    if at and os.path.exists(at) and np.load(at)['n'] == len(M['V']): Z = np.load(at); idx, w, lab = Z['idx'], Z['w'], Z['lab']
+    else:
+        idx, w, lab = weights(M['V'], M['F'], J)
+        if at: np.savez(at, idx=idx, w=w, lab=lab, n=len(M['V']))
+    M['idx'], M['w'], M['lab'] = idx, w, lab; M['skel'] = skeleton(J); M['N'] = vnormals(M['V'], M['F']); return M
+
+# ── weight: each bone's mass and middle (as mass.py, for a fighter from one T-pose mesh) ─────────────────────────────
+FLESH = 1.0; CURLS = 0.1; FOOT = 0.0145; SHOE = 0.4
+
+def cell_weights(X, V, idx, w, near=8):
+    """Each cell's share per bone (ALL's order): the skin weights of the nearest surface points, inversely to distance."""
+    from scipy.spatial import cKDTree
+    d, nn = cKDTree(V).query(X, near); wt = 1 / np.maximum(d, 1e-4); wt /= wt.sum(1, keepdims=True); Wb = np.zeros((len(X), len(ALL)))
+    for k in range(near):
+        for j in range(idx.shape[1]): np.add.at(Wb, (np.arange(len(X)), idx[nn[:, k], j]), wt[:, k] * w[nn[:, k], j])
+    return Wb
+
+def hem(V, F, J, sg):
+    """How high the shorts' leg ends on one side: going up from the knee, where the leg's outline first grows by half."""
+    z = J['shinL'][2] + 0.05; prev = None
+    while z < J['thighL'][2]:
+        o = [q for q in outlines(V, F, z) if sg * q[0][0] > 0.03]
+        if o:
+            p = max(q[1] for q in o)
+            if prev is not None and p > 1.5 * prev: return z
+            prev = p
+        z += 0.005
+    return J['thighL'][2] - 0.1
+
+def weigh(M, h=0.005):
+    """Per bone (ALL's order) kg and the cells. Flesh 1 kg/L; the shoes: the foot inside (1.45 % of the body, Dempster)
+    and 0.4 kg of shoe; the shorts: the leg inside them taken as growing evenly from the bare leg under the hem to the
+    body at the hip joint, the rest air (as mass.py); the curls (the card's `curls`) 0.1 kg/L outside a skull the size
+    of the other fighter's bare head."""
+    import mass as mz
+    V, F, J = M['V'], M['F'], M['J']; X = mz.voxels(V, F, h); Wb = cell_weights(X, V, M['idx'], M['w']); h3 = h ** 3 * 1000
+    B = {b: i for i, b in enumerate(ALL)}; Mb = Wb * FLESH * h3; notes = {}
+    mid = J['hips'][0]; z0 = X[:, 2].min(); iz = np.round((X[:, 2] - z0) / h).astype(int); zl = z0 + np.arange(iz.max() + 1) * h
+    hm = min(hem(V, F, J, 1), hem(V, F, J, -1))                             # (the shorts are the same both sides)
+    for sd, sg in (('L', 1), ('R', -1)):
+        side = sg * (X[:, 0] - mid) > 0; thigh = [B['hips']] + [B[b] for b in ALL if b.startswith('thigh' + sd)]; hip = J['thigh' + sd][2]
+        A = np.bincount(iz[side], Wb[side][:, thigh + [B['shin' + sd]]].sum(1), minlength=len(zl))
+        k0 = int(np.round((hm - 0.01 - zl[0]) / h)); k1 = int(np.round((hip - zl[0]) / h)); ks = np.arange(k0 + 2, k1)
+        body = A[k0] + (A[k1] - A[k0]) * (zl[ks] - zl[k0]) / (zl[k1] - zl[k0]); f = np.ones(len(zl)); f[ks] = np.clip(body / np.maximum(A[ks], 1e-9), 0, 1)
+        cells = np.nonzero(side)[0]; Mb[np.ix_(cells, thigh)] *= f[iz[cells], None]
+        notes['shorts' + sd] = dict(hem=round(float(hm), 3), air_litres=round(float(((1 - f[iz[cells]])[:, None] * Wb[np.ix_(cells, thigh)]).sum() * h3), 2))
+    curls = 0.0
+    if M['card'].get('curls'):
+        c = J['chin']; k = V[:, 2].max() / 1.8; ctr = np.array([0, c[1] + 0.081 * k, c[2] + 0.083 * k]); ax = np.array([0.083, 0.081, 0.083]) * k
+        hr = (X[:, 2] > c[2]) & ((((X - ctr) / ax) ** 2).sum(1) > 1); Mb[hr] *= CURLS / FLESH; curls = float(Mb[hr].sum())
+        notes['curls'] = dict(litres=round(float(hr.sum() * h3), 2), kg=round(curls, 2))
+    shoe = {}
+    for sd, sg in (('L', 1), ('R', -1)):
+        top = J['foot' + sd][2] + 0.06 * V[:, 2].max() / 1.8; cells = (sg * (X[:, 0] - mid) > 0) & (X[:, 2] < top); bs = [B['foot' + sd], B['toe' + sd]]
+        Mb[np.ix_(cells, bs)] = 0; shoe[sd] = (cells, bs)
+    flesh = Mb.sum() - curls; body = flesh / (1 - 2 * FOOT)
+    for sd, (cells, bs) in shoe.items():
+        Wc = Wb[np.ix_(cells, bs)]; Mb[np.ix_(cells, bs)] += FOOT * body * Wc / Wc.sum(); Mb[cells] += SHOE / cells.sum() * Wb[cells] / Wb[cells].sum(1, keepdims=True)
+    notes['kg'] = round(float(Mb.sum()), 2); return X, Mb, notes
+
+FOLD = {d['name']: d['of'] for d in DEFORM}
+
+def masses(M):
+    """What the runtime and the motion grammar read: per control bone (the deform bones folded into theirs) kg, score
+    and middle in its own rest frame. The fingers' share is placed as they are in the fist."""
+    X, Mb, notes = weigh(M); ref, bind, lift = M['skel']; th = three(X)
+    Rb, Pb = world(ref, bind, bind, None, -lift, fist=0.0); Rf, Pf = world(ref, bind, bind, None, -lift, fist=1.0)
+    kg = {}; mom = {}
+    for i, b in enumerate(ALL):
+        m = Mb[:, i].sum()
+        if m <= 0: continue
+        c = (Mb[:, i] @ th) / m; loc = (c - Pb[b]) @ Rb[b]                           # (in the bone's own frame, at the bind)
+        o = FOLD.get(b, b); at = Pf[b] + Rf[b] @ loc if b in FOLD and DEF[b]['rule'] == 'curl' else Pb[b] + Rb[b] @ loc
+        kg[o] = kg.get(o, 0) + m; mom[o] = mom.get(o, 0) + m * ((at - Pb[o]) @ Rb[o])
+    import mass as mz
+    mb = np.array([kg.get(b, 0) for b in rig.BONES]); sc = mz.scores(mb)
+    return dict(kg=round(float(mb.sum()), 3), bones={b: dict(kg=round(float(kg[b]), 4), score=float(sc[i]), com=np.round(mom[b] / kg[b], 4).tolist()) for i, b in enumerate(rig.BONES) if kg.get(b, 0) > 0}), notes
+
+def shape(M):
+    """As rig.shape: each shoe's lowest point as he rests, and the head and the fists as balls in their bones' own frames
+    (the fist closed)."""
+    ref, bind, lift = M['skel']; V3 = three(M['V']); idx, w = M['idx'], M['w']; B = {b: i for i, b in enumerate(ALL)}
+    R, P = world(ref, {}, bind, None, 0.0, fist=1.0); Q = pose(V3, idx, w, M['skel'], {}, fist=1.0)
+    sole = {sd: round(float(Q[(w * np.isin(idx, [B['foot' + sd], B['toe' + sd]])).sum(1) > 0.5, 1].min()), 5) for sd in 'LR'}; balls = {}
+    for key, bs, b in (('head', ['head'], 'head'), ('gloveL', ['handL', 'fingL', 'fing2L', 'thumbL'], 'handL'), ('gloveR', ['handR', 'fingR', 'fing2R', 'thumbR'], 'handR')):
+        Xb = Q[(w * np.isin(idx, [B[x] for x in bs])).sum(1) > 0.9]
+        if key == 'head': Xb = Xb[Xb[:, 1] > P['head'][1]]
+        else: Xb = Xb[np.linalg.norm(Xb - P[b], axis=1) > 0.04 * V3[:, 1].max() / 1.8]      # (the fist, past the wrist)
+        c, r = rig.ball(Xb); balls[key] = dict(bone=b, c=np.round((c - P[b]) @ R[b], 5).tolist(), r=round(r, 5))
+    return dict(sole=sole, balls=balls)
+
+def meta(M):
+    """The skeleton as the runtime and the motion grammar read it (as splats.py's meta), with the deform bones."""
+    ref, bind, lift = M['skel']; mass_, notes = masses(M)
+    return dict(name=M['name'], bones=rig.BONES, parent=rig.PARENT, ref={k: np.round(v, 5).tolist() for k, v in ref.items() if k in rig.BONES},
+                bind={k: np.round(v, 5).tolist() for k, v in bind.items() if k in rig.BONES}, lift=round(float(lift), 5),
+                deform=[dict(d, ref=np.round(ref[d['name']], 5).tolist(), **({'curl': np.round(quat(curls(ref)[d['name']])[[1, 2, 3, 0]], 6).tolist()} if d['rule'] == 'curl' else {})) for d in DEFORM],
+                mass=mass_, shape=shape(M)), notes
