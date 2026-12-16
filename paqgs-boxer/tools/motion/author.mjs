@@ -4,17 +4,20 @@
 
      node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24]                                   */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fighter, solve, oneTwoHook, steppedBlows } from '../../src/motion.ts';
+import { fighter, solve, oneTwoHook, steppedBlows, pendulumHeld } from '../../src/motion.ts';
 import { quat } from '../../src/retarget.ts';
 
 const [metaAt, out, first = '34', gaps = '18,24'] = process.argv.slice(2);
 const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta), W = oneTwoHook(F, +first, gaps.split(',').map(Number)),
   r = (x, n = 5) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-// (every attack steps: a blow written without its step is not baked)
-const wrong = steppedBlows(W);
-if (wrong.length) { console.error(`${meta.name}: ${W.name} not baked, every blow must be thrown on a step:\n  ` + wrong.join('\n  ')); process.exit(1); }
+// (every attack steps, and every step keeps the pendulum's law: an action that does not is not baked)
+const P = pendulumHeld(F, W), wrong = [...steppedBlows(W).map(x => 'step: ' + x), ...P.wrong.map(x => 'pendulum: ' + x)];
 const S = [], C = [];
 for (let t = 0; t < W.frames; t++) { C.push(W.at(t)); S.push(solve(F, C[t])); }
+// (and the body solved puts his centre of mass where the pendulum has it)
+const off = Math.max(...S.map((s, t) => Math.hypot(s.com[0] - C[t].over[0], s.com[2] - C[t].over[1])));
+if (off > 0.001) wrong.push(`pendulum: the body solved puts his centre of mass ${(off * 1000).toFixed(1)} mm from the pendulum's`);
+if (wrong.length) { console.error(`${meta.name}: ${W.name} not baked:\n  ` + wrong.join('\n  ')); process.exit(1); }
 const frames = S.map((s, t) => ({ down: [C[t].foot.L.down, C[t].foot.R.down], press: C[t].press.map(x => r(x)), move: s.move.map(x => r(x)), q: meta.bones.map(b => quat(s.local[b]).map(x => r(x))), drop: r(s.drop), short: r(s.short),
   com: s.com.map(x => r(x)), over: s.over.map(x => r(x)), glove: [s.glove.L.map(x => r(x)), s.glove.R.map(x => r(x))] }));
 const blows = W.blows.map(b => {
@@ -29,5 +32,6 @@ writeFileSync(out, JSON.stringify({ id: W.name + '@new', name: W.name, fps: W.fp
   events: W.blows.map(b => ({ tick: b.lands, type: 'lands', name: b.name })), frames }));
 console.log(`${meta.name}: ${W.name}, ${frames.length} frames; the other man's head ${(W.target[2] * 100).toFixed(1)} cm ahead, ${(W.target[1] * 100).toFixed(1)} cm up; ` +
   `steps of ${(W.said.stepJab * 100).toFixed(1)}, ${(W.said.stepCross * 100).toFixed(1)}, ${(W.said.stepHook * 100).toFixed(1)} cm (the hook's ${W.said.stepHookAngle.toFixed(0)} deg to the left of ahead), the chest turned ${W.said.turnCross.toFixed(0)} deg through behind the cross; hips lowered at most ${(Math.max(...S.map(s => s.drop)) * 100).toFixed(1)} cm, a leg short at most ${(Math.max(...S.map(s => s.short)) * 100).toFixed(1)} cm`);
+console.log(`  pendulum: the pressure at least ${(P.room * 100).toFixed(1)} cm inside the soles that are down; the body's centre of mass within ${(off * 1000).toFixed(2)} mm of the pendulum's`);
 for (const b of blows) console.log(`  ${b.name.padEnd(5)} ${b.hand} frames ${b.from}-${b.lands}: misses by ${(b.miss * 100).toFixed(1)} cm, arm ${b.reach.toFixed(2)} of its length, elbow ${b.elbow.toFixed(0)} deg, ` +
   `fist goes ${(b.travel * 100).toFixed(0)} cm along ${(b.path * 100).toFixed(0)} cm, at most ${b.fastest.toFixed(1)} m/s`);

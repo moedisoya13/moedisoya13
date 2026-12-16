@@ -321,3 +321,52 @@ export function steppedBlows(W: Written): string[] {
   }
   return bad;
 }
+
+/** Where a foot can be pushed by the floor: its sole on the floor (x, z corners), from the heel to the tip of the shoe
+ *  (pixel-boxer's sole, 27 cm by 10 cm, at the fighter's scale) or, once the heel is raised, the ball and toes only. */
+export function sole(F: Fighter, f: Foot): [number, number][] {
+  const k = F.k, d = [Math.sin(f.yaw), Math.cos(f.yaw)], n = [d[1], -d[0]], back = f.heel > 6 * DEG ? 0.04 * k : 0.21 * k, ahead = 0.06 * k, w = 0.05 * k;
+  return [[-back, w], [-back, -w], [ahead, -w], [ahead, w]].map(([a, c]) => [f.at[0] + d[0] * a + n[0] * c, f.at[1] + d[1] * a + n[1] * c] as [number, number]);
+}
+/** How far inside the convex hull of `pts` the point q is (negative: outside). */
+export function inside(pts: [number, number][], q: [number, number]): number {
+  const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], hi: [number, number][] = [];
+  for (const p of P) { while (lo.length > 1 && turn(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of P.reverse()) { while (hi.length > 1 && turn(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  const H = lo.slice(0, -1).concat(hi.slice(0, -1));
+  let least = Infinity;
+  for (let i = 0; i < H.length; i++) {
+    const a = H[i], b = H[(i + 1) % H.length], e = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(e[0], e[1]);
+    // (the hull goes round counter-clockwise: inside is to the left of each edge)
+    least = Math.min(least, ((q[1] - a[1]) * e[0] - (q[0] - a[0]) * e[1]) / l);
+  }
+  return least;
+}
+
+/** The rule every written action is held to, as it steps (and every attack steps): the pendulum's.
+ *    - his centre of mass is not told: it is the pendulum's path (`carry`) of the pressure the action tells
+ *    - that pressure is under the soles that are down, every frame (under the one foot that is down while the other
+ *      is off the floor)
+ *    - he is still at the first frame and at the last
+ *  Returns what is wrong (and the least room the pressure has inside the soles, metres). */
+export function pendulumHeld(F: Fighter, W: Written): { wrong: string[]; room: number } {
+  const wrong: string[] = [], N = W.frames, C = Array.from({ length: N }, (_, t) => W.at(t));
+  const again = carry(C.map(c => c.press), W.fps, W.said.centreHeight, [Math.floor(N / 3), Math.ceil((2 * N) / 3)]).com;
+  let worst = 0, at = 0, room = Infinity, where = 0;
+  for (let t = 0; t < N; t++) {
+    const c = C[t], d = Math.hypot(c.over[0] - again[t][0], c.over[1] - again[t][1]);
+    if (!(d <= worst)) { worst = d; at = t; }
+    const soles = (['L', 'R'] as Side[]).filter(s => c.foot[s].down).flatMap(s => sole(F, c.foot[s]));
+    const r = soles.length ? inside(soles, c.press) : -Infinity;
+    if (r < room) { room = r; where = t; }
+  }
+  if (!(worst < 1e-4)) wrong.push(`his centre of mass is told, not the pendulum's: ${(worst * 100).toFixed(2)} cm from it at frame ${at}`);
+  if (room < -1e-3) wrong.push(`the floor pushes him outside the soles that are down: ${(-room * 100).toFixed(1)} cm out at frame ${where}`);
+  // (still: not moving, and right over where the floor pushes him, or the pendulum would carry him off)
+  for (const [a, b, e] of [[0, 1, 0], [N - 2, N - 1, N - 1]]) {
+    const v = Math.hypot(C[b].over[0] - C[a].over[0], C[b].over[1] - C[a].over[1]) * W.fps, p = Math.hypot(C[e].over[0] - C[e].press[0], C[e].over[1] - C[e].press[1]);
+    if (v > 0.005 || p > 0.001) wrong.push(`he is not still at frame ${e}: moving ${(v * 100).toFixed(1)} cm/s, ${(p * 100).toFixed(1)} cm off the pressure`);
+  }
+  return { wrong, room };
+}
