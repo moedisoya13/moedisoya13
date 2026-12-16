@@ -30,7 +30,7 @@ node tools/motion/clip.mjs <out>/src.json 1-2-3 5m [cover=1] [from]   # pixel-bo
 node tools/motion/bake.mjs <out>/src.json public/splats/splats_<이름>.json public/clips/1-2-3_<이름>.json   # 새 인물의 뼈대로 옮겨 구움(src/retarget.ts)
 python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_<이름>.json <out>/src.json <out>   # 프레임별 물리 QC <out>/clip_<이름>_clip.json · .jpg
 node bench/clip.mjs public/clips/1-2-3_<이름>.json <out>/play # (npm run bench를 켜 둔 채) 런타임으로 클립을 재생해 프레임마다 그림, 무게 중심 <out>/play/<이름>_com.json
-node tools/motion/author.mjs public/splats/splats_<이름>.json public/clips/1-2-3_new_<이름>.json [first=34] [gaps=16,18]   # 새 모션 문법(src/motion.ts)으로 쓴 1-2-3(스텝 인)을 인물의 뼈대에서 풀어 구움. 주먹마다 빗나간 거리 · 팔이 펴진 정도 · 팔꿈치 각 · 궤도 길이 · 최고 속도를 찍음
+node tools/motion/author.mjs public/splats/splats_<이름>.json public/clips/1-2-3_new_<이름>.json [first=34] [gaps=18,24]   # 새 모션 문법(src/motion.ts)으로 쓴 1-2-3(주먹마다 스텝)을 인물의 뼈대에서 풀어 구움. 스텝 없이 쓴 주먹이 있으면 굽지 않음. 주먹마다 빗나간 거리 · 팔이 펴진 정도 · 팔꿈치 각 · 궤도 길이 · 최고 속도를 찍음
 python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_new_<이름>.json - <out> new   # 문법으로 쓴 클립의 물리 QC(원본 클립 자리에 `-`: 발이 디딘 프레임은 클립이 적은 `down`을 따르고, 바닥이 밀어야 하는 자리 `pushed`를 더 잼)
 ```
 
@@ -59,8 +59,10 @@ python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_new_<이름>.json
   - 무게(`carry`): 무게 중심을 직접 적지 않고 "바닥이 미는 자리"(발밑 압력점: 뒷발 볼과 앞발 사이의 비율, 한 발이 뜨면 디딘 발 밑)를 적음. 무게 중심은 진자 법칙 c'' = (g / 높이)(c − p)을 따르는 길 가운데 앞뒤로 달아나지 않는 단 하나(압력점을 e^(−ω|t−s|)로 평균, ω = √(g / 높이), 앞뒤 약 0.3 s)로 정해짐. 그래서 발을 떼기 전에 무게가 먼저 실림. 첫 프레임과 끝 프레임에 가만히 서 있도록 동작 앞뒤의 조용한 구간에 압력점을 조금 옮기는 양 둘을 풂
   - 푸는 것(`solve`): 발 → 몸통(골반에서 가슴까지 나눠 돌림, 머리는 앞을 봄) → 다리(두 마디 IK, 닿지 않으면 골반을 내림) → 글러브(안 치는 손은 머리 옆 가드 자리) → 팔(어깨 · 팔꿈치 IK, 팔뚝과 글러브는 한 덩어리) → 골반을 바닥 위에서 옮겨 무게 중심(뼈별 질량)을 `over`에 올림
   - 시간(`track`): 값과 그 시각(프레임)을 적고 사이를 이음(`io` 천천히 출발 · 도착, `in` 도착할 때 가장 빠름 = 타격, `out` 멈추며 도착). 사슬은 시각을 어긋나게 적어 만듦(골반 → 가슴 → 어깨 → 주먹)
-  - `oneTwoHook` 스텝 인 1-2-3. 앞발이 잽 밑에서 나가 잽이 닿은 2프레임 뒤에 디디고(떠 있는 동안 압력은 뒷발 볼), 뒷발이 낮게 따라오고(그동안 압력은 앞발), 스트레이트는 뒷발이 밀고(비율 0.3), 훅은 앞발에 실어(0.75) 그 발 볼을 축으로 돎. 주먹이 닿는 자리는 같은 체격 상대의 턱 높이 머리 겉(머리 + 글러브 반지름의 0.8): 스트레이트는 앞면, 훅은 왼쪽 뺨. 셋을 함께 풂: 상대까지의 거리(잽이 팔 0.95에서 닿음), 스트레이트에서 가슴이 도는 각(0.92에서 닿음), 스텝 길이(훅이 팔꿈치 92°쯤에서 닿음)
-- `tools/motion/author.mjs` 문법으로 쓴 동작을 구운 클립 형식으로 씀(`written: true`, `target`, `blows`, `said`, 프레임마다 `down` · `press` · `com` · `over` · `glove`)
+  - 스텝(`Step`, `stepping`): 앞장서는 발(`lead`)이 `lift`에 떠서 `land`에 `d`(x, z)만큼 옮겨 디디고, 다른 발이 `off`~`on`에 같은 만큼 따라옴(스텝 앤 드래그: 스텝 뒤 자세는 같음). 뜬 높이는 다리 비율로 `high`.
+  - 규칙: 공격은 늘 스텝을 밟음. 주먹(`Blow`)마다 자기 스텝(`step`)이 있고, `steppedBlows`가 스텝이 없거나 2 cm보다 짧거나 주먹과 동떨어진 때(주먹이 가드를 떠나기 10프레임 전보다 이르거나 닿은 뒤)를 찾아냄. `author.mjs`는 그런 동작을 굽지 않음
+  - `oneTwoHook` 1-2-3, 주먹마다 스텝. 잽: 앞발이 잽 밑에서 앞으로 나가 잽이 닿은 2프레임 뒤에 디딤(떨어지며 침). 스트레이트: 뒷발이 밀고 앞발이 미끄러지듯 나가 2프레임 뒤에 디딤. 훅: 앞발이 왼쪽으로 나가 디딘 뒤 그 발 볼을 축으로 돌며 침. 셋 다 뒷발이 따라옴. 발 사이 무게 옮김마다 3프레임. 압력: 한 발이 뜨면 디딘 발 밑, 훅에서 앞발 쪽 0.75. 스텝 길이는 7 · 5 · 8 cm(× 인물 비율)로 적고, 셋을 함께 풂: 상대까지의 거리(잽이 팔 0.95에서 닿음), 스트레이트에서 가슴이 도는 각(0.92에서 닿음), 훅 스텝의 방향(훅이 팔꿈치 92°쯤에서 닿음; 90°가 바로 옆, 그 이상은 조금 뒤로). 주먹이 닿는 자리는 같은 체격 상대의 턱 높이 머리 겉(머리 + 글러브 반지름의 0.8): 스트레이트는 앞면, 훅은 왼쪽 뺨
+- `tools/motion/author.mjs` 문법으로 쓴 동작을 구운 클립 형식으로 씀(`written: true`, `steps`, `target`, `blows`, `said`, 프레임마다 `down` · `press` · `com` · `over` · `glove`)
 - `tools/motion/clip_qc.py` 구운 클립을 메시에 입혀 프레임마다 봄: 디딘 발의 신발 바닥 높이와 미끄러진 거리, 무게 중심이 디딘 발바닥의 볼록 껍질 안쪽으로 몇 cm인지(pixel-boxer의 규칙: 밖에 0.3 s 넘게 머물면 넘어짐), 속도가 실어 가는 자리, 무게 중심의 속도 · 가속(g), 글러브가 머리 · 서로에게 들어간 깊이. 원본 클립도 같은 잣대로 잼
 - meta의 `shape`(`rig.py` shape): 쉬는 자세에서 신발마다 가장 낮은 점의 높이(`sole`), 머리 · 글러브에 맞춘 구(`balls`). 리타깃이 발을 바닥에 놓고 글러브를 머리에서 떼는 데 씀
 - `tools/mesh/runtime_qc.py` 런타임 QC: 같은 파일을 브라우저(`bench/mesh.html` · `mesh.ts`, `bench/mesh.mjs`가 그림, 안티에일리어싱 없음)와 `splats.py` render로 같은 정사영 카메라 · 자세(석상 · 머리 · rest · 가드 · 스트레이트 · 허리 비틀기 · 발끝 서기)에서 그려 픽셀 대조(윤곽 IoU, 같은 색 비율, 2단계 안, PSNR), 무게 중심은 `rig.py`의 모든 자세에서 meta로 Python이 더한 값과 대조.
