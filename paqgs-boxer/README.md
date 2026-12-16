@@ -26,7 +26,7 @@ python3 -I tools/mesh/splats.py <infighter|outboxer> <out>    # 칠한 메시에
 python3 -I tools/mesh/mass.py <infighter|outboxer> <out>      # 뼈별 무게 · 무게 중심 <out>/mass_<이름>.json, QC(자세마다 무게 중심과 발바닥 지지면) <out>/mass_<이름>.jpg
 cp <out>/splats_<이름>.json <out>/splats_<이름>.bin.gz <out>/splats_<이름>_atlas.webp public/splats/   # 런타임이 읽는 곳(커밋함)
 python3 -I tools/mesh/runtime_qc.py public/splats <out>   # (npm run bench를 켜 둔 채) 브라우저(src/splat.ts · rig.ts)와 Python QC를 같은 카메라 · 자세로 픽셀 대조, 무게 중심 대조 <out>/runtime_<이름>.jpg · runtime_qc.json
-node tools/motion/clip.mjs <out>/src.json 1-2-3 5m            # pixel-boxer의 콤비네이션 하나를 60 fps 클립으로(관절 회전 · 위치, 그쪽 무게 중심). pixel-boxer는 읽기만 함
+node tools/motion/clip.mjs <out>/src.json 1-2-3 5m [cover=1] [from]   # pixel-boxer의 콤비네이션 하나를 60 fps 클립으로(관절 회전 · 위치, 그쪽 무게 중심, 상대의 머리 · 글러브, 주먹 단계). cover 0: 상대가 손을 내림, from: 상대와의 거리(m). pixel-boxer는 읽기만 함
 node tools/motion/bake.mjs <out>/src.json public/splats/splats_<이름>.json public/clips/1-2-3_<이름>.json   # 새 인물의 뼈대로 옮겨 구움(src/retarget.ts)
 python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_<이름>.json <out>/src.json <out>   # 프레임별 물리 QC <out>/clip_<이름>_clip.json · .jpg
 node bench/clip.mjs public/clips/1-2-3_<이름>.json <out>/play # (npm run bench를 켜 둔 채) 런타임으로 클립을 재생해 프레임마다 그림, 무게 중심 <out>/play/<이름>_com.json

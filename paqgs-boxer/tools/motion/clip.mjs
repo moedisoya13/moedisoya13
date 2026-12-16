@@ -2,17 +2,21 @@
    as a clip: every frame, each joint's rotation and place in the ground's frame he stood in when the clip began (x to his
    left, y up, z ahead; metres), as his own skeleton stands. Nothing of pixel-boxer is changed: its modules are only read.
 
-     node tools/motion/clip.mjs <out.json> [combination=1-2-3] [grade=5m]                                               */
+     node tools/motion/clip.mjs <out.json> [combination=1-2-3] [grade=5m] [cover=1] [from]
+   cover 0: the other man keeps his hands down (the card has him covering up); from: metres he stands away (the card's own
+   distance unless given).                                                                                              */
 import { writeFileSync } from 'node:fs';
 import * as M from '../../../pixel-boxer/src/rig/m3.mjs';
 import { fk, NAMES, PARENT, TPOSE } from '../../../pixel-boxer/src/rig/skeleton.mjs';
 import { SEGMENTS, HEAD, GLOVE, RADIUS } from '../../../pixel-boxer/src/rig/body.mjs';
 import { step } from '../../../pixel-boxer/src/game/bout.mjs';
 import { freshBout, drive } from '../../../pixel-boxer/src/footwork.mjs';
-import { COMBINATIONS } from '../../../pixel-boxer/src/combos.mjs';
+import { COMBINATIONS, COMBO_ROWS, comboScript } from '../../../pixel-boxer/src/combos.mjs';
 
-const [out, combo = '1-2-3', grade = '5m'] = process.argv.slice(2);
-const entry = COMBINATIONS.find(e => e.combo === combo && e.level === grade);
+const [out, combo = '1-2-3', grade = '5m', cover = '1', from] = process.argv.slice(2);
+const row = COMBO_ROWS.find(r => r.id === combo);
+const entry = row && row.levels.includes(grade) ? (cover === '1' && from === undefined ? COMBINATIONS.find(e => e.combo === combo && e.level === grade)
+  : comboScript(row, grade, { guard: cover === '1', ...(from === undefined ? {} : { from: +from }) })) : null;
 if (!out || !entry) {
   console.error('combinations: ' + COMBINATIONS.map(e => e.id).join(' '));
   process.exit(1);
@@ -50,9 +54,15 @@ for (let tick = 0; tick < Math.round(entry.loop / DT); tick++) {
     fr.R[n] = M.mul(Rw, R[n]).map(r5);
     fr.p[n] = at(p[n]).map(r5);
   }
+  // (the other man: where his head, his gloves and his hips are, for what the punches are thrown at)
+  const g = bout.fighters[1], G = fk(g.pose), gs = g.pose.stretch || 1, gw = 1 / Math.sqrt(gs),
+    his = q => M.app(M.tr(home.R), M.sub(M.add(M.app(g.place.R, [q[0] * gw, q[1] * gs, q[2] * gw]), g.place.p), home.p));
+  fr.him = { head: his(M.add(G.p.Head, M.app(G.R.Head, HEAD))).map(r5), hips: his(G.p.Hips).map(r5) };
+  for (const S of ['Left', 'Right']) fr.him['glove' + S[0]] = his(M.add(G.p[S + 'Hand'], M.scale(unit(M.sub(G.p[S + 'Hand'], G.p[S + 'ForeArm'])), GLOVE.ahead))).map(r5);
+  fr.action = f.action ? { name: f.action.name, phase: f.action.chain && f.action.chain.phase } : null;
   frames.push(fr);
   for (const e of bout.events) if (e.who === 0 || e.type !== 'punch') events.push({ tick, type: e.type, name: e.name, who: e.who, zone: e.zone, part: e.part });
 }
-writeFileSync(out, JSON.stringify({ id: entry.id, name: entry.en, fps: 60, names: NAMES, parent: PARENT, tpose: TPOSE, radius: { head: RADIUS.head, glove: GLOVE.r }, events, frames }));
+writeFileSync(out, JSON.stringify({ id: entry.id, cover: cover === '1', from: from === undefined ? row.from : +from, name: entry.en, fps: 60, names: NAMES, parent: PARENT, tpose: TPOSE, radius: { head: RADIUS.head, glove: GLOVE.r }, events, frames }));
 console.log(entry.id, entry.en, frames.length, 'frames', (frames.length * DT).toFixed(2), 's');
 console.log(events.map(e => `${e.tick}:${e.type}${e.name ? ' ' + e.name : ''}`).join('  '));
