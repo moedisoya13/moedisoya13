@@ -1455,3 +1455,7 @@ V로 넘기는 것(점검이 잰 것): **대본 밖의 쓰러짐은 이 고침 �
     - 비즈가 물체로는 없음. 새 모델은 한 장의 스킨 표면이라 관절은 회전 중심일 뿐. pixel-boxer의 동작 · 물리는 제 마네킹 크기의 공을 씀(`phys/fall.mjs` 부위별 접촉 공, `world/edge.mjs` 로프 반지름, `rig/body.mjs` `RADIUS`). 새 인물용 공은 액션 이식 때 메시에서 다시 뽑아야 함(위의 관절 공이 출발점).
     - 발가락 관절이 없음. pixel-boxer는 `ToeBase`가 있어 뒤꿈치를 들 때 발끝이 바닥에 남음(`rig/solve.mjs`). 새 rig는 발목에서 끝나 뒤꿈치를 들면 신발 전체가 기울어짐.
     - 척추 관절이 하나 적음. pixel-boxer는 `Hips` · `Spine1`(허리) · `Spine2` · `Chest`, 새 rig는 `hips` · `abd`(허리) · `chest`. 허리는 1:1로 옮겨지고, `Spine2`와 `Chest`의 회전은 `chest` 하나에 합쳐짐.
+
+> 둘 중 더 많은 관절로 양변을 맞춥니다.
+
+- 읽은 뜻(12-16): 두 뼈대(pixel-boxer의 관절 22개, 새 rig의 19개 + root) 중 관절이 많은 pixel-boxer 쪽으로 새 rig를 맞춤. 가슴을 `spine2`(pixel-boxer `Spine2`)와 `chest`(`Chest`)로 나누고, 발가락 관절 `toeL` · `toeR`(`ToeBase`)를 더함. root를 빼고 22개가 pixel-boxer와 1:1로 대응(이름 대응표를 `rig.py`에 둠). 같은 질문에 묶었던 아웃복서 관절의 중심 맞춤(좌우 관절을 그 높이 몸의 가운데 기준으로)도 함께 함. 바뀐 뼈로 가중치 · 몸 칠 · splat을 다시 만들고 같은 QC로 확인. `src/rig.ts`는 지금 옛 형식(20개 뼈의 `src/splatData.ts`)만 읽으므로 이번에는 그대로 두고, ⓔ에서 뼈 목록을 파일의 meta에서 읽게 바꿈(옛 형식도 계속 돌아가게).
