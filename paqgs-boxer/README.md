@@ -30,6 +30,8 @@ node tools/motion/clip.mjs <out>/src.json 1-2-3 5m [cover=1] [from]   # pixel-bo
 node tools/motion/bake.mjs <out>/src.json public/splats/splats_<이름>.json public/clips/1-2-3_<이름>.json   # 새 인물의 뼈대로 옮겨 구움(src/retarget.ts)
 python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_<이름>.json <out>/src.json <out>   # 프레임별 물리 QC <out>/clip_<이름>_clip.json · .jpg
 node bench/clip.mjs public/clips/1-2-3_<이름>.json <out>/play # (npm run bench를 켜 둔 채) 런타임으로 클립을 재생해 프레임마다 그림, 무게 중심 <out>/play/<이름>_com.json
+node tools/motion/author.mjs public/splats/splats_<이름>.json public/clips/1-2-3_new_<이름>.json [first=34] [gaps=14,18]   # 새 모션 문법(src/motion.ts)으로 쓴 1-2-3을 인물의 뼈대에서 풀어 구움. 주먹마다 빗나간 거리 · 팔이 펴진 정도 · 팔꿈치 각 · 궤도 길이 · 최고 속도를 찍음
+python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_new_<이름>.json - <out> new   # 문법으로 쓴 클립의 물리 QC(원본 클립 자리에 `-`: 두 발이 처음부터 끝까지 디딘 것으로 봄)
 ```
 
 - `fbx.py` 바이너리 FBX 읽기. `figure.py` 시트의 다섯 석상 중 하나를 떼어 m 단위로(부스러기 제거, 구멍 메움: 40변 이하, 8변을 넘는 것은 가운데 점에서 부채꼴로, 고리의 중간 밝기보다 어두운 조각은 그 밝기로, 아틀라스 틈까지 늘어난 UV는 이웃의 한 점으로; 석상에서 몸에 붙은 글러브는 떼어 냄: `FREE`, 면 그래프의 최소 절단으로 오목한 주름을 따라 자르고 양쪽 구멍을 자른 고리의 평면에서 귀 자르기(ear clipping)로 막음), 래스터화. `origin`을 주면 삼각형마다 소스에서의 번호도(구멍을 막은 것은 -1).
@@ -51,6 +53,13 @@ node bench/clip.mjs public/clips/1-2-3_<이름>.json <out>/play # (npm run bench
   - 글러브: 제 머리에 원본보다 깊이(두 구 반지름 합에 대한 비율) 들어가면 머리 밖으로 곧게 밀고 팔꿈치를 굽혀 맞춤.
   - 무게: 이 인물의 뼈별 무게로 계산한 무게 중심이 원본의 무게 중심(길이 비율만큼 키운 자리) 위에 오도록 골반을 바닥 위에서 옮김.
 - `tools/motion/clip.mjs` · `bake.mjs` 클립 뽑기와 굽기. 구운 클립(`public/clips/`)은 프레임마다 골반 이동과 뼈별 quaternion이고, `Rig.frame(move, q)`가 재생함
+- `src/m3.ts` 3×3 행렬 · 벡터 도우미(retarget.ts와 motion.ts가 같이 씀)
+- `src/motion.ts` 새 모션 문법. 동작을 "몸이 무엇을 하는가"로 적고 프레임마다 인물 자신의 뼈대(길이 · 무게)에서 풂
+  - 적는 것(`Controls`): 골반 · 가슴의 회전, 숙임, 앞발에 실린 무게 비율 `w`, 골반 높이 `h`, 발마다 돌린 각과 뒤꿈치를 든 각(볼을 축으로 돎, 볼은 제자리), 어깨 내밀기, 글러브마다 가드에서 목적지까지의 진행 `s`(직선 또는 굽은 길), 팔꿈치가 향하는 쪽
+  - 푸는 것(`solve`): 발 → 몸통(골반에서 가슴까지 나눠 돌림, 머리는 앞을 봄) → 다리(두 마디 IK, 닿지 않으면 골반을 내림) → 글러브(안 치는 손은 머리 옆 가드 자리) → 팔(어깨 · 팔꿈치 IK, 팔뚝과 글러브는 한 덩어리) → 골반을 바닥 위에서 옮겨 무게 중심(뼈별 질량)을 `w`가 가리키는 자리에 올림
+  - 시간(`track`): 값과 그 시각(프레임)을 적고 사이를 이음(`io` 천천히 출발 · 도착, `in` 도착할 때 가장 빠름 = 타격, `out` 멈추며 도착). 사슬은 시각을 어긋나게 적어 만듦(골반 → 가슴 → 어깨 → 주먹)
+  - `oneTwoHook` 제자리 1-2-3. 주먹이 닿는 자리는 같은 체격 상대의 턱 높이 머리 겉(머리 + 글러브 반지름의 0.8): 스트레이트는 앞면, 훅은 왼쪽 뺨. 거리는 잽이 팔 0.95에서 닿는 곳, 스트레이트(0.92)와 훅(팔꿈치 약 108°)은 무게 비율 `w`를 풀어 맞춤. 무게는 잽에서 스트레이트까지 한 번에 천천히 앞으로 감(가속 1 g 아래)
+- `tools/motion/author.mjs` 문법으로 쓴 동작을 구운 클립 형식으로 씀(`written: true`, `target`, `blows`, 프레임마다 `com` · `over` · `glove`)
 - `tools/motion/clip_qc.py` 구운 클립을 메시에 입혀 프레임마다 봄: 디딘 발의 신발 바닥 높이와 미끄러진 거리, 무게 중심이 디딘 발바닥의 볼록 껍질 안쪽으로 몇 cm인지(pixel-boxer의 규칙: 밖에 0.3 s 넘게 머물면 넘어짐), 속도가 실어 가는 자리, 무게 중심의 속도 · 가속(g), 글러브가 머리 · 서로에게 들어간 깊이. 원본 클립도 같은 잣대로 잼
 - meta의 `shape`(`rig.py` shape): 쉬는 자세에서 신발마다 가장 낮은 점의 높이(`sole`), 머리 · 글러브에 맞춘 구(`balls`). 리타깃이 발을 바닥에 놓고 글러브를 머리에서 떼는 데 씀
 - `tools/mesh/runtime_qc.py` 런타임 QC: 같은 파일을 브라우저(`bench/mesh.html` · `mesh.ts`, `bench/mesh.mjs`가 그림, 안티에일리어싱 없음)와 `splats.py` render로 같은 정사영 카메라 · 자세(석상 · 머리 · rest · 가드 · 스트레이트 · 허리 비틀기 · 발끝 서기)에서 그려 픽셀 대조(윤곽 IoU, 같은 색 비율, 2단계 안, PSNR), 무게 중심은 `rig.py`의 모든 자세에서 meta로 Python이 더한 값과 대조.

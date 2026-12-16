@@ -1,0 +1,221 @@
+// The motion grammar of the painted fighters: an action is written as what the body does, phase by phase, and the pose
+// of each frame is solved on the fighter's own skeleton, with his own lengths and weights (the model's meta).
+//   feet     where the ball of each foot is on the floor, how the foot is turned and how far its heel is raised: a foot
+//            that pivots turns on its ball, which stays where it is
+//   weight   how much of him is over the front foot (w: 0 the rear ball, 1 the front foot): the pelvis is moved over
+//            the floor until his centre of mass (each bone's mass at its middle) is over that point
+//   chain    the turn goes up the body in order, each link starting a little after the one below: pelvis, chest,
+//            shoulder, and last the fist
+//   fist     the glove's middle goes from the guard to a point in the world (where the other man's head is) along a
+//            line (jab, cross) or round a bend (hook), fastest as it lands; the arm is solved to put it there, the
+//            elbow on the side the punch asks for. A glove not punching is kept at the guard, by the head
+// Coordinates: x to his left, y up, z ahead (three.js's), metres, radians. No dependencies: the browser and node run the
+// same file (tools/motion/author.mjs writes a clip that Rig.frame plays).
+import { type V3, type M3, I3, mul, app, tr, rx, ry, add, sub, scl, dot, cross, len, unit, fromCols } from './m3.ts';
+import type { TargetRig } from './retarget.ts';
+
+const DEG = Math.PI / 180;
+/** pixel-boxer's man: the length of his leg, and where the balls of his feet are in his guard (his own size) */
+const SOURCE = { leg: 0.83, ball: { L: [0.103, 0.328], R: [-0.247, -0.153] } };
+
+export type Side = 'L' | 'R';
+/** a glove: s 0 at the guard, 1 at `to` (round `by` if given) */
+export interface Glove { s: number; to: V3 | null; by?: V3 | null }
+/** what the body is told for one frame */
+export interface Controls {
+  pelvis: number; chest: number;                     // turned about the up axis (left shoulder forward: negative)
+  lean: number;                                      // the trunk tipped forward
+  w: number; h: number;                              // weight over the front foot; the hips' height as a share of the legs' length
+  foot: Record<Side, { yaw: number; heel: number }>; // each foot turned, and its heel raised (turning on the ball)
+  clav: Record<Side, number>;                        // the shoulder pushed forward
+  glove: Record<Side, Glove>;
+  pole: Record<Side, V3>;                            // which way the elbow is from the line shoulder to fist
+}
+export interface Solved {
+  move: V3; local: Record<string, M3>; R: Record<string, M3>; P: Record<string, V3>;
+  com: V3; over: V3; glove: Record<Side, V3>; reach: Record<Side, number>; elbow: Record<Side, number>; drop: number; short: number;
+}
+
+/** What does not change from frame to frame for a fighter. */
+export function fighter(T: TargetRig) {
+  const ref = (b: string) => T.ref[b] as V3, off = (a: string, b: string) => sub(ref(a), ref(b));
+  const k = (len(off('shinL', 'thighL')) + len(off('footL', 'shinL')) + len(off('shinR', 'thighR')) + len(off('footR', 'shinR'))) / 2 / SOURCE.leg;
+  const turn: Record<string, M3> = {}, sole = T.shape ? T.shape.sole : { L: 0, R: 0 };
+  // (each foot's rest turn-out taken out, so that a foot told to point ahead does: the whole leg with it)
+  for (const s of ['L', 'R']) { const d = off('toe' + s, 'foot' + s); turn[s] = ry(-Math.atan2(d[0], d[2])); }
+  const balls = T.shape ? T.shape.balls : null;
+  const arm = {} as Record<Side, { l1: number; l2: number; v: V3; frame: M3 }>;
+  for (const s of ['L', 'R'] as Side[]) {
+    // (the forearm and the glove as one piece: from the elbow to the glove's middle)
+    const v = add(off('hand' + s, 'fore' + s), balls ? balls['glove' + s].c : [0, -0.14, 0]);
+    const vh = unit(v), e1 = unit(sub([1, 0, 0], scl(vh, vh[0])));
+    arm[s] = { l1: len(off('fore' + s, 'upper' + s)), l2: len(v), v, frame: fromCols(e1, vh, cross(e1, vh)) };
+  }
+  const ball = {} as Record<Side, [number, number]>;
+  for (const s of ['L', 'R'] as Side[]) ball[s] = [SOURCE.ball[s][0] * k, SOURCE.ball[s][1] * k];
+  return { T, k, turn, sole, arm, ball, head: { c: (balls ? balls.head.c : [0, 0.07, 0.02]) as V3, r: balls ? balls.head.r : 0.1 }, glove: balls ? balls.gloveL.r : 0.093 };
+}
+export type Fighter = ReturnType<typeof fighter>;
+
+/** One frame: the body as told, solved on his skeleton. */
+export function solve(F: Fighter, c: Controls): Solved {
+  const { T } = F, ref = (b: string) => T.ref[b] as V3, off = (a: string, b: string) => sub(ref(a), ref(b));
+  const R: Record<string, M3> = { root: I3() }, P: Record<string, V3> = { root: [0, 0, 0] };
+  // the feet
+  const ankle = {} as Record<Side, V3>, ballAt = {} as Record<Side, V3>;
+  for (const s of ['L', 'R'] as Side[]) {
+    const f = c.foot[s];
+    R['foot' + s] = mul(mul(ry(f.yaw), rx(f.heel)), F.turn[s]); R['toe' + s] = mul(ry(f.yaw), F.turn[s]);
+    ballAt[s] = [F.ball[s][0], ref('toe' + s)[1] - F.sole[s], F.ball[s][1]];
+    ankle[s] = sub(ballAt[s], app(R['foot' + s], off('toe' + s, 'foot' + s)));
+  }
+  // the trunk, turned and tipped from the pelvis up; the head keeps looking ahead
+  const d = c.chest - c.pelvis, hy = c.chest * 0.3;
+  R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(ry(c.pelvis + d * 0.3), rx(c.lean * 0.5));
+  R.spine2 = mul(ry(c.pelvis + d * 0.65), rx(c.lean * 0.8)); R.chest = mul(ry(c.chest), rx(c.lean));
+  R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14));
+  for (const s of ['L', 'R'] as Side[]) R['clav' + s] = mul(R.chest, ry((s === 'L' ? -1 : 1) * c.clav[s]));
+  // where his weight is to be: on the line from the rear ball to the front foot
+  // (a little behind the front ball: under the foot while it is flat, and still on the floor once its heel is raised)
+  const front: V3 = [ballAt.L[0], 0, ballAt.L[2] - 0.035 * F.k], over: V3 = [ballAt.R[0] + (front[0] - ballAt.R[0]) * c.w, 0, ballAt.R[2] + (front[2] - ballAt.R[2]) * c.w];
+  const legs = (len(off('shinL', 'thighL')) + len(off('footL', 'shinL')) + len(off('shinR', 'thighR')) + len(off('footR', 'shinR'))) / 2;
+  const base = (ref('footL')[1] - F.sole.L + ref('footR')[1] - F.sole.R) / 2, midRef = sub(scl(add(ref('thighL'), ref('thighR')), 0.5), ref('hips'));
+  let hips = sub([over[0], base + legs * c.h, over[2]], app(R.hips, midRef));
+  let drop = 0, short = 0, com: V3 = [0, 0, 0];
+  const glove = {} as Record<Side, V3>, reach = {} as Record<Side, number>, elbow = {} as Record<Side, number>;
+  const body = () => {
+    // the legs: the hips lowered until both reach, the knee pointing between where the foot and the pelvis point
+    drop = 0; short = 0;
+    for (const s of ['L', 'R'] as Side[]) {
+      const h = add(hips, app(R.hips, off('thigh' + s, 'hips'))), v = sub(ankle[s], h), L = (len(off('shin' + s, 'thigh' + s)) + len(off('foot' + s, 'shin' + s))) * 0.9995, flat = Math.hypot(v[0], v[2]);
+      if (len(v) > L && flat < L) drop = Math.max(drop, -v[1] - Math.sqrt(L * L - flat * flat));
+    }
+    hips = [hips[0], hips[1] - drop, hips[2]];
+    for (const s of ['L', 'R'] as Side[]) {
+      const h = add(hips, app(R.hips, off('thigh' + s, 'hips'))), l1 = len(off('shin' + s, 'thigh' + s)), l2 = len(off('foot' + s, 'shin' + s)), v = sub(ankle[s], h), most = (l1 + l2) * 0.9995;
+      let dd = len(v);
+      if (dd > most) { short = Math.max(short, dd - most); dd = most; }
+      const u = unit(v), knee = app(ry(c.foot[s].yaw * 0.7 + c.pelvis * 0.3), [0, 0, 1]), fwd = unit(sub(knee, scl(u, dot(knee, u)))), hinge = cross(fwd, u);
+      const a1 = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), up = Math.sqrt(Math.max(0, l1 * l1 - a1 * a1)), kn = add(h, add(scl(u, a1), scl(fwd, up))), ft = add(h, scl(u, dd));
+      const y1 = unit(sub(h, kn)), y2 = unit(sub(kn, ft));
+      R['thigh' + s] = mul(fromCols(hinge, y1, cross(hinge, y1)), F.turn[s]); R['shin' + s] = mul(fromCols(hinge, y2, cross(hinge, y2)), F.turn[s]);
+    }
+    const place = (b: string) => { P[b] = b === 'hips' ? hips : add(P[T.parent[b]], app(R[T.parent[b]], off(b, T.parent[b]))); };
+    for (const b of T.bones) if (b !== 'root' && !/^(fore|hand)/.test(b)) place(b);
+    // the gloves: at the guard (by his cheeks, his eyes over them: the lead one ahead, the rear one by the jaw) or on
+    // the way to where they are sent
+    const hc = add(P.head, app(R.head, F.head.c)), g = ry(c.chest * 0.5), far = F.head.r + F.glove;
+    for (const s of ['L', 'R'] as Side[]) {
+      const side = s === 'L' ? 1 : -1, A = F.arm[s], q = c.glove[s];
+      const guard = add(hc, app(g, scl(s === 'L' ? [0.5, -0.95, 1.2] : [-0.66, -0.9, 0.7], far)));
+      let at = guard;
+      if (q.to && q.s > 0) {
+        const t = q.s;
+        at = q.by ? add(add(scl(guard, (1 - t) * (1 - t)), scl(q.by, 2 * t * (1 - t))), scl(q.to, t * t)) : add(scl(guard, 1 - t), scl(q.to, t));
+      }
+      // the arm: shoulder, elbow, and the forearm with its glove as one piece
+      const S = P['upper' + s], v = sub(at, S), dd = Math.min(Math.max(len(v), Math.abs(A.l1 - A.l2) + 1e-4), (A.l1 + A.l2) * 0.9995), u = unit(v);
+      const pole = app(g, [c.pole[s][0] * side, c.pole[s][1], c.pole[s][2]]), e = unit(sub(pole, scl(u, dot(pole, u)))), X = unit(cross(u, e));
+      const a1 = (A.l1 * A.l1 - A.l2 * A.l2 + dd * dd) / (2 * dd), up = Math.sqrt(Math.max(0, A.l1 * A.l1 - a1 * a1)), el = add(S, add(scl(u, a1), scl(e, up))), end = add(S, scl(u, dd));
+      const d1 = unit(sub(el, S)), d2 = unit(sub(end, el)), y1 = scl(d1, -1);
+      R['upper' + s] = fromCols(X, y1, cross(X, y1));
+      // (the forearm's own line is a little off the line from the elbow to the glove's middle: it is that line that is put on d2)
+      R['fore' + s] = R['hand' + s] = mul(fromCols(X, d2, cross(X, d2)), tr(A.frame));
+      place('fore' + s); place('hand' + s);
+      glove[s] = add(P['fore' + s], app(R['fore' + s], A.v)); reach[s] = len(sub(glove[s], S)) / (A.l1 + A.l2);
+      elbow[s] = Math.acos(Math.max(-1, Math.min(1, dot(scl(d1, -1), unit(sub(P['hand' + s], P['fore' + s])))))) / DEG;
+    }
+    com = [0, 0, 0];
+    let kg = 0;
+    if (T.mass) for (const [b, m] of Object.entries(T.mass.bones)) { com = add(com, scl(add(P[b], app(R[b], m.com)), m.kg)); kg += m.kg; }
+    com = kg ? scl(com, 1 / kg) : [hips[0], hips[1], hips[2]];
+  };
+  body();
+  // the pelvis moved over the floor until his centre of mass is over where his weight is to be
+  for (let i = 0; i < 4 && T.mass; i++) { hips = [hips[0] + over[0] - com[0], hips[1] + drop, hips[2] + over[2] - com[2]]; body(); }
+  const local: Record<string, M3> = {};
+  for (const b of T.bones) local[b] = b === 'root' ? I3() : mul(tr(R[T.parent[b]]), R[b]);
+  return { move: sub(hips, ref('hips')), local, R, P, com, over, glove, reach, elbow, drop, short };
+}
+
+// ── time: a value told at moments (frames), and how it gets from one to the next ─────────────────────────────────────
+/** io: off slowly, on slowly (least jerk); in: faster and faster, fastest as it arrives (a blow); out: slowing to a stop */
+export type Ease = 'io' | 'in' | 'out';
+export type Key = [at: number, value: number, ease?: Ease];
+const eased = (u: number, e: Ease = 'io') => (e === 'in' ? u * u : e === 'out' ? 1 - (1 - u) * (1 - u) : u * u * u * (10 - 15 * u + 6 * u * u));
+export const track = (keys: Key[]) => (t: number) => {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * eased((t - a[0]) / (b[0] - a[0]), b[2]); }
+  return keys[keys.length - 1][1];
+};
+
+/** A blow as the grammar writes it: when its fist lands (frames from the start), and with which hand. */
+export interface Blow { name: string; hand: Side; starts: number; lands: number; to: V3 }
+export interface Written { name: string; frames: number; fps: number; blows: Blow[]; target: V3; at: (t: number) => Controls; said: Record<string, number> }
+
+/** The one-two and the lead hook, orthodox (left foot forward), thrown at the head of a man his own size.
+ *  The jab lands at `first` (frames), the cross `gaps[0]` after it, the hook `gaps[1]` after that. */
+export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [14, 18]): Written {
+  const J = first, X = J + gaps[0], H = X + gaps[1], end = H + 34, k = F.k;
+  const guard = { pelvis: -28, chest: -36, lean: 6, w: 0.5, h: 0.9 };
+  const write = (p: { D: number; y: number; wx: number; wh: number }): ((t: number) => Controls) => {
+    const { straight, round, by } = ends(p);
+    // the chain, link after link (degrees here): the pelvis leads, the chest follows, the fist comes last
+    const pelvis = track([[J - 7, guard.pelvis], [J - 2, -36], [X - 10, -33], [X - 3, 18], [X + 2, 18], [H - 10, 22], [H - 3, -40], [H + 3, -46], [end - 6, guard.pelvis]]);
+    const chest = track([[J - 6, guard.chest], [J, -52], [X - 9, -46], [X - 1, 32], [X + 2, 36], [H - 10, 40], [H - 1, -58], [H + 3, -66], [end - 6, guard.chest]]);
+    const lean = track([[J - 7, guard.lean], [J, 8], [X - 9, 8], [X, 12], [H - 10, 9], [H, 6], [end, guard.lean]]);
+    // (his weight is the slow thing: it goes forward in one move through the jab and the cross, as fast as his shoes
+    // can push it and no faster, and the turns ride on it)
+    const w = track([[J - 12, guard.w], [X + 2, p.wx], [H, p.wh], [H + 4, p.wh], [end - 4, guard.w]]);
+    const h = track([[X - 10, guard.h], [X - 5, 0.885], [X, 0.895], [H - 10, 0.88], [H, 0.9], [end, guard.h]]);
+    // the feet: the rear one turns on its ball behind the cross, the front one behind the hook
+    const rearYaw = track([[X - 10, -48], [X - 1, -12], [X + 2, -12], [X + 12, -48]]), rearHeel = track([[X - 10, 10], [X - 1, 32], [X + 2, 32], [X + 12, 10]]);
+    const frontYaw = track([[H - 10, -12], [H - 1, -48], [H + 3, -48], [H + 16, -12]]), frontHeel = track([[H - 10, 0], [H - 1, 14], [H + 3, 14], [H + 16, 0]]);
+    const clavL = track([[J - 4, 0], [J, 12], [J + 8, 0], [H - 6, 0], [H, 8], [H + 12, 0]]), clavR = track([[X - 5, 0], [X, 14], [X + 10, 0]]);
+    // the fists: out fastest as they land, a little through, and back to the guard
+    const jab = track([[J - 5, 0], [J, 1, 'in'], [J + 2, 1.07, 'out'], [J + 12, 0]]), cross_ = track([[X - 7, 0], [X, 1, 'in'], [X + 2, 1.06, 'out'], [X + 14, 0]]);
+    const hook = track([[H - 9, 0], [H, 1, 'in'], [H + 3, 1.12, 'out'], [H + 18, 0]]);
+    // (the elbow: down in the guard, turning out as a straight punch goes, out and up to the fist's height for the hook)
+    const outL = track([[J - 5, 0], [J, 0.75], [J + 12, 0], [H - 9, 0], [H - 4, 1.6], [H + 3, 1.6], [H + 18, 0]]), outR = track([[X - 7, 0], [X, 0.75], [X + 14, 0]]);
+    return (t: number): Controls => {
+      const hooking = t > H - 9.5, sL = hooking ? hook(t) : jab(t), oL = outL(t), oR = outR(t);
+      return {
+        pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, w: w(t), h: h(t),
+        foot: { L: { yaw: frontYaw(t) * DEG, heel: frontHeel(t) * DEG }, R: { yaw: rearYaw(t) * DEG, heel: rearHeel(t) * DEG } },
+        clav: { L: clavL(t) * DEG, R: clavR(t) * DEG },
+        glove: { L: { s: sL, to: hooking ? round : straight, by: hooking ? by : null }, R: { s: cross_(t), to: straight } },
+        pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
+      };
+    };
+  };
+  // where a fist lands: on the other man's head (a head and a glove like his own, pressed in by a fifth), a straight
+  // punch on its front, the hook on its side toward the front (his cheek), coming round from the left
+  const press = (F.head.r + F.glove) * 0.8;
+  const ends = (q: { D: number; y: number }) => {
+    const straight: V3 = [0, q.y, q.D - press], round: V3 = [press * 0.76, q.y - 0.02, q.D - press * 0.65];
+    return { straight, round, by: [round[0] + 0.36 * k, round[1] + 0.02, round[2] - 0.2 * k] as V3 };
+  };
+  // the other man's head: his jaw as high as his own in the guard (a little under the joint between the ears), as far
+  // as his jab lands with the arm not yet straight (0.95 of it: the rest is the push through)
+  const A = F.arm, bent = (s: Side, deg: number) => Math.sqrt(A[s].l1 ** 2 + A[s].l2 ** 2 - 2 * A[s].l1 * A[s].l2 * Math.cos(deg * DEG)) / (A[s].l1 + A[s].l2);
+  let p = { D: 0.8 * k, y: 0, wx: 0.7, wh: 0.6 };
+  const g0 = solve(F, write(p)(0));
+  p.y = g0.P.head[1] - 0.03 * k;
+  const far = () => {
+    const s = solve(F, write(p)(J)), S = s.P.upperL, L = (A.L.l1 + A.L.l2) * 0.95, dx = -S[0], dy = p.y - S[1];
+    p.D = S[2] + Math.sqrt(Math.max(0, L * L - dx * dx - dy * dy)) + press;
+  };
+  // how far over the front foot he must be for the cross to land as stretched, and for the hook to land bent at 100 degrees
+  const fit = (key: 'wx' | 'wh', at: number, side: Side, to: V3, goal: number, lo: number, hi: number) => {
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2, s = solve(F, write({ ...p, [key]: mid })(at));
+      if (len(sub(to, s.P['upper' + side])) / (A[side].l1 + A[side].l2) > goal) lo = mid; else hi = mid;
+    }
+    p = { ...p, [key]: (lo + hi) / 2 };
+  };
+  // (the jab lands with his weight on its way to where the cross wants it: the three are settled together)
+  for (let i = 0; i < 4; i++) { far(); fit('wx', X, 'R', ends(p).straight, 0.92, 0.45, 0.8); fit('wh', H, 'L', ends(p).round, bent('L', 108), 0.5, 0.8); }
+  const e = ends(p);
+  return { name: '1-2-3', frames: end + 10, fps: 60, target: [0, p.y, p.D], at: write(p), said: { distance: p.D, height: p.y, weightCross: p.wx, weightHook: p.wh },
+    blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight }, { name: 'cross', hand: 'R', starts: X - 7, lands: X, to: e.straight }, { name: 'hook', hand: 'L', starts: H - 9, lands: H, to: e.round }] };
+}

@@ -1,5 +1,5 @@
 """A baked clip (tools/motion/bake.mjs) held to the ground and to the body's weight, frame by frame:
-  python3 -I tools/motion/clip_qc.py <infighter|outboxer> <clip.json> <source clip.json> <out> [tag]
+  python3 -I tools/motion/clip_qc.py <infighter|outboxer> <clip.json> <source clip.json | -> <out> [tag]
     ->  <out>/clip_<name>_<tag>.json   every frame's numbers and the summary
         <out>/clip_<name>_<tag>.jpg    frames of it (front, side, the floor from above) and the numbers over time
 The mesh is skinned into every frame (tools/mesh/rig.py), so the feet are the shoes' own soles, and the weight is each
@@ -16,7 +16,9 @@ bone's mass at its middle (the model's meta: tools/mesh/mass.py), which follows 
   speed    how fast the centre moves over the floor, and how hard it is pushed (its acceleration as a share of g: over
            about 1, no shoe grips that hard). Frames held still by a blow (pixel-boxer stops the clock) are left out
   gloves   how far each glove is into the head, and into the other glove (balls fitted to the mesh's own)
-and the source's own frames by the same measures (its Dempster shares, its soles and balls as its audit has them)."""
+and the source's own frames by the same measures (its Dempster shares, its soles and balls as its audit has them).
+A clip written in the fighters' own grammar (tools/motion/author.mjs) has no source: `-` in its place. Both its feet are
+down and planted from first frame to last (a foot that pivots turns on its ball), and nothing holds its clock."""
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'mesh'))
 import numpy as np, cv2
@@ -124,7 +126,7 @@ def measure(M, clip, src):
         rows.append(dict(low=low, floor=float(V[:, 1].min()), com=com[i], hull=hull, sole=pts, margin=mg, strict=inside(strict, com[i, [0, 2]])[0],
                          carried=inside(pts, com[i, [0, 2]] + v[i, [0, 2]] * w0)[0], to=com[i, [0, 2]] + v[i, [0, 2]] * w0,
                          speed=float(np.hypot(*v[i, [0, 2]])), push=float(np.hypot(*a[i, [0, 2]]) / G),
-                         ball={s: fr['P']['toe' + s] for s in 'LR'}, want=k * np.array(src[i]['com']),
+                         ball={s: fr['P']['toe' + s] for s in 'LR'}, want=k * np.array(src[i]['com']) if 'com' in src[i] else None,
                          into={'gloveL': BL['head'][2] + BL['gloveL'][2] - np.linalg.norm(c['gloveL'] - c['head']), 'gloveR': BL['head'][2] + BL['gloveR'][2] - np.linalg.norm(c['gloveR'] - c['head']),
                                'gloves': BL['gloveL'][2] + BL['gloveR'][2] - np.linalg.norm(c['gloveL'] - c['gloveR'])}))
     return FR, rows, {k_: round(r, 3) for k_, (b, x, r) in BL.items()}
@@ -143,14 +145,15 @@ def summary(rows, src, clip, dt):
             m = np.array([np.nan if r[key] is None else r[key] for r in R]); out = np.nan_to_num(m, nan=-1) < 0
             S[who + key] = dict(least_cm=round(float(np.nanmin(m) * 100), 1), at=int(np.nanargmin(m)), mean_cm=round(float(np.nanmean(m) * 100), 1),
                                 outside_frames=int(out.sum()), longest_outside=runs(out), no_support_frames=int(np.isnan(m).sum()))
-    S['topples'] = bool(S['margin']['longest_outside'] > TOPPLE); S['source_topples'] = bool(S['source_margin']['longest_outside'] > TOPPLE)
-    for who, R in (('', rows), ('source_', src)):
+    S['topples'] = bool(S['margin']['longest_outside'] > TOPPLE); own = 'margin' in src[0]
+    if own: S['source_topples'] = bool(S['source_margin']['longest_outside'] > TOPPLE)
+    for who, R in (('', rows), ('source_', src))[:2 if own else 1]:
         S[who + 'speed_m_s'] = round(max(r['speed'] for r in R), 2); S[who + 'push_g'] = round(max(r['push'] for r in R), 2)
         S[who + 'push_over_1g_frames'] = int(sum(r['push'] > 1 for r in R))
         S[who + 'into_cm'] = {key: [round(float(max(r['into'][key] for r in R) * 100), 1), int(np.argmax([r['into'][key] for r in R]))] for key in ('gloveL', 'gloveR', 'gloves')}
-    off = np.array([r['com'][[0, 2]] - r['want'][[0, 2]] for r in rows]); S['centre_from_source_cm'] = round(float(np.linalg.norm(off, axis=1).max() * 100), 2)
+    if own: off = np.array([r['com'][[0, 2]] - r['want'][[0, 2]] for r in rows]); S['centre_from_source_cm'] = round(float(np.linalg.norm(off, axis=1).max() * 100), 2)
     S['centre_height_m'] = [round(float(min(r['com'][1] for r in rows)), 3), round(float(max(r['com'][1] for r in rows)), 3)]
-    S['pelvis_moved_cm'] = round(float(max(np.hypot(f['shift'][0], f['shift'][2]) for f in clip['frames']) * 100), 1)
+    if own: S['pelvis_moved_cm'] = round(float(max(np.hypot(f['shift'][0], f['shift'][2]) for f in clip['frames']) * 100), 1)
     S['hips_lowered_cm'] = round(float(max(f['drop'] for f in clip['frames']) * 100), 1); S['leg_short_cm'] = round(float(max(f['short'] for f in clip['frames']) * 100), 1)
     S['held_frames'] = int(sum(r['held'] for r in src))
     return S
@@ -173,7 +176,8 @@ def picture(M, FR, rows, src, ticks, events):
         fl = np.full((h, w, 3), 245, np.uint8); sc = 300; o = np.array([0.0, -0.2]); pt = lambda p: (int(w / 2 + (p[0] - o[0]) * sc), int(h / 2 - (-p[1] - o[1]) * sc))
         for p in r['sole'][::2]: cv2.circle(fl, pt(p), 1, (150, 150, 150), -1)
         if r['hull'] is not None: cv2.polylines(fl, [np.array([pt(p) for p in r['hull']], np.int32)], True, (0, 150, 0), 2)
-        cv2.circle(fl, pt(r['want'][[0, 2]]), 7, (0, 140, 255), -1); cv2.circle(fl, pt(r['to']), 7, (0, 0, 255), 1, cv2.LINE_AA); cv2.circle(fl, pt(r['com'][[0, 2]]), 4, (0, 0, 255), -1)
+        if r['want'] is not None: cv2.circle(fl, pt(r['want'][[0, 2]]), 7, (0, 140, 255), -1)
+        cv2.circle(fl, pt(r['to']), 7, (0, 0, 255), 1, cv2.LINE_AA); cv2.circle(fl, pt(r['com'][[0, 2]]), 4, (0, 0, 255), -1)
         cv2.putText(fl, 'floor (front down)', (4, 14), 0, 0.38, (0, 0, 0), 1, cv2.LINE_AA); mg = r['margin']; dn = ''.join(s_ for s_ in 'LR' if src[t]['down'][s_])
         cv2.putText(fl, f'{dn} down: {mg * 100:+.1f} cm' if mg is not None else 'no foot down', (4, h - 8), 0, 0.45, (0, 0, 180) if (mg or -1) < 0 else (0, 110, 0), 1, cv2.LINE_AA)
         tiles.append(np.hstack(out + [fl]))
@@ -182,17 +186,20 @@ def picture(M, FR, rows, src, ticks, events):
 
 if __name__ == '__main__':
     name, clip_at, src_at, out = sys.argv[1:5]; tag = sys.argv[5] if len(sys.argv) > 5 else 'clip'; os.makedirs(out, exist_ok=True)
-    M = load(name, out); clip = json.load(open(clip_at)); sc = json.load(open(src_at)); src = source(sc); dt = 1 / clip['fps']
+    M = load(name, out); clip = json.load(open(clip_at)); dt = 1 / clip['fps']
+    if src_at == '-': sc = dict(events=clip['events']); src = [dict(down=dict(L=True, R=True), planted=dict(L=True, R=True), held=False) for f in clip['frames']]
+    else: sc = json.load(open(src_at)); src = source(sc)
     FR, rows, BL = measure(M, clip, src); S = summary(rows, src, clip, dt); S['balls_m'] = BL
-    print(f'{name} {clip["id"]} ({tag}): {len(rows)} frames, scale {clip["scale"]}, balance {clip["balance"]}')
+    print(f'{name} {clip["id"]} ({tag}): {len(rows)} frames, scale {clip["scale"]}, balance {clip.get("balance", "written")}')
     for k, v in S.items(): print('  ', k, v)
     num = lambda x: None if x is None else round(float(x), 4)
-    json.dump(dict(name=name, clip=clip['id'], scale=clip['scale'], balance=clip['balance'], summary=S,
+    side = lambda s: dict(down=s['down'], planted=s['planted'], held=s['held']) if 'margin' not in s else dict(
+        down=s['down'], planted=s['planted'], held=s['held'], margin=num(s['margin']), carried=num(s['carried']), speed=num(s['speed']), push=num(s['push']), into={k: num(v) for k, v in s['into'].items()})
+    json.dump(dict(name=name, clip=clip['id'], scale=clip['scale'], balance=clip.get('balance'), summary=S,
                    frames=[dict(low={s: num(r['low'][s]) for s in 'LR'}, com=np.round(r['com'], 4).tolist(), margin=num(r['margin']), strict=num(r['strict']), carried=num(r['carried']),
                                 speed=num(r['speed']), push=num(r['push']), into={k: num(v) for k, v in r['into'].items()},
-                                source=dict(down=s['down'], planted=s['planted'], held=s['held'], margin=num(s['margin']), carried=num(s['carried']), speed=num(s['speed']), push=num(s['push']),
-                                            into={k: num(v) for k, v in s['into'].items()})) for r, s in zip(rows, src)]),
+                                source=side(s)) for r, s in zip(rows, src)]),
               open(os.path.join(out, f'clip_{name}_{tag}.json'), 'w'))
     # (the frames to look at: the guard, the worst of the weight, and each blow as it lands)
-    ticks = sorted({0, S['margin']['at']} | {e['tick'] for e in sc['events'] if e['type'] in ('hit', 'block', 'graze', 'whiff', 'parry')} | {len(rows) * 5 // 8})
+    ticks = sorted({0, S['margin']['at']} | {e['tick'] for e in sc['events'] if e['type'] in ('hit', 'block', 'graze', 'whiff', 'parry', 'lands')} | {len(rows) * 5 // 8})
     cv2.imwrite(os.path.join(out, f'clip_{name}_{tag}.jpg'), picture(M, FR, rows, src, ticks, sc['events']), [cv2.IMWRITE_JPEG_QUALITY, 88])
