@@ -1,4 +1,5 @@
-"""The skeleton of src/rig.ts (20 bones) set into each mesh, skin weights over its surface, and the mesh posed with them:
+"""The skeleton (root and pixel-boxer's 22 joints: SOMA) set into each mesh, skin weights over its surface, and the mesh
+posed with them:
   python3 -I tools/mesh/rig.py <infighter|outboxer> [out]  ->  <out>/rig_<name>.json (joints, rest pose, bind rotations)
                                                               <out>/rig_<name>.jpg (posed renders) and rig_<name>_weights.jpg
 Coordinates are the figure's (x its left, y back, z up, metres) until the rest pose, which is three.js's (x, z, -y).
@@ -11,26 +12,37 @@ from scipy.sparse.linalg import splu
 from figure import vnormals, raster, surface, texcol, Cam, shade
 from project import mesh_points
 
-BONES = ['root', 'hips', 'abd', 'chest', 'neck', 'head', 'clavL', 'upperL', 'foreL', 'handL', 'clavR', 'upperR', 'foreR', 'handR',
-         'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR']
-PARENT = dict(hips='root', abd='hips', chest='abd', neck='chest', head='neck', clavL='chest', upperL='clavL', foreL='upperL',
-              handL='foreL', clavR='chest', upperR='clavR', foreR='upperR', handR='foreR', thighL='hips', shinL='thighL',
-              footL='shinL', thighR='hips', shinR='thighR', footR='shinR')
-# where each bone's segment ends (a joint, or an end point: the crown, a glove's middle, a toe)
-END = dict(hips='abd', abd='chest', chest='neck', neck='head', head='top', clavL='upperL', upperL='foreL', foreL='handL',
-           handL='gloveL', clavR='upperR', upperR='foreR', foreR='handR', handR='gloveR', thighL='shinL', shinL='footL',
-           footL='toeL', thighR='shinR', shinR='footR', footR='toeR')
+# the joints of pixel-boxer's skeleton (src/rig/skeleton.mjs: a subset of SOMA's), one for one, and a root under them;
+# abd is its Spine1, the waist that turns like a disc between the pelvis and the chest
+BONES = ['root', 'hips', 'abd', 'spine2', 'chest', 'neck', 'head', 'clavL', 'upperL', 'foreL', 'handL', 'clavR', 'upperR', 'foreR', 'handR',
+         'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']
+PARENT = dict(hips='root', abd='hips', spine2='abd', chest='spine2', neck='chest', head='neck', clavL='chest', upperL='clavL',
+              foreL='upperL', handL='foreL', clavR='chest', upperR='clavR', foreR='upperR', handR='foreR', thighL='hips',
+              shinL='thighL', footL='shinL', toeL='footL', thighR='hips', shinR='thighR', footR='shinR', toeR='footR')
+SOMA = dict(hips='Hips', abd='Spine1', spine2='Spine2', chest='Chest', neck='Neck1', head='Head',
+            **{b + s: side + n for s, side in (('L', 'Left'), ('R', 'Right'))
+               for b, n in (('clav', 'Shoulder'), ('upper', 'Arm'), ('fore', 'ForeArm'), ('hand', 'Hand'),
+                            ('thigh', 'Leg'), ('shin', 'Shin'), ('foot', 'Foot'), ('toe', 'ToeBase'))})
+# where each bone's segment ends (a joint, or an end point: the crown, a glove's middle, the shoe's tip)
+END = dict(hips='abd', abd='spine2', spine2='chest', chest='neck', neck='head', head='top', clavL='upperL', upperL='foreL',
+           foreL='handL', handL='gloveL', clavR='upperR', upperR='foreR', foreR='handR', handR='gloveR', thighL='shinL',
+           shinL='footL', footL='toeL', toeL='tipL', thighR='shinR', shinR='footR', footR='toeR', toeR='tipR')
 
 # heights (m) read on the meshes (renders with a 2 cm grid, horizontal sections): knee, elbow and wrist where the limb
 # is narrowest, the shoulder in the middle of the deltoid's ball (`shx` out from the middle) a hand's breadth above the
 # armpit, the neck where it leaves the trapezius. The hip joints follow the body's proportions, not the shorts: a thigh
 # about as long as the shin, below the navel (the shorts' crotch hangs far lower). (R, L) where the sides differ.
-# The head turns about a point between the ears, a little below them (from the face's landmarks).
+# The head turns about a point between the ears, a little below them (from the face's landmarks). The waist (abd) is
+# where the trunk is narrowest; spine2 halfway from it to the chest, as in pixel-boxer's skeleton. Across, the paired
+# joints and the trunk's sit about the middle of the body at their height (halfway between its sides: the outboxer's
+# pelvis is 13 mm to his left of his knees' middle, the infighter as a whole 6 mm to his right).
 LEVELS = dict(
-    infighter=dict(ankle=0.11, knee=0.60, hip=1.03, hipx=0.105, hips=1.07, abd=1.20, chest=1.33, neck=1.55,
+    infighter=dict(ankle=0.11, knee=0.60, hip=1.03, hipx=0.105, hips=1.07, abd=1.20, spine2=1.265, chest=1.33, neck=1.55,
                    shoulder=1.44, shx=0.25, elbow=1.22, wrist=1.00, glove=0.86),
-    outboxer=dict(ankle=0.11, knee=0.645, hip=1.11, hipx=0.10, hips=1.15, abd=1.30, chest=1.45, neck=1.65,
+    outboxer=dict(ankle=0.11, knee=0.645, hip=1.11, hipx=0.10, hips=1.15, abd=1.30, spine2=1.375, chest=1.45, neck=1.65,
                   shoulder=1.53, shx=0.23, elbow=(1.265, 1.29), wrist=(0.98, 1.00), glove=0.86))
+# the toe joint (the ball of the foot, where the shoe bends) this far from the heel along the shoe
+TOE = 0.68
 
 def section(V, F, z):
     """The closed outlines where the plane at height z cuts the surface: per outline its segments' midpoints and lengths."""
@@ -56,6 +68,22 @@ def centre(V, F, z, near):
         if best is None or d < best[0]: best = (d, c)
     return best[1]
 
+def middle(V, F, z):
+    """Halfway between the body's sides at height z (of the outline whose centroid is nearest x = 0)."""
+    best = None
+    for mid, ln in section(V, F, z):
+        c = (mid * ln[:, None]).sum(0) / ln.sum()
+        if best is None or abs(c[0]) < best[0]: best = (abs(c[0]), (mid[:, 0].min() + mid[:, 0].max()) / 2)
+    return best[1]
+
+def shoe_at(V, F, y, x, z=0.04):
+    """The shoe's section square to its length at y (of the outline nearest (x, z)): the middle across, and up."""
+    best = None
+    for mid, ln in section(V[:, [0, 2, 1]], F, y):
+        c = (mid * ln[:, None]).sum(0) / ln.sum(); d = np.hypot(c[0] - x, c[1] - z)
+        if best is None or d < best[0]: best = (d, mid)
+    m = best[1]; return np.array([(m[:, 0].min() + m[:, 0].max()) / 2, y, (m[:, 1].min() + m[:, 1].max()) / 2])
+
 def depth_mid(V, F, z, x, half=0.02):
     """Halfway through the body from front to back at height z, across x +- half."""
     mids = np.concatenate([m for m, _ in section(V, F, z)]); m = np.abs(mids[:, 0] - x) < half
@@ -64,22 +92,24 @@ def depth_mid(V, F, z, x, half=0.02):
 def joints(name, V, F, P3=None):
     """The joints and end points in the figure's coordinates, in the statue's pose."""
     L = LEVELS[name]; side = lambda v, s: v[0 if s == 'R' else 1] if isinstance(v, tuple) else v; J = {}
-    for b in ('hips', 'abd', 'chest', 'neck'):
-        J[b] = np.array([0.0, depth_mid(V, F, L[b], 0.0), L[b]])
+    for b in ('hips', 'abd', 'spine2', 'chest', 'neck'):
+        x = middle(V, F, L[b]); J[b] = np.array([x, depth_mid(V, F, L[b], x), L[b]])
+    mh, ms = middle(V, F, L['hip']), middle(V, F, L['shoulder'])
     P3 = mesh_points(name, V, F) if P3 is None else P3
     ears = (P3['earL'] + P3['earR']) / 2; J['head'] = ears + [0, 0.005, -0.025]; J['top'] = np.array([J['head'][0], J['head'][1], V[:, 2].max() - 0.02])
     for s, sg in (('L', 1), ('R', -1)):
         # legs: knee in its outline, ankle on the line from the knee through the sock's middle
         knee = centre(V, F, L['knee'], (sg * 0.15, 0.05)); sock = centre(V, F, 0.25, (knee[0], knee[1]))
         t = (L['ankle'] - knee[2]) / (sock[2] - knee[2]); ank = knee + (sock - knee) * t
-        hip = np.array([sg * L['hipx'], depth_mid(V, F, L['hip'], sg * L['hipx']), L['hip']])
-        foot = V[(np.abs(V[:, 0] - ank[0]) < 0.08) & (V[:, 2] < 0.08)]
-        J['thigh' + s], J['shin' + s], J['foot' + s] = hip, knee, ank; J['toe' + s] = np.array([ank[0], foot[:, 1].min() + 0.03, 0.04])
+        hx = mh + sg * L['hipx']; hip = np.array([hx, depth_mid(V, F, L['hip'], hx), L['hip']])
+        foot = V[(np.abs(V[:, 0] - ank[0]) < 0.08) & (V[:, 2] < 0.08)]; heel, tip = foot[:, 1].max(), foot[:, 1].min()
+        toe = shoe_at(V, F, heel + TOE * (tip - heel), ank[0]); end = shoe_at(V, F, tip + 0.03, toe[0])
+        J['thigh' + s], J['shin' + s], J['foot' + s], J['toe' + s], J['tip' + s] = hip, knee, ank, toe, end
         # arms
-        sh = np.array([sg * L['shx'], depth_mid(V, F, L['shoulder'], sg * L['shx']), L['shoulder']])
+        sx = ms + sg * L['shx']; sh = np.array([sx, depth_mid(V, F, L['shoulder'], sx), L['shoulder']])
         el = centre(V, F, side(L['elbow'], s), (sg * 0.3, 0.03)); wr = centre(V, F, side(L['wrist'], s), (el[0], el[1]))
         gl = centre(V, F, side(L['glove'], s), (wr[0], wr[1]))
-        J['clav' + s] = np.array([sh[0] * 0.14, sh[1], sh[2] + 0.025]); J['upper' + s], J['fore' + s], J['hand' + s], J['glove' + s] = sh, el, wr, gl
+        J['clav' + s] = np.array([ms + (sh[0] - ms) * 0.14, sh[1], sh[2] + 0.025]); J['upper' + s], J['fore' + s], J['hand' + s], J['glove' + s] = sh, el, wr, gl
     return {k: np.asarray(v, float) for k, v in J.items()}
 
 # ── weights ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -132,7 +162,7 @@ def labels(V, F, J, P3):
     for bi, b in enumerate(bones):
         a, c = seg[b]; ax = (c - a) / np.linalg.norm(c - a); u = np.cross(ax, [0.3, 0.2, 1.0]); u /= np.linalg.norm(u); w = np.cross(ax, u)
         ang = np.linspace(0, 2 * np.pi, 24, endpoint=False); dirs = np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * w
-        ends = b in ('head', 'handL', 'handR', 'footL', 'footR')
+        ends = b in ('head', 'handL', 'handR', 'toeL', 'toeR')
         ts = np.linspace(0.05, 1.0 if ends else 0.95, 9); O = np.repeat(a + ts[:, None] * (c - a), len(dirs), 0); D = np.tile(dirs, (len(ts), 1))
         if ends: O = np.vstack([O, np.repeat(c[None], 13, 0)]); D = np.vstack([D, ax, *(ax * 0.6 + dirs[::2] * 0.8)])
         D = D / np.linalg.norm(D, axis=1, keepdims=True)
@@ -202,10 +232,11 @@ def skeleton(J):
     legs = [ln('thigh' + s, 'shin' + s) + ln('shin' + s, 'foot' + s) for s in 'LR']
     ankle = (Q['footL'][1] + Q['footR'][1]) / 2; hip_y = ankle + float(np.mean(legs)); lift = hip_y - (Q['thighL'][1] + Q['thighR'][1]) / 2
     up = np.array([0, lift, 0]); ref = {'root': np.zeros(3)}
-    for b in ('hips', 'abd', 'chest', 'neck', 'head', 'clavL', 'clavR', 'upperL', 'upperR', 'thighL', 'thighR'): ref[b] = Q[b] + up
+    for b in ('hips', 'abd', 'spine2', 'chest', 'neck', 'head', 'clavL', 'clavR', 'upperL', 'upperR', 'thighL', 'thighR'): ref[b] = Q[b] + up
     for s in 'LR':
         ref['fore' + s] = ref['upper' + s] - [0, ln('upper' + s, 'fore' + s), 0]; ref['hand' + s] = ref['fore' + s] - [0, ln('fore' + s, 'hand' + s), 0]
         ref['shin' + s] = ref['thigh' + s] - [0, ln('thigh' + s, 'shin' + s), 0]; ref['foot' + s] = ref['shin' + s] - [0, ln('shin' + s, 'foot' + s), 0]
+        ref['toe' + s] = ref['foot' + s] + (Q['toe' + s] - Q['foot' + s])     # (the foot keeps the statue's turn in the rest pose)
     W = {b: np.eye(3) for b in BONES}
     for s in 'LR':
         for b in ('upper', 'fore', 'hand', 'thigh', 'shin'): W[b + s] = towards(Q[END[b + s]] - Q[b + s])
@@ -232,17 +263,23 @@ def pose(V3, idx, w, ref, bind, lift, rots):
             out[m] += w[m, k, None] * (X @ Rp[b].T + Pp[b])
     return out
 
+# (the chest's turn split 0.4 : 0.6 between spine2 and chest, its lean and bend to the side evenly, as pixel-boxer's
+# animator does: anim/animator.mjs trunk)
 POSES = dict(
     rest={},
-    guard=dict(thighL=[-0.55, 0, 0.1], shinL=[0.7, 0, 0], thighR=[-0.15, 0, -0.12], shinR=[0.5, 0, 0], abd=[0.12, -0.35, 0], chest=[0.1, -0.25, 0],
+    guard=dict(thighL=[-0.55, 0, 0.1], shinL=[0.7, 0, 0], thighR=[-0.15, 0, -0.12], shinR=[0.5, 0, 0], abd=[0.12, -0.35, 0], spine2=[0.05, -0.1, 0], chest=[0.05, -0.15, 0],
                upperL=[-1.15, 0, 0.35], foreL=[-2.0, 0, 0], upperR=[-0.85, 0, -0.45], foreR=[-2.25, 0, 0]),
-    straight=dict(thighL=[-0.5, 0, 0.1], shinL=[0.55, 0, 0], thighR=[0.25, 0, -0.1], shinR=[0.35, 0, 0], abd=[0.15, 0.45, 0], chest=[0.12, 0.5, 0],
+    straight=dict(thighL=[-0.5, 0, 0.1], shinL=[0.55, 0, 0], thighR=[0.25, 0, -0.1], shinR=[0.35, 0, 0], abd=[0.15, 0.45, 0], spine2=[0.06, 0.2, 0], chest=[0.06, 0.3, 0],
                   upperL=[-1.0, 0, 0.4], foreL=[-2.1, 0, 0], upperR=[-1.55, 0, -0.1], foreR=[-0.1, 0, 0]),
     crouch=dict(thighL=[-1.0, 0, 0.15], shinL=[1.5, 0, 0], footL=[-0.5, 0, 0], thighR=[-1.0, 0, -0.15], shinR=[1.5, 0, 0], footR=[-0.5, 0, 0],
-                abd=[0.25, 0, 0], chest=[0.15, 0, 0], neck=[-0.2, 0, 0], head=[-0.15, 0, 0],
+                abd=[0.25, 0, 0], spine2=[0.075, 0, 0], chest=[0.075, 0, 0], neck=[-0.2, 0, 0], head=[-0.15, 0, 0],
                 upperL=[-1.2, 0, 0.3], foreL=[-2.2, 0, 0], upperR=[-1.2, 0, -0.3], foreR=[-2.2, 0, 0]),
+    # the waist (abd: pixel-boxer's Spine1) turning like a disc under the chest, the pelvis still
+    twist=dict(abd=[0, 0.45, 0], spine2=[0, 0.12, 0], chest=[0, 0.18, 0]),
+    # on the balls of the feet: the heels up, the toes flat
+    tiptoe=dict(footL=[0.55, 0, 0], toeL=[-0.55, 0, 0], footR=[0.55, 0, 0], toeR=[-0.55, 0, 0]),
     reach=dict(upperL=[0, 0, 1.45], upperR=[-2.6, 0, -0.2], foreR=[-0.3, 0, 0], clavL=[0, 0, 0.25], clavR=[0, 0, -0.2],
-               head=[0.2, 0.5, 0], neck=[0, 0.3, 0], chest=[0, 0, 0.15], thighL=[0, 0, 0.5], footL=[0, 0, -0.5]),
+               head=[0.2, 0.5, 0], neck=[0, 0.3, 0], spine2=[0, 0, 0.075], chest=[0, 0, 0.075], thighL=[0, 0, 0.5], footL=[0, 0, -0.5]),
 )
 
 # ── renders ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -285,9 +322,12 @@ if __name__ == '__main__':
     cv2.imwrite(os.path.join(out, f'rig_{name}.jpg'), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
     # the weights: each bone a colour (BGR; the trunk red to violet, the left limbs greens, the right ones blues and
     # violets, darker down the limb), mixed by weight; and the joints
-    pal = np.array([[0, 0, 0], [60, 60, 200], [60, 160, 230], [60, 220, 220], [160, 60, 200], [220, 120, 255], [40, 140, 40], [60, 220, 60],
-                    [140, 255, 140], [30, 90, 30], [140, 40, 40], [230, 80, 80], [255, 160, 160], [110, 30, 30], [200, 140, 40],
-                    [255, 200, 90], [150, 100, 20], [120, 40, 160], [200, 120, 240], [80, 20, 110]], np.float32)
+    PAL = dict(root=[0, 0, 0], hips=[60, 60, 200], abd=[60, 160, 230], spine2=[40, 110, 150], chest=[60, 220, 220], neck=[160, 60, 200],
+               head=[220, 120, 255], clavL=[40, 140, 40], upperL=[60, 220, 60], foreL=[140, 255, 140], handL=[30, 90, 30],
+               clavR=[140, 40, 40], upperR=[230, 80, 80], foreR=[255, 160, 160], handR=[110, 30, 30], thighL=[200, 140, 40],
+               shinL=[255, 200, 90], footL=[150, 100, 20], toeL=[90, 255, 255], thighR=[120, 40, 160], shinR=[200, 120, 240],
+               footR=[80, 20, 110], toeR=[255, 90, 255])
+    pal = np.array([PAL[b] for b in BONES], np.float32)
     Cv = (pal[idx] * w[..., None]).sum(1)
     tiles = []
     for yaw in (0, 90, 180, 270):
