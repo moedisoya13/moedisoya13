@@ -2,17 +2,17 @@
    out as the runtime plays it (the same clip as tools/motion/bake.mjs writes), with what each blow does: how near its
    fist comes to the other man's head, how stretched the arm is as it lands, how straight the fist's path is, how fast.
 
-     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=14,18]                                   */
+     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=16,18]                                   */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fighter, solve, oneTwoHook } from '../../src/motion.ts';
 import { quat } from '../../src/retarget.ts';
 
-const [metaAt, out, first = '34', gaps = '14,18'] = process.argv.slice(2);
+const [metaAt, out, first = '34', gaps = '16,18'] = process.argv.slice(2);
 const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta), W = oneTwoHook(F, +first, gaps.split(',').map(Number)),
   r = (x, n = 5) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const S = [];
-for (let t = 0; t < W.frames; t++) S.push(solve(F, W.at(t)));
-const frames = S.map(s => ({ move: s.move.map(x => r(x)), q: meta.bones.map(b => quat(s.local[b]).map(x => r(x))), drop: r(s.drop), short: r(s.short),
+const S = [], C = [];
+for (let t = 0; t < W.frames; t++) { C.push(W.at(t)); S.push(solve(F, C[t])); }
+const frames = S.map((s, t) => ({ down: [C[t].foot.L.down, C[t].foot.R.down], press: C[t].press.map(x => r(x)), move: s.move.map(x => r(x)), q: meta.bones.map(b => quat(s.local[b]).map(x => r(x))), drop: r(s.drop), short: r(s.short),
   com: s.com.map(x => r(x)), over: s.over.map(x => r(x)), glove: [s.glove.L.map(x => r(x)), s.glove.R.map(x => r(x))] }));
 const blows = W.blows.map(b => {
   const a = b.starts, p = S.slice(a, b.lands + 1).map(s => s.glove[b.hand]);
@@ -25,6 +25,6 @@ const blows = W.blows.map(b => {
 writeFileSync(out, JSON.stringify({ id: W.name + '@new', name: W.name, fps: W.fps, model: meta.name, bones: meta.bones, scale: r(F.k), written: true, target: W.target.map(x => r(x)), said: W.said, blows,
   events: W.blows.map(b => ({ tick: b.lands, type: 'lands', name: b.name })), frames }));
 console.log(`${meta.name}: ${W.name}, ${frames.length} frames; the other man's head ${(W.target[2] * 100).toFixed(1)} cm ahead, ${(W.target[1] * 100).toFixed(1)} cm up; ` +
-  `weight over the front foot ${W.said.weightCross.toFixed(2)} for the cross, ${W.said.weightHook.toFixed(2)} for the hook; hips lowered at most ${(Math.max(...S.map(s => s.drop)) * 100).toFixed(1)} cm, a leg short at most ${(Math.max(...S.map(s => s.short)) * 100).toFixed(1)} cm`);
+  `a step of ${(W.said.step * 100).toFixed(1)} cm, the chest turned ${W.said.turnCross.toFixed(0)} deg through behind the cross; hips lowered at most ${(Math.max(...S.map(s => s.drop)) * 100).toFixed(1)} cm, a leg short at most ${(Math.max(...S.map(s => s.short)) * 100).toFixed(1)} cm`);
 for (const b of blows) console.log(`  ${b.name.padEnd(5)} ${b.hand} frames ${b.from}-${b.lands}: misses by ${(b.miss * 100).toFixed(1)} cm, arm ${b.reach.toFixed(2)} of its length, elbow ${b.elbow.toFixed(0)} deg, ` +
   `fist goes ${(b.travel * 100).toFixed(0)} cm along ${(b.path * 100).toFixed(0)} cm, at most ${b.fastest.toFixed(1)} m/s`);
