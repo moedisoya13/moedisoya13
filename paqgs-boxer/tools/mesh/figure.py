@@ -226,6 +226,7 @@ def mend_uvs(V, F, UV, shape, most=6.0):
 def sample_at(img, xs, ys, border=cv2.BORDER_REPLICATE, value=0):
     """Bilinear samples of an image at many points (remap wants a 2D map of modest size)."""
     n = len(xs); k = 512; m = -(-n // k) * k
+    if n == 0: return np.zeros((0,) + img.shape[2:], img.dtype)                 # (remap refuses an empty map)
     mx = np.full(m, -1, np.float32); my = np.full(m, -1, np.float32); mx[:n] = xs; my[:n] = ys
     out = cv2.remap(img, mx.reshape(-1, k), my.reshape(-1, k), cv2.INTER_LINEAR, borderMode=border, borderValue=value)
     return out.reshape((m,) + img.shape[2:])[:n]

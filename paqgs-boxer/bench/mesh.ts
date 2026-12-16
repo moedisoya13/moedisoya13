@@ -20,7 +20,7 @@ const api = {
   },
   /** the statue's pose (true) or the rest pose */
   bind(on: boolean) { rig!.sheetPose(on); },
-  pose(rot: Record<string, [number, number, number]>) { for (const [nm, r] of Object.entries(rot)) rig!.bone(nm).rotation.set(r[0], r[1], r[2]); rig!.root.updateMatrixWorld(true); },
+  pose(rot: Record<string, [number, number, number]>) { for (const [nm, r] of Object.entries(rot)) rig!.bone(nm).rotation.set(r[0], r[1], r[2]); rig!.refresh(); },
   /** a frame of a baked clip (tools/motion/bake.mjs) */
   frame(move: number[], q: number[][]) { rig!.frame(move, q); },
   com() { const c = rig!.centreOfMass(); return c ? c.toArray() : null; },

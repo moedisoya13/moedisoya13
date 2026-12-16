@@ -86,24 +86,50 @@ def levels(V, F, C):
 # Deform bones are not animated: each follows a control bone by a rule (src/skeleton.ts does the same at runtime).
 #   twist  the limb's own turn about its length shared along it (t: 0 at the joint that leads the limb, 1 the whole):
 #          the upper arm, the forearm and the thigh are each three bones from joint to joint (t0, t1, and the bone itself)
-#   curl   a finger bone turned by a fixed angle toward the palm (the fist)
+#   curl   a finger bone turned by a fixed angle toward the palm (the fist): each of the four fingers three bones (its
+#          own knuckle, middle and end joints, found on its own outline), the thumb one
 TWIST = {'t0': 0.0, 't1': 0.5}
-FIST = dict(fing=np.deg2rad(88), fing2=np.deg2rad(95), thumb=np.deg2rad(55), thumb_in=np.deg2rad(35))
+FINGERS = 4
+CURL = (np.deg2rad(85), np.deg2rad(100), np.deg2rad(70))    # the fist: knuckle, middle and end joints (a fist's ~255 degrees)
+THUMB_OFF = 0.015          # the thumb lies this far outside the curled index finger's middle bone (m)
+PHALANX = (0.5, 0.78)      # the fingers' middle and end joints, as shares of knuckle to tip (the bones 4.5, 2.5 and 2 cm)
+FINGER = lambda i, sd, j: f'fing{i}{sd}' + ('' if j == 0 else f'.{j + 1}')   # (finger i from the thumb's side, joint j)
 
 def deform_bones():
     D = []
     for sd in 'LR':
         for b in ('upper', 'fore', 'thigh'):
             for key, t in TWIST.items(): D.append(dict(name=f'{b}{sd}.{key}', parent=rig.PARENT[b + sd], of=b + sd, rule='twist', t=t))
-        D += [dict(name='fing' + sd, parent='hand' + sd, of='hand' + sd, rule='curl', key='fing'), dict(name='fing2' + sd, parent='fing' + sd, of='hand' + sd, rule='curl', key='fing2'),
-              dict(name='thumb' + sd, parent='hand' + sd, of='hand' + sd, rule='curl', key='thumb')]
+        for i in range(1, FINGERS + 1):
+            for j in range(3): D.append(dict(name=FINGER(i, sd, j), parent='hand' + sd if j == 0 else FINGER(i, sd, j - 1), of='hand' + sd, rule='curl', key=j))
+        D.append(dict(name='thumb' + sd, parent='hand' + sd, of='hand' + sd, rule='curl', key='thumb'))
     return D
 DEFORM = deform_bones(); ALL = rig.BONES + [d['name'] for d in DEFORM]; DEF = {d['name']: d for d in DEFORM}
 PARENT = dict(rig.PARENT, **{d['name']: d['parent'] for d in DEFORM})
 
+def finger_lines(V, F, L, sg, knuck, k):
+    """Each finger's line in the T-pose (figure axes), from the thumb's side: its outline traced from where the fingers
+    part to its tip (an outline round one finger, not two grown together), its root where that line crosses the
+    knuckles. [(root, tip)] for the FINGERS longest."""
+    X = sg * V[:, 0]; tracks = []
+    for x in np.arange(L['knuckle'], X.max(), 0.002):
+        o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x)
+        o = [q for q in o if abs(q[0][1] - L['shoulder']) < 0.12 and 0.012 * k < q[1] < 0.115 * k and q[0][1] > knuck[2] - 0.012 * k]
+        for q in o:
+            y, z = q[0][0], q[0][1]; near = [t for t in tracks if x - t[-1][0] < 0.011 and abs(t[-1][1] - y) < 0.012 * k and abs(t[-1][2] - z) < 0.015 * k]
+            (min(near, key=lambda t: abs(t[-1][1] - y)).append((x, y, z)) if near else tracks.append([(x, y, z)]))
+    tracks = sorted([np.array(t) for t in tracks if len(t) >= 4], key=len)[::-1][:FINGERS]
+    lines = []
+    for t in tracks:
+        ay = np.polyfit(t[:, 0], t[:, 1], 1); az = np.polyfit(t[:, 0], t[:, 2], 1); x0, x1 = L['knuckle'], t[-1, 0] + 0.006 * k
+        lines.append((np.array([sg * x0, np.polyval(ay, x0), np.polyval(az, x0)]), np.array([sg * x1, np.polyval(ay, x1), np.polyval(az, x1)])))
+    lines.sort(key=lambda r: r[0][1])                                       # (the index first: the most forward)
+    if len(lines) < FINGERS: raise ValueError(f'hand {sg}: {len(lines)} fingers traced, {FINGERS} wanted')
+    return lines
+
 def hand_parts(V, F, L, sg):
-    """The hand's points (figure axes) as the fingers and thumb lie in the T-pose: the knuckles' middle, the fingers'
-    middle joints and tips, the thumb's root and tip."""
+    """The hand's points (figure axes) as the fingers and thumb lie in the T-pose: the knuckles' middle, each finger's
+    knuckle, middle and end joints and tip, the thumb's root and tip."""
     X = sg * V[:, 0]; tipx = X.max(); kn, k = L['knuckle'], V[:, 2].max() / 1.8
     def fingers(x):
         o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x)
@@ -111,7 +137,7 @@ def hand_parts(V, F, L, sg):
         if not o: return None
         hi = max(q[0][1] for q in o); fs = [q for q in o if q[0][1] > hi - 0.03]        # (the thumb hangs lower)
         P = np.concatenate([q[2] for q in fs]); c = P.mean(0); return np.array([sg * x, c[0], c[1]])
-    knuck = fingers(kn); tip = fingers(tipx - 0.012 * k); pip = knuck + 0.45 * (tip - knuck)
+    knuck = fingers(kn); fl = [(r, *(r + f * (t - r) for f in PHALANX), t) for r, t in finger_lines(V, F, L, sg, knuck, k)]
     # the thumb: the lowest, foremost outline between the wrist and the knuckles
     th = []
     for x in np.arange(L['wrist'] + 0.02 * k, tipx, 0.004):
@@ -120,7 +146,7 @@ def hand_parts(V, F, L, sg):
         if lo: q = min(lo, key=lambda q: q[0][1]); th.append(np.array([sg * x, q[0][0], q[0][1]]))
         elif len(th): break
     th = np.array(th); root = th[0] + (th[0] - th[-1]) * 0.35 if len(th) > 1 else knuck
-    return dict(knuck=knuck, pip=pip, tip=tip, troot=root, ttip=th[-1] if len(th) else knuck)
+    return dict(knuck=knuck, fingers=fl, troot=root, ttip=th[-1] if len(th) else knuck)
 
 def joints(M):
     """The joints and end points (figure axes) in the T-pose."""
@@ -141,7 +167,10 @@ def joints(M):
         sh = a(L['shx']); sh[0] = sg * L['shx']; el, wr = a(L['elbow']), a(L['wrist'])
         Hd = hand_parts(V, F, L, sg)
         J['clav' + sd] = np.array([ms + (sh[0] - ms) * 0.14, sh[1], sh[2] + 0.025 * k]); J['upper' + sd], J['fore' + sd], J['hand' + sd] = sh, el, wr
-        J['glove' + sd] = Hd['knuck']; J['fing' + sd] = Hd['knuck']; J['fing2' + sd] = Hd['pip']; J['fingtip' + sd] = Hd['tip']; J['thumb' + sd] = Hd['troot']; J['thumbtip' + sd] = Hd['ttip']
+        J['glove' + sd] = Hd['knuck']; J['thumb' + sd] = Hd['troot']; J['thumbtip' + sd] = Hd['ttip']
+        for i, pts in enumerate(Hd['fingers'], 1):
+            for j in range(3): J[FINGER(i, sd, j)] = pts[j]
+            J[f'fing{i}{sd}.tip'] = pts[3]
         for key, f in (('t0', 1 / 3), ('t1', 2 / 3)):
             for b, e in (('upper', 'fore'), ('fore', 'hand'), ('thigh', 'shin')): J[f'{b}{sd}.{key}'] = J[b + sd] + f * (J[e + sd] - J[b + sd])
     J['chin'] = np.array([hx, V[np.abs(V[:, 2] - L['chin']) < 0.006, 1].min(), L['chin']])
@@ -155,10 +184,13 @@ def segments(J):
         S['clav' + sd] = (J['clav' + sd], J['clav' + sd] + rig.REACH * (J['upper' + sd] - J['clav' + sd]))
         for b, e in (('upper', 'fore'), ('fore', 'hand'), ('thigh', 'shin')):
             S[f'{b}{sd}.t0'] = (J[b + sd], J[f'{b}{sd}.t0']); S[f'{b}{sd}.t1'] = (J[f'{b}{sd}.t0'], J[f'{b}{sd}.t1']); S[b + sd] = (J[f'{b}{sd}.t1'], J[e + sd])
-        S['hand' + sd] = (J['hand' + sd], J['fing' + sd]); S['fing' + sd] = (J['fing' + sd], J['fing2' + sd]); S['fing2' + sd] = (J['fing2' + sd], J['fingtip' + sd]); S['thumb' + sd] = (J['thumb' + sd], J['thumbtip' + sd])
+        S['hand' + sd] = (J['hand' + sd], J['glove' + sd]); S['thumb' + sd] = (J['thumb' + sd], J['thumbtip' + sd])
+        for i in range(1, FINGERS + 1):
+            ends = [J[FINGER(i, sd, j)] for j in range(3)] + [J[f'fing{i}{sd}.tip']]
+            for j in range(3): S[FINGER(i, sd, j)] = (ends[j], ends[j + 1])
     return S
 
-ENDS = ('head', 'fing2L', 'fing2R', 'thumbL', 'thumbR', 'toeL', 'toeR')
+ENDS = ('head', 'thumbL', 'thumbR', 'toeL', 'toeR') + tuple(FINGER(i, sd, 2) for sd in 'LR' for i in range(1, FINGERS + 1))
 
 def jawline(X, J):
     """Height of the head's lower edge over each point: from the chin rising to 1 cm under the head's joint behind it."""
@@ -212,7 +244,8 @@ def skeleton(J):
     Wh = {sd: rig.towards(Q['glove' + sd] - Q['hand' + sd]) for sd in 'LR'}
     for d in DEFORM:
         if d['rule'] == 'twist': ref[d['name']] = ref[d['of']]; (bind.__setitem__(d['name'], bind[d['of']]) if d['of'] in bind else None)
-        else: sd = d['name'][-1]; ref[d['name']] = ref['hand' + sd] + Wh[sd].T @ (Q[d['name']] - Q['hand' + sd])
+        else: sd = d['of'][-1]; ref[d['name']] = ref['hand' + sd] + Wh[sd].T @ (Q[d['name']] - Q['hand' + sd])
+    for sd in 'LR': ref[f'thumb{sd}.tip'] = ref['hand' + sd] + Wh[sd].T @ (Q['thumbtip' + sd] - Q['hand' + sd])   # (not a bone: where the thumb points)
     return ref, bind, lift
 
 def rotm(axis, a):
@@ -221,12 +254,19 @@ def rotm(axis, a):
 
 def curls(ref):
     """Each finger bone's turn toward the palm in the fist (local, in the hand's rest frame: the hand hangs down, the
-    palm toward the body): about the line of the knuckles."""
+    palm toward the body): each finger about its own knuckles' line; the thumb the least turn about its root that points
+    it across the curled index finger's middle bone, THUMB_OFF outside it (where a fist's thumb lies)."""
     C = {}
     for sd, sg in (('L', 1), ('R', -1)):
-        d = ref['fing2' + sd] - ref['fing' + sd]; d /= np.linalg.norm(d); palm = np.array([-sg, 0, 0.0]); palm -= d * (d @ palm); palm /= np.linalg.norm(palm)
-        ax = np.cross(d, palm); C['fing' + sd] = rotm(ax, FIST['fing']); C['fing2' + sd] = rotm(ax, FIST['fing2'])
-        C['thumb' + sd] = rotm(d, sg * FIST['thumb_in']) @ rotm(ax, FIST['thumb'])
+        palm0 = np.array([-sg, 0, 0.0]); dm = 0
+        for i in range(1, FINGERS + 1):
+            d = ref[FINGER(i, sd, 1)] - ref[FINGER(i, sd, 0)]; d /= np.linalg.norm(d); dm = dm + d; palm = palm0 - d * (d @ palm0); palm /= np.linalg.norm(palm)
+            ax = np.cross(d, palm)
+            for j in range(3): C[FINGER(i, sd, j)] = rotm(ax, CURL[j])
+        d = dm / np.linalg.norm(dm); palm = palm0 - d * (d @ palm0); palm /= np.linalg.norm(palm)
+        a, b, c = (FINGER(1, sd, j) for j in range(3)); Pb = ref[a] + C[a] @ (ref[b] - ref[a]); Pc = Pb + C[a] @ C[b] @ (ref[c] - ref[b])
+        T = (Pb + Pc) / 2 + palm * THUMB_OFF; v = ref[f'thumb{sd}.tip'] - ref['thumb' + sd]; u = T - ref['thumb' + sd]
+        C['thumb' + sd] = rig.towards(u) @ rig.towards(v).T                    # (v onto u's way)
     return C
 
 def swing_twist(D):
@@ -286,10 +326,11 @@ def build(name, cache=None):
     """The fighter: mesh, levels, joints, weights (cached in `cache`), skeleton."""
     M = load(name); M['L'] = levels(M['V'], M['F'], M['card']); J = joints(M); M['J'] = J
     at = os.path.join(cache, f'model_{name}.npz') if cache else None
-    if at and os.path.exists(at) and np.load(at)['n'] == len(M['V']): Z = np.load(at); idx, w, lab = Z['idx'], Z['w'], Z['lab']
+    Z = np.load(at) if at and os.path.exists(at) else None
+    if Z is not None and Z['n'] == len(M['V']) and 'bones' in Z and list(Z['bones']) == ALL: idx, w, lab = Z['idx'], Z['w'], Z['lab']
     else:
         idx, w, lab = weights(M['V'], M['F'], J)
-        if at: np.savez(at, idx=idx, w=w, lab=lab, n=len(M['V']))
+        if at: np.savez(at, idx=idx, w=w, lab=lab, n=len(M['V']), bones=np.array(ALL))
     M['idx'], M['w'], M['lab'] = idx, w, lab; M['skel'] = skeleton(J); M['N'] = vnormals(M['V'], M['F']); return M
 
 # ── weight: each bone's mass and middle (as mass.py, for a fighter from one T-pose mesh) ─────────────────────────────
@@ -370,7 +411,8 @@ def shape(M):
     ref, bind, lift = M['skel']; V3 = three(M['V']); idx, w = M['idx'], M['w']; B = {b: i for i, b in enumerate(ALL)}
     R, P = world(ref, {}, bind, None, 0.0, fist=1.0); Q = pose(V3, idx, w, M['skel'], {}, fist=1.0)
     sole = {sd: round(float(Q[(w * np.isin(idx, [B['foot' + sd], B['toe' + sd]])).sum(1) > 0.5, 1].min()), 5) for sd in 'LR'}; balls = {}
-    for key, bs, b in (('head', ['head'], 'head'), ('gloveL', ['handL', 'fingL', 'fing2L', 'thumbL'], 'handL'), ('gloveR', ['handR', 'fingR', 'fing2R', 'thumbR'], 'handR')):
+    hand = lambda sd: ['hand' + sd] + [d['name'] for d in DEFORM if d['of'] == 'hand' + sd]
+    for key, bs, b in (('head', ['head'], 'head'), ('gloveL', hand('L'), 'handL'), ('gloveR', hand('R'), 'handR')):
         Xb = Q[(w * np.isin(idx, [B[x] for x in bs])).sum(1) > 0.9]
         if key == 'head': Xb = Xb[Xb[:, 1] > P['head'][1]]
         else: Xb = Xb[np.linalg.norm(Xb - P[b], axis=1) > 0.04 * V3[:, 1].max() / 1.8]      # (the fist, past the wrist)
@@ -384,3 +426,27 @@ def meta(M):
                 bind={k: np.round(v, 5).tolist() for k, v in bind.items() if k in rig.BONES}, lift=round(float(lift), 5),
                 deform=[dict(d, ref=np.round(ref[d['name']], 5).tolist(), **({'curl': np.round(quat(curls(ref)[d['name']])[[1, 2, 3, 0]], 6).tolist()} if d['rule'] == 'curl' else {})) for d in DEFORM],
                 mass=mass_, shape=shape(M)), notes
+
+if __name__ == '__main__':
+    import splats
+    name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
+    B = splats.from_model(name, out); M = B['M']; J = M['J']; ref = M['skel'][0]; mt, notes = meta(M)
+    print(f'  {name}: {len(M["V"])} corners, {len(M["F"])} triangles, {M["card"]["height"]} m; bones {len(rig.BONES)} control + {len(DEFORM)} deform; {mt["mass"]["kg"]} kg')
+    for sd in 'LR':
+        print(f'  fingers {sd} (index first), knuckle to tip:', ', '.join(f'{np.linalg.norm(J[FINGER(i, sd, 0)] - J[f"fing{i}{sd}.tip"]) * 100:.1f} cm' for i in range(1, FINGERS + 1)))
+    print('  weighed:', notes)
+    rows = []
+    for key, rots in (('T-pose', None), ('rest', {}), ('guard', rig.POSES['guard']), ('straight', rig.POSES['straight'])):
+        if rots is None: V = B['V']
+        else:
+            A, t = skin_mats(M['skel'], {b: rig.from_euler(v) for b, v in rots.items()}); Q = np.einsum('nij,nj->ni', (B['w'][..., None, None] * A[B['idx']]).sum(1), three(B['V'])) + (B['w'][..., None] * t[B['idx']]).sum(1)
+            V = np.stack([Q[:, 0], -Q[:, 2], Q[:, 1]], 1); V[:, 2] -= V[:, 2].min()
+        tiles = []
+        for yaw in (0, 45, 90, 180):
+            cam = Cam(np.deg2rad(yaw), 0.0, [np.median(V[:, 0]), np.median(V[:, 1]), V[:, 2].max() / 2], 400, 900, 840)
+            im = np.clip(splats.mesh_render(B, cam, V)[0], 0, 255).astype(np.uint8)
+            if rots is None:                                                      # (the joints found, on the T-pose)
+                for u, v in cam.project(np.array([J[k] for k in ALL if k in J]))[0]: cv2.circle(im, (int(u), int(v)), 3, (0, 255, 255), -1)
+            cv2.putText(im, f'{name} {key} {yaw}', (6, 18), 0, 0.5, (255, 255, 255), 1); tiles.append(im)
+        rows.append(np.hstack(tiles))
+    cv2.imwrite(os.path.join(out, f'model_{name}.jpg'), np.vstack(rows)[::2, ::2], [cv2.IMWRITE_JPEG_QUALITY, 88]); print('  wrote', os.path.join(out, f'model_{name}.jpg'))

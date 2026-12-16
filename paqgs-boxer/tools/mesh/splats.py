@@ -58,6 +58,11 @@ def radius(B, t, b):
     """At points of the surface: the corners' radii blended, at most the region's there (so a radius is at most 8 texels)."""
     F = B['F']; return np.minimum((B['Rv'][F[t]] * b).sum(1), region(B, (B['V'][F[t]][..., 2] * b).sum(1), RADIUS))
 
+def paint_of(B):
+    """The colour at points of the surface: the model's own (`colour`: tools/mesh/model.py's fighters, from their texture)
+    or body.py's."""
+    return B['colour'] if 'colour' in B else (lambda t, b: body.colour(B, t, b))
+
 def areas(V, F): return 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
 
 def on_surface(B, t, b):
@@ -203,7 +208,7 @@ def bake(B, t, b, rings=2):
           f'splats more than 45 degrees off their patch\'s way: {int(((N * ax[lab]).sum(1) < CONE - 1e-6).sum())}')
     # the paint at every texel that sees the surface, in one go
     tid = np.concatenate([q['tid'][q['tid'] >= 0] for q in P]); bc = np.concatenate([q['bc'][q['tid'] >= 0] for q in P])
-    col = np.concatenate([body.colour(B, tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
+    paint_ = paint_of(B); col = np.concatenate([paint_(tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
     Wa, Ha, at = pack([q['mask'] for q in P]); atlas = np.zeros((Ha, Wa, 3), np.uint8); s = 0
     uvc = np.zeros((len(X), 2)); J = np.zeros((len(X), 2, 2))
     for p, q in enumerate(P):
@@ -223,12 +228,14 @@ WEBP = 92           # the atlas's WebP quality (lossless is 4 times the size; at
 def three(P): return np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)
 def figure_of(Q): return np.stack([Q[..., 0], -Q[..., 2], Q[..., 1]], -1)
 
-def pack_splats(S, B, atlas, mass=None, shape=None):
+def pack_splats(S, B, atlas, mass=None, shape=None, skeleton=None):
     """The splats as the runtime reads them (three.js coordinates; little-endian, one array after another):
     centre uint16 x3 (in the box lo..hi), axes int8 x6 (U, V times radius / R), atlas place uint16 x2 (1/16 texel),
     2x2 map int8 x4 (/ JMAX texels: du/dU, du/dV, dv/dU, dv/dV), bones uint8 x4, weights uint8 x4 (summing to 255);
-    with the meta (JSON: with `mass`, mass.py's per-bone masses and their middles, and `shape`, rig.py's soles and balls)
-    and the atlas (WebP)."""
+    and in format 2 (`gU` in S: meta `v` 2, 36 bytes a splat) the bones' weights' change over one radius along U and
+    along V, int8 x4 each (/ 127). With the meta (JSON: with `mass`, mass.py's per-bone masses and their middles,
+    `shape`, rig.py's soles and balls, and `skeleton`, a model's bones, parents, rest pose, bind, lift and deform bones in
+    place of B's) and the atlas (WebP)."""
     X = three(S['X']); lo = X.min(0) - 1e-4; hi = X.max(0) + 1e-4; Rm = float(S['R'].max())
     pos = np.round((X - lo) / (hi - lo) * 65535).astype(np.uint16)
     ax = np.clip(np.round(np.concatenate([three(S['U']), three(S['W'])], 1) * (S['R'] / Rm)[:, None] * 127), -127, 127).astype(np.int8)
@@ -241,9 +248,13 @@ def pack_splats(S, B, atlas, mass=None, shape=None):
     ref, bind, lift = B['skel']
     meta = dict(name=B['name'], n=len(X), lo=lo.tolist(), hi=hi.tolist(), R=Rm, sink=SINK * SPACING, cut=CUT, jmax=JMAX, atlas=[atlas.shape[1], atlas.shape[0]],
                 bones=rig.BONES, parent=rig.PARENT, ref={k: np.round(v, 5).tolist() for k, v in ref.items()}, bind={k: np.round(v, 5).tolist() for k, v in bind.items()}, lift=round(float(lift), 5))
+    if skeleton is not None: meta.update(skeleton)
     if mass is not None: meta['mass'] = mass
     if shape is not None: meta['shape'] = shape
-    data = b''.join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in (pos, ax, uv, J, S['bone'].astype(np.uint8), wi.astype(np.uint8)))
+    arrays = [pos, ax, uv, J, S['bone'].astype(np.uint8), wi.astype(np.uint8)]
+    if 'gU' in S:
+        meta['v'] = 2; arrays += [np.clip(np.round(S[k] * 127), -127, 127).astype(np.int8) for k in ('gU', 'gV')]
+    data = b''.join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in arrays)
     return meta, data, webp.tobytes()
 
 def unpack_splats(meta, data, webp):
@@ -252,12 +263,21 @@ def unpack_splats(meta, data, webp):
     def take(dt, k):
         nonlocal off; a = np.frombuffer(data, dt, n * k, off).reshape(n, k); off += a.nbytes; return a
     pos, ax, uv, J, bone, w = take('<u2', 3), take('i1', 6), take('<u2', 2), take('i1', 4), take('u1', 4), take('u1', 4)
+    g = dict(gU=take('i1', 4) / 127.0, gV=take('i1', 4) / 127.0) if meta.get('v', 1) >= 2 else {}
     lo, hi = np.array(meta['lo']), np.array(meta['hi']); X = figure_of(lo + pos / 65535 * (hi - lo))
     UR = figure_of(ax[:, :3] / 127 * meta['R']); WR = figure_of(ax[:, 3:] / 127 * meta['R']); R = np.linalg.norm(UR, axis=1)
     atlas = cv2.imdecode(np.frombuffer(webp, np.uint8), cv2.IMREAD_COLOR)
-    return dict(X=X, U=UR / R[:, None], W=WR / R[:, None], R=R, uv=uv / 16.0, J=J.reshape(n, 2, 2) / 127 * meta['jmax'], bone=bone.astype(int), w=w / 255.0), atlas
+    return dict(X=X, U=UR / R[:, None], W=WR / R[:, None], R=R, uv=uv / 16.0, J=J.reshape(n, 2, 2) / 127 * meta['jmax'], bone=bone.astype(int), w=w / 255.0, **g), atlas
 
-def build(name):
+def build(name, cache=None):
+    """The splats of a fighter: a model's (a card in tools/characters: from_model, with the weights' gradients: format 2)
+    or body.py's."""
+    import model
+    if model.card(name):
+        B = from_model(name, cache); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+        Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
+        S = dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, bone=top, w=w, patch=lab, t=t, b=b); S.update(gradients(B, S))
+        return B, S, atlas
     B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
     Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
     S = dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, bone=top, w=w, patch=lab, t=t, b=b)
@@ -291,27 +311,68 @@ def render(S, atlas, cam, X=None, U=None, W=None, bg=70):
 
 def mesh_render(B, cam, V=None, bg=70):
     V = B['V'] if V is None else V; zb, tid, bc = raster(V, B['F'], cam); m = tid >= 0; img = np.full((cam.h, cam.w, 3), bg, np.float32)
-    img[m] = body.colour(B, tid[m], bc[m]); return img, m
+    img[m] = paint_of(B)(tid[m], bc[m]); return img, m
 
 def compare(a, ma, b, mb):
     both = ma & mb; d = np.abs(a[both] - b[both]).mean(1); mse = ((a[both] - b[both]) ** 2).mean()
     return dict(iou=(ma & mb).sum() / max((ma | mb).sum(), 1), mae=float(d.mean()), p99=float(np.percentile(d, 99)), psnr=float(10 * np.log10(255 ** 2 / max(mse, 1e-9))))
 
-def posed(B, S, rots):
-    """The mesh's corners and the splats (centres, axes times radius) moved into a pose by the rig's skinning (each splat
-    by the bones at its centre, as the runtime moves its four corners), in figure coordinates, the soles kept on the
-    floor."""
-    sk = B['skel']; th = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); fig = lambda Q: np.stack([Q[:, 0], -Q[:, 2], Q[:, 1]], 1)
-    mv = lambda P, idx, w: fig(rig.pose(th(P), idx, w, *sk, rots)); V = mv(B['V'], B['idx'], B['w']); dz = np.array([0, 0, -V[:, 2].min()])
+def posed(B, S, rots, move=None, fist=1.0):
+    """The mesh's corners and the splats (centres, axes times radius) moved into a pose by the rig's skinning, in figure
+    coordinates, the soles kept on the floor. A splat's centre moves by the bones at its centre; the ends of its axes by
+    the same bones with the weights they have there (format 2: the weights plus their change along the axis, over
+    their sum), so the disc stretches and turns with the skin under it (as the runtime moves its four corners: the
+    centre plus or minus the moved axes). A model's fighter (B['model']) moves by tools/mesh/model.py's skinning, deform
+    bones and all (the fist closed by `fist`)."""
+    th = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); fig = lambda Q: np.stack([Q[:, 0], -Q[:, 2], Q[:, 1]], 1)
+    if B.get('model'):
+        import model
+        A, t = model.skin_mats(B['skel'], rots, move, fist)
+        def mv(P, idx, w):
+            w = np.asarray(w, float); M = (w[..., None, None] * A[idx]).sum(1); T = (w[..., None] * t[idx]).sum(1)
+            return fig((np.einsum('nij,nj->ni', M, th(P)) + T) / w.sum(1, keepdims=True))
+    else:
+        mv = lambda P, idx, w: fig(rig.pose(th(P), idx, np.asarray(w, float) / np.asarray(w, float).sum(1, keepdims=True), *B['skel'], rots))
+    V = mv(B['V'], B['idx'], B['w']); dz = np.array([0, 0, -V[:, 2].min()])
     X = mv(S['X'], S['bone'], S['w']); R = S['R'][:, None]
-    U = (mv(S['X'] + S['U'] * R, S['bone'], S['w']) - X) / R; W = (mv(S['X'] + S['W'] * R, S['bone'], S['w']) - X) / R
+    wu, wv = (S['w'] + S['gU'], S['w'] + S['gV']) if 'gU' in S else (S['w'], S['w'])
+    U = (mv(S['X'] + S['U'] * R, S['bone'], wu) - X) / R; W = (mv(S['X'] + S['W'] * R, S['bone'], wv) - X) / R
     return V + dz, X + dz, U, W
+
+def gradients(B, S, near=8):
+    """Per splat, how each of its four bones' weights changes over one radius along U and along V: the skin's weights at
+    the axes' ends (the nearest surface points facing the same way, by inverse distance; central differences)."""
+    V, F, Wv = B['V'], B['F'], B['Wv']; Nt = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]))
+    P = np.vstack([V, V[F].mean(1)]); Wp = np.vstack([Wv, Wv[F].mean(1)]); Np = np.vstack([B['N'], Nt]); tree = cKDTree(P)
+    def at(Q, N):
+        d, k = tree.query(Q, near); wt = ((Np[k] * N[:, None]).sum(-1) > 0.5) / np.maximum(d, 1e-5); wt[wt.sum(1) == 0, 0] = 1
+        wt /= wt.sum(1, keepdims=True); return np.einsum('nk,nkb->nb', wt, Wp[k])
+    X, N, R = S['X'], S['N'], S['R'][:, None]; out = {}
+    for key, ax in (('gU', S['U']), ('gV', S['W'])):
+        g = (at(X + ax * R, N) - at(X - ax * R, N)) / 2; out[key] = np.clip(np.take_along_axis(g, S['bone'], 1), -1, 1)
+    return out
+
+def from_model(name, cache=None):
+    """A fighter of tools/mesh/model.py (a T-pose GLB and its card) as this file's source: the mesh, its skin weights
+    over the control and deform bones, and its paint (the texture's colour where the UVs put each point)."""
+    import model
+    from figure import texcol
+    M = model.build(name, cache); V, F = M['V'], M['F']; Wv = np.zeros((len(V), len(model.ALL)), np.float32); np.put_along_axis(Wv, M['idx'], M['w'], 1)
+    UV, tex = M['UV'], M['tex']
+    colour = lambda t, b: texcol((UV[t] * b[..., None]).sum(1), tex)
+    return dict(name=name, V=V, F=F, N=M['N'], chin=M['J']['chin'][2], J=M['J'], skel=M['skel'], idx=M['idx'], w=M['w'], Wv=Wv, colour=colour, M=M, model=True)
 
 if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
     import gzip
     import mass
-    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name)), rig.shape(B['V'], B['idx'], B['w'], B['J'], B['skel'])); base = os.path.join(out, f'splats_{name}')
+    B, S, atlas = build(name, out)
+    if B.get('model'):
+        import model
+        mt, notes = model.meta(B['M']); sk = {k: mt[k] for k in ('bones', 'parent', 'ref', 'bind', 'lift', 'deform')}
+        meta, data, webp = pack_splats(S, B, atlas, mt['mass'], mt['shape'], sk); print('  weighed:', notes)
+    else: meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name)), rig.shape(B['V'], B['idx'], B['w'], B['J'], B['skel']))
+    base = os.path.join(out, f'splats_{name}')
     json.dump(meta, open(base + '.json', 'w')); open(base + '.bin.gz', 'wb').write(gzip.compress(data, 9, mtime=0)); open(base + '_atlas.webp', 'wb').write(webp)
     print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
     S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)
