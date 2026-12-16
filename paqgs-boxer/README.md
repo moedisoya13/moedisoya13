@@ -26,6 +26,10 @@ python3 -I tools/mesh/splats.py <infighter|outboxer> <out>    # 칠한 메시에
 python3 -I tools/mesh/mass.py <infighter|outboxer> <out>      # 뼈별 무게 · 무게 중심 <out>/mass_<이름>.json, QC(자세마다 무게 중심과 발바닥 지지면) <out>/mass_<이름>.jpg
 cp <out>/splats_<이름>.json <out>/splats_<이름>.bin.gz <out>/splats_<이름>_atlas.webp public/splats/   # 런타임이 읽는 곳(커밋함)
 python3 -I tools/mesh/runtime_qc.py public/splats <out>   # (npm run bench를 켜 둔 채) 브라우저(src/splat.ts · rig.ts)와 Python QC를 같은 카메라 · 자세로 픽셀 대조, 무게 중심 대조 <out>/runtime_<이름>.jpg · runtime_qc.json
+node tools/motion/clip.mjs <out>/src.json 1-2-3 5m            # pixel-boxer의 콤비네이션 하나를 60 fps 클립으로(관절 회전 · 위치, 그쪽 무게 중심). pixel-boxer는 읽기만 함
+node tools/motion/bake.mjs <out>/src.json public/splats/splats_<이름>.json public/clips/1-2-3_<이름>.json   # 새 인물의 뼈대로 옮겨 구움(src/retarget.ts)
+python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_<이름>.json <out>/src.json <out>   # 프레임별 물리 QC <out>/clip_<이름>_clip.json · .jpg
+node bench/clip.mjs public/clips/1-2-3_<이름>.json <out>/play # (npm run bench를 켜 둔 채) 런타임으로 클립을 재생해 프레임마다 그림, 무게 중심 <out>/play/<이름>_com.json
 ```
 
 - `fbx.py` 바이너리 FBX 읽기. `figure.py` 시트의 다섯 석상 중 하나를 떼어 m 단위로(부스러기 제거, 구멍 메움: 40변 이하, 8변을 넘는 것은 가운데 점에서 부채꼴로, 고리의 중간 밝기보다 어두운 조각은 그 밝기로, 아틀라스 틈까지 늘어난 UV는 이웃의 한 점으로; 석상에서 몸에 붙은 글러브는 떼어 냄: `FREE`, 면 그래프의 최소 절단으로 오목한 주름을 따라 자르고 양쪽 구멍을 자른 고리의 평면에서 귀 자르기(ear clipping)로 막음), 래스터화. `origin`을 주면 삼각형마다 소스에서의 번호도(구멍을 막은 것은 -1).
@@ -40,6 +44,15 @@ python3 -I tools/mesh/runtime_qc.py public/splats <out>   # (npm run bench를 �
 
 - `tools/build.py` 원화의 정면을 종이에서 떼어 몸의 부분으로 나누고, 옆모습(`tools/turn.py`)으로 앞뒤 두께를, 뒷모습으로 등의 그림을 얻어 방향 있는 가우시안 원판(surfel)으로 뽑습니다. splat마다 뼈 넷까지의 가중치.
 - `src/splat.ts` 불러오기와 셰이더. 원화 splat(`loadSplats`, `splatMesh`: 뼈 텍스처로 스키닝, 보는 방향에 따라 정면 · 뒷면 · 옆면 그림을 고름)과 칠한 메시의 splat(`loadMeshSplats(이름, '/splats/')`, `meshSplatMesh`: `public/splats/`의 세 파일, 아틀라스를 2×2 사상으로 읽음; 원판 자름 · 디더 · 가라앉힘 · 필터를 `splats.py` render와 같게, 아틀라스는 저장된 sRGB 값으로 거르고 셰이더에서 선형으로). `src/rig.ts` `Rig`: 원화 모델은 관절 20개(z축 bind), 칠한 메시 모델은 meta의 뼈대(관절 22개 + root, Euler XYZ bind)와 `centreOfMass()`(뼈마다 무게를 뼈 틀의 무게 중심에 두고 더함: 스키닝과 같은 값), `sheetPose`가 모든 관절을 다시 놓음.
+- `src/retarget.ts` pixel-boxer의 한 프레임(관절마다 회전 · 위치)을 새 인물의 자세로 옮김. 의존 없는 순수 계산이라 브라우저와 node가 같은 파일을 씀
+  - 길이는 다리 길이 비율로 맞춤(인파이터 1.126, 아웃복서 1.217).
+  - 발: 발볼(발가락 관절)을 원본 자리에 두고 발 · 발가락은 원본처럼 돌림. 무릎은 이 인물의 허벅지 · 정강이 길이로 풀고 원본과 같은 쪽으로 굽힘. 다리가 모자라면 골반을 내림.
+  - 몸통 · 팔: 관절마다 원본처럼 돌림(쉬는 자세의 차이만 바로잡음: 팔은 내린 팔 ↔ T자, 다리 · 발은 모델이 선 발끝 벌림). 주먹 모양은 그대로, 닿는 거리는 인물의 팔 길이.
+  - 글러브: 제 머리에 원본보다 깊이(두 구 반지름 합에 대한 비율) 들어가면 머리 밖으로 곧게 밀고 팔꿈치를 굽혀 맞춤.
+  - 무게: 이 인물의 뼈별 무게로 계산한 무게 중심이 원본의 무게 중심(길이 비율만큼 키운 자리) 위에 오도록 골반을 바닥 위에서 옮김.
+- `tools/motion/clip.mjs` · `bake.mjs` 클립 뽑기와 굽기. 구운 클립(`public/clips/`)은 프레임마다 골반 이동과 뼈별 quaternion이고, `Rig.frame(move, q)`가 재생함
+- `tools/motion/clip_qc.py` 구운 클립을 메시에 입혀 프레임마다 봄: 디딘 발의 신발 바닥 높이와 미끄러진 거리, 무게 중심이 디딘 발바닥의 볼록 껍질 안쪽으로 몇 cm인지(pixel-boxer의 규칙: 밖에 0.3 s 넘게 머물면 넘어짐), 속도가 실어 가는 자리, 무게 중심의 속도 · 가속(g), 글러브가 머리 · 서로에게 들어간 깊이. 원본 클립도 같은 잣대로 잼
+- meta의 `shape`(`rig.py` shape): 쉬는 자세에서 신발마다 가장 낮은 점의 높이(`sole`), 머리 · 글러브에 맞춘 구(`balls`). 리타깃이 발을 바닥에 놓고 글러브를 머리에서 떼는 데 씀
 - `tools/mesh/runtime_qc.py` 런타임 QC: 같은 파일을 브라우저(`bench/mesh.html` · `mesh.ts`, `bench/mesh.mjs`가 그림, 안티에일리어싱 없음)와 `splats.py` render로 같은 정사영 카메라 · 자세(석상 · 머리 · rest · 가드 · 스트레이트 · 허리 비틀기 · 발끝 서기)에서 그려 픽셀 대조(윤곽 IoU, 같은 색 비율, 2단계 안, PSNR), 무게 중심은 `rig.py`의 모든 자세에서 meta로 Python이 더한 값과 대조.
 - 원화: `tools/art/`(무손실 WebP). 인물마다 콘셉트 시트(정면을 뽑는 그림)와 턴어라운드 시트(옆 · 뒤). 아웃복서의 등은 콘셉트 시트의 뒷모습(팔이 몸에서 떨어져 있음)에서 얻습니다. `outboxer_sheet2.webp`는 2026-12-15에 다시 받은 아웃복서 시트로, `outboxer.webp`와 픽셀까지 같은 그림입니다(빌더는 쓰지 않음).
 - QC: `bench/qc.mjs`가 원화 자세로 한 바퀴(45°마다)와 싸우는 자세 둘(가드, 스트레이트)을 다섯 방향에서 그리고, `tools/qc.py`가 인물마다 한 장으로 붙입니다.

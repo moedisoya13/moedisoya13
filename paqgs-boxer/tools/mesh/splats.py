@@ -223,11 +223,12 @@ WEBP = 92           # the atlas's WebP quality (lossless is 4 times the size; at
 def three(P): return np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)
 def figure_of(Q): return np.stack([Q[..., 0], -Q[..., 2], Q[..., 1]], -1)
 
-def pack_splats(S, B, atlas, mass=None):
+def pack_splats(S, B, atlas, mass=None, shape=None):
     """The splats as the runtime reads them (three.js coordinates; little-endian, one array after another):
     centre uint16 x3 (in the box lo..hi), axes int8 x6 (U, V times radius / R), atlas place uint16 x2 (1/16 texel),
     2x2 map int8 x4 (/ JMAX texels: du/dU, du/dV, dv/dU, dv/dV), bones uint8 x4, weights uint8 x4 (summing to 255);
-    with the meta (JSON: with `mass`, mass.py's per-bone masses and their middles) and the atlas (WebP)."""
+    with the meta (JSON: with `mass`, mass.py's per-bone masses and their middles, and `shape`, rig.py's soles and balls)
+    and the atlas (WebP)."""
     X = three(S['X']); lo = X.min(0) - 1e-4; hi = X.max(0) + 1e-4; Rm = float(S['R'].max())
     pos = np.round((X - lo) / (hi - lo) * 65535).astype(np.uint16)
     ax = np.clip(np.round(np.concatenate([three(S['U']), three(S['W'])], 1) * (S['R'] / Rm)[:, None] * 127), -127, 127).astype(np.int8)
@@ -241,6 +242,7 @@ def pack_splats(S, B, atlas, mass=None):
     meta = dict(name=B['name'], n=len(X), lo=lo.tolist(), hi=hi.tolist(), R=Rm, sink=SINK * SPACING, cut=CUT, jmax=JMAX, atlas=[atlas.shape[1], atlas.shape[0]],
                 bones=rig.BONES, parent=rig.PARENT, ref={k: np.round(v, 5).tolist() for k, v in ref.items()}, bind={k: np.round(v, 5).tolist() for k, v in bind.items()}, lift=round(float(lift), 5))
     if mass is not None: meta['mass'] = mass
+    if shape is not None: meta['shape'] = shape
     data = b''.join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in (pos, ax, uv, J, S['bone'].astype(np.uint8), wi.astype(np.uint8)))
     return meta, data, webp.tobytes()
 
@@ -309,7 +311,7 @@ if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
     import gzip
     import mass
-    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name))); base = os.path.join(out, f'splats_{name}')
+    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name)), rig.shape(B['V'], B['idx'], B['w'], B['J'], B['skel'])); base = os.path.join(out, f'splats_{name}')
     json.dump(meta, open(base + '.json', 'w')); open(base + '.bin.gz', 'wb').write(gzip.compress(data, 9, mtime=0)); open(base + '_atlas.webp', 'wb').write(webp)
     print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
     S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)

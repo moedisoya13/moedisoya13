@@ -21,6 +21,8 @@ const api = {
   /** the statue's pose (true) or the rest pose */
   bind(on: boolean) { rig!.sheetPose(on); },
   pose(rot: Record<string, [number, number, number]>) { for (const [nm, r] of Object.entries(rot)) rig!.bone(nm).rotation.set(r[0], r[1], r[2]); rig!.root.updateMatrixWorld(true); },
+  /** a frame of a baked clip (tools/motion/bake.mjs) */
+  frame(move: number[], q: number[][]) { rig!.frame(move, q); },
   com() { const c = rig!.centreOfMass(); return c ? c.toArray() : null; },
   /** orthographic, `ppm` canvas pixels a metre, the image's middle at `centre` (three.js coordinates), the model turned
    *  by `yaw` about the up axis as the Python Cam turns it (90: seen from its right) */

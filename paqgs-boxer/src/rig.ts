@@ -61,7 +61,16 @@ export class Rig {
       if (typeof a === 'number') r.set(0, 0, a);
       else r.set(a[0], a[1], a[2]);
     }
-    this.bone('hips').position.y = this.meta.ref.hips[1] - (on ? this.meta.lift : 0);
+    const h = this.meta.ref.hips, r = this.meta.ref.root ?? [0, 0, 0];
+    this.bone('hips').position.set(h[0] - r[0], h[1] - r[1] - (on ? this.meta.lift : 0), h[2] - r[2]);
+    this.root.updateMatrixWorld(true);
+  }
+  /** A frame of a clip (tools/motion/bake.mjs, or src/retarget.ts as it runs): the hips moved from where they rest, and each
+   *  bone's own turn as a quaternion [x, y, z, w], in the order of `names`. */
+  frame(move: readonly number[], q: readonly (readonly number[])[]) {
+    for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.set(q[i][0], q[i][1], q[i][2], q[i][3]);
+    const h = this.meta.ref.hips, r = this.meta.ref.root ?? [0, 0, 0];
+    this.bone('hips').position.set(h[0] - r[0] + move[0], h[1] - r[1] + move[1], h[2] - r[2] + move[2]);
     this.root.updateMatrixWorld(true);
   }
   /** all that moves (kg), or null for a model without masses */

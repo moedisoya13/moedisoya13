@@ -94,7 +94,7 @@ def build(name):
             im, f = (img[:, ::-1].copy(), fg[:, ::-1].copy()) if mirror else (img, fg)
             lk = Look(key + ('~' if mirror else ''), im, f, -yaw if mirror else yaw, V, F, UV, tex, Wv, top, sole); looks.append(lk)
             print(f'  {lk.key:6s} mesh on the figure {lk.on:.3f}, figure covered {lk.covered:.3f}; flow left over by the warp p50/p90 {np.round(lk.miss, 1)} px')
-    B = dict(name=name, M=M, match=match, V=V, F=F, UV=UV, tex=tex, N=M['N'], Wv=Wv, piece=part_of(name, F, O), cap=caps(V, F, O < 0), looks=looks, chin=M['chin'], idx=idx, w=w, skel=skel)
+    B = dict(name=name, M=M, match=match, V=V, F=F, UV=UV, tex=tex, N=M['N'], Wv=Wv, piece=part_of(name, F, O), cap=caps(V, F, O < 0), looks=looks, chin=M['chin'], idx=idx, w=w, skel=skel, J=J)
     colour_match(B); return B
 
 def at(B, t, b):

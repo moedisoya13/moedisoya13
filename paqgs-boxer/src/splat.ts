@@ -249,6 +249,8 @@ export interface MeshSplatMeta {
   bones: string[]; parent: Record<string, string>; ref: Record<string, [number, number, number]>; bind: Record<string, [number, number, number]>; lift: number;
   /** all that moves (kg), and per bone its kg, its share in hundredths, and its middle in its own frame (from its joint) */
   mass?: { kg: number; bones: Record<string, { kg: number; score: number; com: [number, number, number] }> };
+  /** the lowest point of each shoe as he rests (m), and the head and the gloves as balls in their bones' own frames */
+  shape?: { sole: Record<string, number>; balls: Record<string, { bone: string; c: [number, number, number]; r: number }> };
 }
 export interface MeshSplatAsset { format: 'mesh'; meta: MeshSplatMeta; geometry: THREE.InstancedBufferGeometry; atlas: THREE.Texture }
 

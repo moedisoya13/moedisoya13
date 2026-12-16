@@ -243,25 +243,43 @@ def skeleton(J):
     bind = {b: euler_xyz(W[PARENT[b]].T @ W[b]) for b in BONES if b != 'root' and not np.allclose(W[PARENT[b]].T @ W[b], np.eye(3))}
     return ref, bind, lift
 
-def world(ref, rots, hips_dy=0.0):
-    """Forward kinematics: each bone's world rotation and position from local rotations (Euler XYZ) about the rest pose."""
+def world(ref, rots, hips_dy=0.0, move=None):
+    """Forward kinematics: each bone's world rotation and position from local rotations (Euler XYZ, or a matrix) about the
+    rest pose; the hips raised by `hips_dy` and moved by `move` (a clip's frames: tools/motion)."""
     R = {}; P = {}
     for b in BONES:
-        loc = from_euler(rots[b]) if b in rots else np.eye(3); off = ref[b] - (ref[PARENT[b]] if b != 'root' else 0)
-        if b == 'hips': off = off + [0, hips_dy, 0]
+        loc = (from_euler(rots[b]) if np.ndim(rots[b]) == 1 else np.asarray(rots[b])) if b in rots else np.eye(3)
+        off = ref[b] - (ref[PARENT[b]] if b != 'root' else 0)
+        if b == 'hips': off = off + [0, hips_dy, 0] + (0 if move is None else np.asarray(move))
         if b == 'root': R[b], P[b] = loc, off
         else: p = PARENT[b]; R[b] = R[p] @ loc; P[b] = P[p] + R[p] @ off
     return R, P
 
-def pose(V3, idx, w, ref, bind, lift, rots):
+def pose(V3, idx, w, ref, bind, lift, rots, move=None):
     """Linear blend skinning: the vertices (three.js coordinates, in the statue's pose) moved into a pose."""
-    Rb, Pb = world(ref, bind, -lift); Rp, Pp = world(ref, rots)
+    Rb, Pb = world(ref, bind, -lift); Rp, Pp = world(ref, rots, 0.0, move)
     out = np.zeros_like(V3)
     for k in range(idx.shape[1]):
         for bi in np.unique(idx[:, k]):
             m = idx[:, k] == bi; b = BONES[bi]; X = (V3[m] - Pb[b]) @ Rb[b]          # (into the bone's frame)
             out[m] += w[m, k, None] * (X @ Rp[b].T + Pp[b])
     return out
+
+def ball(X):
+    """A ball through the points X: its middle and radius (least squares)."""
+    A = np.c_[2 * X, np.ones(len(X))]; s = np.linalg.lstsq(A, (X ** 2).sum(1), rcond=None)[0]; return s[:3], float(np.sqrt(s[3] + s[:3] @ s[:3]))
+
+def shape(V, idx, w, J, skel):
+    """What the runtime needs of the surface to stand and to guard (the rest pose, three.js axes): how high the lowest
+    point of each shoe is (`sole`: the statues' soles are not flat on the floor to better than a centimetre or two), and
+    the head and the gloves as balls in their bones' own frames (`balls`: bone, middle from its joint, radius)."""
+    ref, bind, lift = skel; Rb, Pb = world(ref, bind, -lift); bi = {b: i for i, b in enumerate(BONES)}; V3 = np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1)
+    sole = {s: round(float(V3[(w * np.isin(idx, [bi['foot' + s], bi['toe' + s]])).sum(1) > 0.5, 1].min()), 5) for s in 'LR'}; balls = {}
+    for key, b in (('head', 'head'), ('gloveL', 'handL'), ('gloveR', 'handR')):
+        X = V3[(w * (idx == bi[b])).sum(1) > 0.9]
+        if key == 'head': X = X[X[:, 1] > three(J['head'])[1]]                # (the skull: above the joint between the ears)
+        c, r = ball(X); balls[key] = dict(bone=b, c=np.round((c - Pb[b]) @ Rb[b], 5).tolist(), r=round(r, 5))
+    return dict(sole=sole, balls=balls)
 
 # (the chest's turn split 0.4 : 0.6 between spine2 and chest, its lean and bend to the side evenly, as pixel-boxer's
 # animator does: anim/animator.mjs trunk)
