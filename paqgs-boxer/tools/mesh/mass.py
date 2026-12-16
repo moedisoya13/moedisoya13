@@ -152,6 +152,13 @@ def build(name):
     return dict(name=name, V=V, F=F, J=J, idx=idx, w=w, skel=(ref, bind, lift), X=X, Mb=Mb, mb=mb, total=total, body=body, curls=curls,
                 com=com, local=local, notes=notes, what=what)
 
+def for_runtime(M):
+    """What the splats' meta carries (splats.py): all that moves (kg), and per bone its kg, score and middle in its own
+    rest frame."""
+    sc = scores(M['mb'])
+    return dict(kg=round(float(M['total']), 3), bones={b: dict(kg=round(float(M['mb'][i]), 4), score=float(sc[i]), com=np.round(M['local'][b], 4).tolist())
+                                                       for i, b in enumerate(rig.BONES) if M['mb'][i] > 0})
+
 def scores(mb):
     """Shares in hundredths, to tenths that sum to 100 (largest remainders)."""
     p = mb / mb.sum() * 1000; f = np.floor(p).astype(int); f[np.argsort(-(p - f))[:1000 - f.sum()]] += 1; return f / 10

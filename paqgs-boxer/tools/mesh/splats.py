@@ -223,11 +223,11 @@ WEBP = 92           # the atlas's WebP quality (lossless is 4 times the size; at
 def three(P): return np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)
 def figure_of(Q): return np.stack([Q[..., 0], -Q[..., 2], Q[..., 1]], -1)
 
-def pack_splats(S, B, atlas):
+def pack_splats(S, B, atlas, mass=None):
     """The splats as the runtime reads them (three.js coordinates; little-endian, one array after another):
     centre uint16 x3 (in the box lo..hi), axes int8 x6 (U, V times radius / R), atlas place uint16 x2 (1/16 texel),
     2x2 map int8 x4 (/ JMAX texels: du/dU, du/dV, dv/dU, dv/dV), bones uint8 x4, weights uint8 x4 (summing to 255);
-    with the meta (JSON) and the atlas (WebP)."""
+    with the meta (JSON: with `mass`, mass.py's per-bone masses and their middles) and the atlas (WebP)."""
     X = three(S['X']); lo = X.min(0) - 1e-4; hi = X.max(0) + 1e-4; Rm = float(S['R'].max())
     pos = np.round((X - lo) / (hi - lo) * 65535).astype(np.uint16)
     ax = np.clip(np.round(np.concatenate([three(S['U']), three(S['W'])], 1) * (S['R'] / Rm)[:, None] * 127), -127, 127).astype(np.int8)
@@ -239,7 +239,8 @@ def pack_splats(S, B, atlas):
     ok, webp = cv2.imencode('.webp', atlas, [cv2.IMWRITE_WEBP_QUALITY, WEBP])
     ref, bind, lift = B['skel']
     meta = dict(name=B['name'], n=len(X), lo=lo.tolist(), hi=hi.tolist(), R=Rm, sink=SINK * SPACING, cut=CUT, jmax=JMAX, atlas=[atlas.shape[1], atlas.shape[0]],
-                bones=rig.BONES, ref={k: np.round(v, 5).tolist() for k, v in ref.items()}, bind={k: np.round(v, 5).tolist() for k, v in bind.items()}, lift=round(float(lift), 5))
+                bones=rig.BONES, parent=rig.PARENT, ref={k: np.round(v, 5).tolist() for k, v in ref.items()}, bind={k: np.round(v, 5).tolist() for k, v in bind.items()}, lift=round(float(lift), 5))
+    if mass is not None: meta['mass'] = mass
     data = b''.join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in (pos, ax, uv, J, S['bone'].astype(np.uint8), wi.astype(np.uint8)))
     return meta, data, webp.tobytes()
 
@@ -277,7 +278,7 @@ def render(S, atlas, cam, X=None, U=None, W=None, bg=70):
         g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); px = np.floor(c[idx, 0])[:, None] + gx.ravel()[None]; py = np.floor(c[idx, 1])[:, None] + gy.ravel()[None]
         qx = px + 0.5 - c[idx, 0:1]; qy = py + 0.5 - c[idx, 1:2]; d = det[idx][:, None]
         x = (qx * Bv[idx, 1:2] - qy * Bv[idx, 0:1]) / d; y = (A[idx, 0:1] * qy - A[idx, 1:2] * qx) / d; r2 = x * x + y * y
-        keep = (r2 <= CUT[0] + CUT[1] * ign(px + 0.5, py + 0.5)) & (px >= 0) & (px < cam.w) & (py >= 0) & (py < cam.h)
+        keep = (r2 <= CUT[0] + CUT[1] * ign(px + 0.5, cam.h - py - 0.5)) & (px >= 0) & (px < cam.w) & (py >= 0) & (py < cam.h)   # (rows counted up, as gl_FragCoord)
         si = np.broadcast_to(idx[:, None], keep.shape)[keep]; x, y, r2 = x[keep], y[keep], r2[keep]; pix = (py[keep] * cam.w + px[keep]).astype(np.int64)
         z = zc[si] + x * dza[si] + y * dzb[si] + sink[si] * r2
         o = np.lexsort((z, pix)); first = np.r_[True, pix[o][1:] != pix[o][:-1]]; o = o[first]; pix, z, si, x, y = pix[o], z[o], si[o], x[o], y[o]
@@ -307,7 +308,8 @@ def posed(B, S, rots):
 if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
     import gzip
-    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas); base = os.path.join(out, f'splats_{name}')
+    import mass
+    B, S, atlas = build(name); meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name))); base = os.path.join(out, f'splats_{name}')
     json.dump(meta, open(base + '.json', 'w')); open(base + '.bin.gz', 'wb').write(gzip.compress(data, 9, mtime=0)); open(base + '_atlas.webp', 'wb').write(webp)
     print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
     S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)

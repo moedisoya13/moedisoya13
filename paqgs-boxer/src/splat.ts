@@ -234,3 +234,174 @@ export function splatMesh(asset: SplatAsset, skeleton: THREE.Skeleton, scale: nu
   mesh.onBeforeRender = refresh; mesh.onBeforeShadow = refresh;
   return { mesh, mat, u };
 }
+
+// ── splats of the painted mesh (tools/mesh/splats.py) ────────────────────────────────────────────────────────────────
+// Three files beside the page (splats_<name>.json · .bin.gz · _atlas.webp): the meta, the splats one array after another
+// (centre uint16 x3 in the box lo..hi, axes int8 x6 times R, atlas place uint16 x2 in 1/16 texel, 2x2 map int8 x4 in
+// jmax texels, bones uint8 x4, weights uint8 x4 summing to 255), and the atlas the paint is drawn in. A point of a disc
+// reads the atlas where its centre's place plus the 2x2 map of its offset falls: the surface under it, as drawn there.
+// Drawn as the Python QC draws them (splats.py render): opaque, cut where the Gaussian has faded (dithered by the
+// pixel), each fragment sunk by `sink` of its splat's radius times r^2, the atlas filtered as stored (sRGB) and
+// decoded after. The skeleton is the meta's: bones and parents (pixel-boxer's 22 joints and a root), the rest pose
+// `ref`, the statue's `bind` (three.js Euler XYZ, 3 axes) and `lift`; `mass` is each bone's (tools/mesh/mass.py).
+export interface MeshSplatMeta {
+  name: string; n: number; lo: number[]; hi: number[]; R: number; sink: number; cut: [number, number]; jmax: number; atlas: [number, number];
+  bones: string[]; parent: Record<string, string>; ref: Record<string, [number, number, number]>; bind: Record<string, [number, number, number]>; lift: number;
+  /** all that moves (kg), and per bone its kg, its share in hundredths, and its middle in its own frame (from its joint) */
+  mass?: { kg: number; bones: Record<string, { kg: number; score: number; com: [number, number, number] }> };
+}
+export interface MeshSplatAsset { format: 'mesh'; meta: MeshSplatMeta; geometry: THREE.InstancedBufferGeometry; atlas: THREE.Texture }
+
+const meshAssets = new Map<string, MeshSplatAsset>();
+const meshLoading = new Map<string, Promise<MeshSplatAsset>>();
+
+async function fetched(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`splats: ${url}: ${r.status} ${r.statusText}`);
+  return r;
+}
+async function inflate(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  const b = new Uint8Array(buf);
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;                    // (a server that sent it gzip-encoded: inflated already)
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+/** Load a model's splats from `base` (once; concurrent calls share the load). */
+export function loadMeshSplats(name: string, base = '/splats/'): Promise<MeshSplatAsset> {
+  let p = meshLoading.get(name);
+  if (!p) {
+    p = (async () => {
+      const [meta, buf, img] = await Promise.all([
+        fetched(`${base}splats_${name}.json`).then((r) => r.json() as Promise<MeshSplatMeta>),
+        fetched(`${base}splats_${name}.bin.gz`).then((r) => r.arrayBuffer()).then(inflate),
+        fetched(`${base}splats_${name}_atlas.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
+      ]);
+      const n = meta.n;
+      if (buf.byteLength !== n * 28) throw new Error(`splats ${name}: ${buf.byteLength} bytes for ${n} splats (28 each)`);
+      let off = 0;
+      const take = (bytes: number) => { const o = off; off += bytes; return buf.slice(o, o + bytes); };
+      const pos = new Uint16Array(take(n * 6)), axes = new Int8Array(take(n * 6)), uv = new Uint16Array(take(n * 4)), map = new Int8Array(take(n * 4));
+      const si = new Uint8Array(take(n * 4)), sw = new Uint8Array(take(n * 4));
+      const axU = new Int8Array(n * 3), axV = new Int8Array(n * 3);
+      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { axU[i * 3 + a] = axes[i * 6 + a]; axV[i * 3 + a] = axes[i * 6 + 3 + a]; }
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.setAttribute('center', new THREE.InstancedBufferAttribute(pos, 3, true));
+      g.setAttribute('axU', new THREE.InstancedBufferAttribute(axU, 3, true));
+      g.setAttribute('axV', new THREE.InstancedBufferAttribute(axV, 3, true));
+      g.setAttribute('atlasAt', new THREE.InstancedBufferAttribute(uv, 2, false));
+      g.setAttribute('atlasMap', new THREE.InstancedBufferAttribute(map, 4, true));
+      g.setAttribute('skinIndex', new THREE.InstancedBufferAttribute(si, 4, false));
+      g.setAttribute('skinWeight', new THREE.InstancedBufferAttribute(sw, 4, true));
+      g.instanceCount = n;
+      const t = new THREE.Texture(img);
+      t.colorSpace = THREE.NoColorSpace;                                // (filtered as stored, decoded in the shader: as the QC)
+      t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
+      const a: MeshSplatAsset = { format: 'mesh', meta, geometry: g, atlas: t };
+      meshAssets.set(name, a);
+      return a;
+    })();
+    meshLoading.set(name, p);
+    p.catch(() => meshLoading.delete(name));
+  }
+  return p;
+}
+
+export function meshSplatAsset(name: string): MeshSplatAsset {
+  const a = meshAssets.get(name);
+  if (!a) throw new Error(`splat model "${name}" is not loaded (await loadMeshSplats() first)`);
+  return a;
+}
+
+const MESH_SKIN_VS = /* glsl */ `
+uniform highp sampler2D boneTexture;
+uniform vec3 uLo; uniform vec3 uSpan; uniform float uR; uniform float uScale;
+attribute vec3 center; attribute vec3 axU; attribute vec3 axV; attribute vec4 skinIndex; attribute vec4 skinWeight;
+mat4 boneMat(const in float i) {
+  int size = textureSize(boneTexture, 0).x, j = int(i) * 4, x = j % size, y = j / size;
+  return mat4(texelFetch(boneTexture, ivec2(x, y), 0), texelFetch(boneTexture, ivec2(x + 1, y), 0), texelFetch(boneTexture, ivec2(x + 2, y), 0), texelFetch(boneTexture, ivec2(x + 3, y), 0));
+}
+// the corner moved by the blend of the splat's bones (as the Python QC moves its centre and axes)
+vec4 meshSplatWorld(out mat4 M) {
+  M = boneMat(skinIndex.x) * skinWeight.x + boneMat(skinIndex.y) * skinWeight.y + boneMat(skinIndex.z) * skinWeight.z + boneMat(skinIndex.w) * skinWeight.w;
+  M /= skinWeight.x + skinWeight.y + skinWeight.z + skinWeight.w;
+  vec3 p = uLo + center * uSpan + (axU * position.x + axV * position.y) * (uR * uScale);
+  return M * vec4(p, 1.0);
+}`;
+
+const MESH_VS = /* glsl */ `
+${MESH_SKIN_VS}
+uniform float uSink; uniform vec2 uAtlasSize; uniform float uJmax;
+attribute vec2 atlasAt; attribute vec4 atlasMap;
+varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
+#include <fog_pars_vertex>
+void main() {
+  mat4 M;
+  vec4 wp = meshSplatWorld(M);
+  vec4 mvPosition = viewMatrix * wp;
+  gl_Position = projectionMatrix * mvPosition;
+  // the splat's own sink (metres away from the eye at r = 1), as window depth here
+  vec4 far = projectionMatrix * (mvPosition + vec4(0.0, 0.0, -uSink * length(axU) * uR, 0.0));
+  vDz = 0.5 * (far.z / far.w - gl_Position.z / gl_Position.w);
+  vUv = position.xy;
+  // the atlas under this corner: the centre's place and the 2x2 map of the offset (texels), over the atlas's size
+  vec2 m = position.xy * uJmax;
+  vTex = (atlasAt / 16.0 + vec2(dot(atlasMap.xy, m), dot(atlasMap.zw, m))) / uAtlasSize;
+  vN = normalize(mat3(M) * cross(axU, axV));
+  vEye = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : cameraPosition - wp.xyz;
+  #include <fog_vertex>
+}`;
+
+const MESH_FS = /* glsl */ `
+uniform sampler2D uAtlas; uniform vec2 uCut; uniform float uFlash; uniform float uLit; uniform vec3 uKeyDir;
+varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
+#include <common>
+#include <fog_pars_fragment>
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+void main() {
+  float r2 = dot(vUv, vUv);
+  if (r2 > uCut.x + uCut.y * ign(gl_FragCoord.xy)) discard;   // the Gaussian cut where it has faded, the fade dithered
+  gl_FragDepth = gl_FragCoord.z + vDz * r2;                     // sunk with the distance from the centre: the nearer centre wins
+  vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
+  // the paint carries its light; uLit adds the key light's turn for a scene that wants it (0: as painted)
+  vec3 n = normalize(vN);
+  if (dot(n, vEye) < 0.0) n = -n;
+  col *= 1.0 + uLit * (dot(n, uKeyDir) * 0.5 - 0.1);
+  col = mix(col, vec3(0.02), uFlash);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+const MESH_DEPTH_VS = /* glsl */ `
+${MESH_SKIN_VS}
+varying vec2 vUv;
+void main() { mat4 M; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * meshSplatWorld(M); }`;
+
+export interface MeshSplatUniforms { uFlash: { value: number }; uLit: { value: number }; uScale: { value: number } }
+
+/** A painted-mesh splat character drawn on `skeleton` (whose inverses were taken in the statue's pose, at the world origin). */
+export function meshSplatMesh(asset: MeshSplatAsset, skeleton: THREE.Skeleton, scale = 1) {
+  const m = asset.meta;
+  skeleton.computeBoneTexture();
+  const lo = new THREE.Vector3(m.lo[0], m.lo[1], m.lo[2]).multiplyScalar(scale);
+  const span = new THREE.Vector3(m.hi[0] - m.lo[0], m.hi[1] - m.lo[1], m.hi[2] - m.lo[2]).multiplyScalar(scale);
+  const shared = { boneTexture: { value: skeleton.boneTexture }, uLo: { value: lo }, uSpan: { value: span }, uR: { value: m.R * scale }, uScale: { value: 1 } };
+  const u = { uFlash: { value: 0 }, uLit: { value: 0 }, uScale: shared.uScale } satisfies MeshSplatUniforms;
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, ...u, uSink: { value: m.sink },
+      uAtlas: { value: asset.atlas }, uAtlasSize: { value: new THREE.Vector2(m.atlas[0], m.atlas[1]) }, uJmax: { value: m.jmax },
+      uCut: { value: new THREE.Vector2(m.cut[0], m.cut[1]) }, uKeyDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() } },
+  });
+  mat.userData.u = u;
+  const depth = new THREE.ShaderMaterial({ vertexShader: MESH_DEPTH_VS, fragmentShader: DEPTH_FS, uniforms: shared, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(asset.geometry, mat);
+  mesh.customDepthMaterial = depth;
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.matrixAutoUpdate = false;
+  const refresh = () => { skeleton.update(); };
+  mesh.onBeforeRender = refresh; mesh.onBeforeShadow = refresh;
+  return { mesh, mat, u };
+}
