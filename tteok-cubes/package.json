@@ -1,0 +1,10 @@
+{
+  "name": "tteok-cubes",
+  "private": true,
+  "description": "Gouache-style Korean rice cake (tteok) soft cube asset generator",
+  "scripts": { "build": "node build.cjs" },
+  "devDependencies": {
+    "three": "^0.170.0",
+    "@fontsource/gaegu": "^5.1.0"
+  }
+}
