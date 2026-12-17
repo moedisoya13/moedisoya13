@@ -10,8 +10,9 @@
 //   chain    the turn goes up the body in order, each link starting a little after the one below: pelvis, chest,
 //            shoulder, and last the fist
 //   fist     the glove's middle goes from the guard to a point in the world (where the other man's head is) along a
-//            line (jab, cross) or round a bend (hook), fastest as it lands; the arm is solved to put it there, the
-//            elbow on the side the punch asks for. A glove not punching is kept at the guard, by the head
+//            line (jab, cross) or round a bend (hook: the bend turns with the trunk, which carries the fist round),
+//            fastest as it lands; the arm is solved to put it there, the elbow on the side the punch asks for. A glove
+//            not punching is kept at the guard, by the head
 // Coordinates: x to his left, y up, z ahead (three.js's), metres, radians. No dependencies: the browser and node run the
 // same file (tools/motion/author.mjs writes a clip that Rig.frame plays).
 import { type V3, type M3, I3, mul, app, tr, rx, ry, rz, add, sub, scl, dot, cross, len, unit, fromCols } from './m3.ts';
@@ -33,9 +34,19 @@ const SOURCE = { leg: 0.83, ball: { L: [0.103, 0.328], R: [-0.247, -0.153] } };
  *  punches' own push of the shoulder (Controls.clav) is added on top. */
 export const RHYTHM = { plane: 30, back: 0.33, front: 0.15, from: 30, lift: 0.2, most: { back: 25, front: 15, lift: 30 }, passes: 3 };
 
+/** The body's ranges every written action keeps to (degrees; `rangesHeld`).
+ *    behind  how far an upper arm may point behind its shoulder girdle's plane (the plane of the girdle's side-to-side
+ *            and up axes): the shoulder joint's horizontal extension, about 45 in the clinical ranges. The girdle's own
+ *            retraction (RHYTHM, up to 25) comes on top of it, so the arm may go that much further behind the chest.
+ *    waist   how far the chest may turn against the pelvis (the waist's twist, shared by abd, spine2 and chest): a
+ *            standing trunk turns about 40-50 each way in the clinical ranges; 45 is taken as the top of a man's. A
+ *            written action may ask for more (a drawn, not a measured, body: `oneTwoHook`'s `waist`). */
+export const RANGE = { behind: 45, waist: 45 };
+
 export type Side = 'L' | 'R';
-/** a glove: s 0 at the guard, 1 at `to` (round `by` if given) */
-export interface Glove { s: number; to: V3 | null; by?: V3 | null }
+/** a glove: s 0 at the guard, 1 at `to`, round a bend if given: `by` (a point in the world) or `frame` (a point in the
+ *  chest's frame from that shoulder's joint, x outward: it turns with the trunk, so the trunk carries the fist round) */
+export interface Glove { s: number; to: V3 | null; by?: V3 | null; frame?: V3 | null }
 /** what the body is told for one frame */
 /** a foot: turned, its heel raised (turning on the ball), where its ball is over the floor and how high, and whether it is down */
 export interface Foot { yaw: number; heel: number; at: [number, number]; lift: number; down: boolean }
@@ -132,8 +143,8 @@ export function solve(F: Fighter, c: Controls): Solved {
       const guard = add(hc, app(g, scl(s === 'L' ? [0.5, -0.95, 1.2] : [-0.66, -0.9, 0.7], far)));
       let at = guard;
       if (q.to && q.s > 0) {
-        const t = q.s;
-        at = q.by ? add(add(scl(guard, (1 - t) * (1 - t)), scl(q.by, 2 * t * (1 - t))), scl(q.to, t * t)) : add(scl(guard, 1 - t), scl(q.to, t));
+        const t = q.s, bend = q.frame ? add(P['upper' + s], app(R.chest, [q.frame[0] * side, q.frame[1], q.frame[2]])) : q.by;
+        at = bend ? add(add(scl(guard, (1 - t) * (1 - t)), scl(bend, 2 * t * (1 - t))), scl(q.to, t * t)) : add(scl(guard, 1 - t), scl(q.to, t));
       }
       // the arm: shoulder, elbow, and the forearm with its glove as one piece; solved again from where the shoulder's
       // rhythm puts the shoulder (the girdle following the upper arm), until it settles
@@ -252,11 +263,17 @@ export function stepping(F: Fighter, steps: Step[]) {
  *  The steps' lengths are told (7, 5 and 8 cm at pixel-boxer's size, times the fighter's scale: as short as still
  *  reads as a step, for the two before have to leave the hook its distance); the hook's step goes out to the left at
  *  the angle that leaves it that distance (90 degrees is straight to the side, more is a little back as well).
+ *  The hook is thrown from its frame (`frame`: the upper arm out at the shoulder's height in the scapular plane, the
+ *  elbow square, the forearm ahead and across): the bend of its path is that frame, in the chest's frame, so the arm
+ *  rides the trunk and the trunk's turn carries the fist round (a bend fixed in the world left the arm behind as the
+ *  chest turned, the elbow drawn back past the shoulder's range). It is loaded by the waist: as the fist leaves the
+ *  guard the chest is wound further back against the pelvis (which goes on leading the turn), by as much (`wind`) as
+ *  brings the waist's twist to `waist` (degrees; RANGE.waist, the top of a man's), and unwinds into the blow.
  *  The jab lands at `first` (frames), the cross `gaps[0]` after it, the hook `gaps[1]` after that. */
-export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18, 24]): Written {
-  const J = first, X = J + gaps[0], H = X + gaps[1], end = H + 34, N = end + 10, fps = 60, k = F.k;
+export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18, 24], opts: { waist?: number } = {}): Written {
+  const J = first, X = J + gaps[0], H = X + gaps[1], end = H + 34, N = end + 10, fps = 60, k = F.k, waist = opts.waist ?? RANGE.waist;
   const guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
-  type Fit = { D: number; y: number; height: number; jab: number; cross: number; hook: number; out: number; turn: number };
+  type Fit = { D: number; y: number; height: number; jab: number; cross: number; hook: number; out: number; turn: number; wind: number };
   // (each weight shift between the feet, from one coming down to the other leaving the floor, is given 3 frames)
   const stepsOf = (p: Fit): Step[] => [
     { lead: 'L', d: [0, p.jab], lift: J - 5, land: J + 2, off: J + 5, on: J + 10 },
@@ -264,10 +281,13 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
     { lead: 'L', d: [Math.sin(p.out * DEG) * p.hook, Math.cos(p.out * DEG) * p.hook], lift: H - 11, land: H - 6, off: H + 3, on: H + 9 },
   ];
   const write = (p: Fit): ((t: number) => Controls) => {
-    const { straight, round, by } = ends(p), st = stepsOf(p), foot = stepping(F, st);
+    const { straight, round } = ends(p), st = stepsOf(p), foot = stepping(F, st);
     // the chain, link after link (degrees here): the pelvis leads, the chest follows, the fist comes last
     const pelvis = track([[J - 7, guard.pelvis], [J - 2, -36], [X - 10, -33], [X - 3, p.turn * 0.5], [X + 2, p.turn * 0.5], [H - 12, p.turn * 0.5 + 4], [H - 3, -40], [H + 3, -46], [end - 6, guard.pelvis]]);
     const chest = track([[J - 6, guard.chest], [J, -52], [X - 9, -46], [X - 1, p.turn - 4], [X + 2, p.turn], [H - 12, p.turn + 4], [H - 1, -58], [H + 3, -66], [end - 6, guard.chest]]);
+    // (the waist wound for the hook: the chest turned further back on top of that, most as the fist leaves the guard,
+    // and given back by the frame before it lands)
+    const coil = track([[H - 14, 0], [H - 8, p.wind], [H - 1, 0]]);
     const lean = track([[J - 7, guard.lean], [J, 8], [X - 9, 8], [X, 12], [H - 10, 9], [H, 6], [end, guard.lean]]);
     const h = track([[X - 10, guard.h], [X - 5, 0.885], [X, 0.895], [H - 10, 0.88], [H, 0.9], [end, guard.h]]);
     // where the floor pushes him, as a share of the way from the rear ball to the front foot: all on the foot that is
@@ -296,9 +316,9 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
     return (t: number): Controls => {
       const hooking = t > H - 9.5, sL = hooking ? hook(t) : jab(t), oL = outL(t), oR = outR(t), i = Math.max(0, Math.min(N - 1, Math.round(t)));
       return {
-        pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: h(t), over: C.com[i], press: C.press[i], foot: feet(t),
+        pelvis: pelvis(t) * DEG, chest: (chest(t) + coil(t)) * DEG, lean: lean(t) * DEG, h: h(t), over: C.com[i], press: C.press[i], foot: feet(t),
         clav: { L: clavL(t) * DEG, R: clavR(t) * DEG },
-        glove: { L: { s: sL, to: hooking ? round : straight, by: hooking ? by : null }, R: { s: cross_(t), to: straight } },
+        glove: { L: { s: sL, to: hooking ? round : straight, frame: hooking ? frame : null }, R: { s: cross_(t), to: straight } },
         pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
       };
     };
@@ -308,10 +328,15 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
   const press = (F.head.r + F.glove) * 0.8;
   const ends = (q: { D: number; y: number }) => {
     const straight: V3 = [0, q.y, q.D - press], round: V3 = [press * 0.76, q.y - 0.02, q.D - press * 0.65];
-    return { straight, round, by: [round[0] + 0.36 * k, round[1] + 0.02, round[2] - 0.2 * k] as V3 };
+    return { straight, round };
   };
+  // the hook's frame, from the lead shoulder in the chest's frame: the upper arm out level in the scapular plane (30
+  // degrees ahead of the side), the forearm square to it, ahead and across, a little up (most of each length: the bend
+  // is a pull, the curve does not reach it)
+  const c30 = Math.cos(30 * DEG), s30 = Math.sin(30 * DEG), l1 = F.arm.L.l1 * 0.95, l2 = F.arm.L.l2 * 0.9;
+  const frame: V3 = [l1 * c30 - l2 * s30, l2 * 0.15, l1 * s30 + l2 * c30];
   const A = F.arm, bent = (s: Side, deg: number) => Math.sqrt(A[s].l1 ** 2 + A[s].l2 ** 2 - 2 * A[s].l1 * A[s].l2 * Math.cos(deg * DEG)) / (A[s].l1 + A[s].l2);
-  let p: Fit = { D: 0.9 * k, y: 0, height: 1, jab: 0.07 * k, cross: 0.05 * k, hook: 0.08 * k, out: 90, turn: 36 };
+  let p: Fit = { D: 0.9 * k, y: 0, height: 1, jab: 0.07 * k, cross: 0.05 * k, hook: 0.08 * k, out: 90, turn: 36, wind: 0 };
   // the other man's head: his jaw as high as his own in the guard (a little under the joint between the ears)
   const g0 = solve(F, write(p)(0));
   p.y = g0.P.head[1] - 0.03 * k; p.height = g0.com[1];
@@ -333,9 +358,13 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
   // which way the hook's step goes (for the hook to land with the elbow near a right angle), how far the other man is
   for (let i = 0; i < 6; i++) { far(); fit('turn', X, 'R', () => ends(p).straight, 0.92, 10, 60); fit('out', H, 'L', () => ends(p).round, bent('L', 92), 135, 45); }
   far();
+  // and the waist wound for the hook until its twist is at most `waist` (none if it is there already; the wind is gone
+  // before the hook lands, so the three above stand)
+  const twist = (q: Fit) => { const at = write(q); let most = 0; for (let t = 0; t < N; t++) { const c = at(t); most = Math.max(most, Math.abs(c.chest - c.pelvis) / DEG); } return most; };
+  { let lo = 0, hi = 60; for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if (twist({ ...p, wind: mid }) < waist) lo = mid; else hi = mid; } p = { ...p, wind: lo }; }
   const e = ends(p), steps = stepsOf(p);
   return { name: '1-2-3', frames: N, fps, steps, target: [0, p.y, p.D], at: write(p),
-    said: { distance: p.D, height: p.y, stepJab: p.jab, stepCross: p.cross, stepHook: p.hook, stepHookAngle: p.out, turnCross: p.turn, centreHeight: p.height },
+    said: { distance: p.D, height: p.y, stepJab: p.jab, stepCross: p.cross, stepHook: p.hook, stepHookAngle: p.out, turnCross: p.turn, centreHeight: p.height, wind: p.wind, waist: twist(p) },
     blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 0 }, { name: 'cross', hand: 'R', starts: X - 7, lands: X, to: e.straight, step: 1 },
       { name: 'hook', hand: 'L', starts: H - 9, lands: H, to: e.round, step: 2 }] };
 }
@@ -400,4 +429,26 @@ export function pendulumHeld(F: Fighter, W: Written): { wrong: string[]; room: n
     if (v > 0.005 || p > 0.001) wrong.push(`he is not still at frame ${e}: moving ${(v * 100).toFixed(1)} cm/s, ${(p * 100).toFixed(1)} cm off the pressure`);
   }
   return { wrong, room };
+}
+
+/** The rule every written action is held to, as a body: inside its ranges (RANGE), every frame solved.
+ *    - neither upper arm points more than `behind` behind its shoulder girdle's plane (the angle between the arm and
+ *      that plane, on its back side; the girdle as the shoulder's rhythm leaves it)
+ *    - the chest is not turned more than `waist` against the pelvis
+ *  Returns what is wrong, and the most of each (degrees, and the frame). */
+export function rangesHeld(F: Fighter, W: Written, most: { behind?: number; waist?: number } = {}) {
+  const behind = most.behind ?? RANGE.behind, waist = most.waist ?? RANGE.waist, wrong: string[] = [];
+  const arm = { L: [-90, 0], R: [-90, 0] } as Record<Side, [number, number]>, twist: [number, number] = [0, 0];
+  for (let t = 0; t < W.frames; t++) {
+    const c = W.at(t), s = solve(F, c);
+    for (const sd of ['L', 'R'] as Side[]) {
+      const g = app(tr(s.R['clav' + sd]), unit(sub(s.P['fore' + sd], s.P['upper' + sd]))), a = Math.asin(Math.max(-1, Math.min(1, -g[2]))) / DEG;
+      if (a > arm[sd][0]) arm[sd] = [a, t];
+    }
+    const w = Math.abs(c.chest - c.pelvis) / DEG;
+    if (w > twist[0]) [twist[0], twist[1]] = [w, t];
+  }
+  for (const sd of ['L', 'R'] as Side[]) if (arm[sd][0] > behind) wrong.push(`the ${sd === 'L' ? 'left' : 'right'} upper arm ${arm[sd][0].toFixed(0)} deg behind its girdle at frame ${arm[sd][1]} (at most ${behind})`);
+  if (twist[0] > waist + 0.5) wrong.push(`the waist twisted ${twist[0].toFixed(0)} deg at frame ${twist[1]} (at most ${waist})`);
+  return { wrong, arm, twist };
 }
