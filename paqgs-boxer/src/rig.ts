@@ -82,7 +82,7 @@ export class Rig {
   /** After the control bones have been turned: the deform bones set by their rules (the fists closed by `fist`), and
    *  every bone's world matrix. twist: D = (the limb's bind)^-1 (its turn) split into a swing S and a twist about the
    *  limb's own length (y) by a; the bone turns (bind) S (t a about y), at the limb's joint. curl: the finger's fist
-   *  turn scaled by `fist`. */
+   *  turn scaled by `fist`. girdle: the shoulder blade, a child of its clavicle that does not turn of its own. */
   refresh(fist = this.fist) {
     const [D, T, Y, one] = this.q; one.identity();
     for (const d of this.deformBones) {
@@ -97,10 +97,10 @@ export class Rig {
         Y.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (d.t ?? 1) * a);
         b.quaternion.copy(qb).multiply(D).multiply(Y);
         b.position.copy(of.position);
-      } else {
+      } else if (d.rule === 'curl') {
         const c = d.curl!;
         b.quaternion.copy(one).slerp(T.set(c[0], c[1], c[2], c[3]), fist);
-      }
+      }                                                                   // (girdle: rides with its clavicle, its own turn none)
     }
     this.root.updateMatrixWorld(true);
   }

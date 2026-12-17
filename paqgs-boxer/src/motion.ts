@@ -14,12 +14,24 @@
 //            elbow on the side the punch asks for. A glove not punching is kept at the guard, by the head
 // Coordinates: x to his left, y up, z ahead (three.js's), metres, radians. No dependencies: the browser and node run the
 // same file (tools/motion/author.mjs writes a clip that Rig.frame plays).
-import { type V3, type M3, I3, mul, app, tr, rx, ry, add, sub, scl, dot, cross, len, unit, fromCols } from './m3.ts';
+import { type V3, type M3, I3, mul, app, tr, rx, ry, rz, add, sub, scl, dot, cross, len, unit, fromCols } from './m3.ts';
 import type { TargetRig } from './retarget.ts';
 
 const DEG = Math.PI / 180;
 /** pixel-boxer's man: the length of his leg, and where the balls of his feet are in his guard (his own size) */
 const SOURCE = { leg: 0.83, ball: { L: [0.103, 0.328], R: [-0.247, -0.153] } };
+
+/** The shoulder's rhythm: the shoulder girdle (the clavicle joint, `clav`, and the shoulder blade riding with it) takes
+ *  a share of where the upper arm points, as a body's does, so that the shoulder opens when the arm goes back and
+ *  closes round when it reaches across, and rises when the arm is raised. Measured in the chest's frame from the
+ *  scapular plane (`plane` ahead of the side): behind it the girdle is drawn back (retraction) by `back` of the arm's
+ *  angle, ahead of it pushed forward (protraction) by `front`; above `from` of elevation (0 hanging) it is raised by
+ *  `lift`. The turn back or forward is scaled by how far the arm is out from the body (the sine of its elevation); each
+ *  part is capped at `most` (degrees). Starting values inside the textbook ranges (the clavicle's protraction and
+ *  retraction about 15-30 degrees, its elevation about 30-45 over the arm's full raise; the girdle's share of the arm's
+ *  raise about a third: Inman, Saunders and Abbott 1944), set by the skin's measure (tools/mesh/deform_qc.py). The
+ *  punches' own push of the shoulder (Controls.clav) is added on top. */
+export const RHYTHM = { plane: 30, back: 0.33, front: 0.15, from: 30, lift: 0.2, most: { back: 25, front: 15, lift: 30 }, passes: 3 };
 
 export type Side = 'L' | 'R';
 /** a glove: s 0 at the guard, 1 at `to` (round `by` if given) */
@@ -41,10 +53,12 @@ export interface Controls {
 export interface Solved {
   move: V3; local: Record<string, M3>; R: Record<string, M3>; P: Record<string, V3>;
   com: V3; over: V3; glove: Record<Side, V3>; reach: Record<Side, number>; elbow: Record<Side, number>; drop: number; short: number;
+  /** the shoulder's rhythm (radians): the girdle drawn forward (+) or back (-), and raised */
+  girdle: Record<Side, { yaw: number; lift: number }>;
 }
 
 /** What does not change from frame to frame for a fighter. */
-export function fighter(T: TargetRig) {
+export function fighter(T: TargetRig, opts: { rhythm?: boolean } = {}) {
   const ref = (b: string) => T.ref[b] as V3, off = (a: string, b: string) => sub(ref(a), ref(b));
   const k = (len(off('shinL', 'thighL')) + len(off('footL', 'shinL')) + len(off('shinR', 'thighR')) + len(off('footR', 'shinR'))) / 2 / SOURCE.leg;
   const turn: Record<string, M3> = {}, sole = T.shape ? T.shape.sole : { L: 0, R: 0 };
@@ -60,7 +74,7 @@ export function fighter(T: TargetRig) {
   }
   const ball = {} as Record<Side, [number, number]>;
   for (const s of ['L', 'R'] as Side[]) ball[s] = [SOURCE.ball[s][0] * k, SOURCE.ball[s][1] * k];
-  return { T, k, turn, sole, arm, ball, head: { c: (balls ? balls.head.c : [0, 0.07, 0.02]) as V3, r: balls ? balls.head.r : 0.1 }, glove: balls ? balls.gloveL.r : 0.093 };
+  return { T, k, turn, sole, arm, ball, rhythm: opts.rhythm ?? true, head: { c: (balls ? balls.head.c : [0, 0.07, 0.02]) as V3, r: balls ? balls.head.r : 0.1 }, glove: balls ? balls.gloveL.r : 0.093 };
 }
 export type Fighter = ReturnType<typeof fighter>;
 
@@ -81,13 +95,15 @@ export function solve(F: Fighter, c: Controls): Solved {
   R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(ry(c.pelvis + d * 0.3), rx(c.lean * 0.5));
   R.spine2 = mul(ry(c.pelvis + d * 0.65), rx(c.lean * 0.8)); R.chest = mul(ry(c.chest), rx(c.lean));
   R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14));
-  for (const s of ['L', 'R'] as Side[]) R['clav' + s] = mul(R.chest, ry((s === 'L' ? -1 : 1) * c.clav[s]));
+  // (the clavicle: the punch's push forward, and the shoulder's rhythm once the arm is known; see the gloves below)
+  const girdle = (s: Side, yaw: number, lift: number) => { const sd = s === 'L' ? 1 : -1; R['clav' + s] = mul(R.chest, mul(ry(-sd * yaw), rz(sd * lift))); };
   const over: V3 = [c.over[0], 0, c.over[1]];
   const legs = (len(off('shinL', 'thighL')) + len(off('footL', 'shinL')) + len(off('shinR', 'thighR')) + len(off('footR', 'shinR'))) / 2;
   const base = (ref('footL')[1] - F.sole.L + ref('footR')[1] - F.sole.R) / 2, midRef = sub(scl(add(ref('thighL'), ref('thighR')), 0.5), ref('hips'));
   let hips = sub([over[0], base + legs * c.h, over[2]], app(R.hips, midRef));
   let drop = 0, short = 0, com: V3 = [0, 0, 0];
   const glove = {} as Record<Side, V3>, reach = {} as Record<Side, number>, elbow = {} as Record<Side, number>;
+  const girdles = { L: { yaw: 0, lift: 0 }, R: { yaw: 0, lift: 0 } } as Record<Side, { yaw: number; lift: number }>;
   const body = () => {
     // the legs: the hips lowered until both reach, the knee pointing between where the foot and the pelvis point
     drop = 0; short = 0;
@@ -106,6 +122,7 @@ export function solve(F: Fighter, c: Controls): Solved {
       R['thigh' + s] = mul(fromCols(hinge, y1, cross(hinge, y1)), F.turn[s]); R['shin' + s] = mul(fromCols(hinge, y2, cross(hinge, y2)), F.turn[s]);
     }
     const place = (b: string) => { P[b] = b === 'hips' ? hips : add(P[T.parent[b]], app(R[T.parent[b]], off(b, T.parent[b]))); };
+    for (const s of ['L', 'R'] as Side[]) girdle(s, c.clav[s], 0);           // (each time from the punch's push alone)
     for (const b of T.bones) if (b !== 'root' && !/^(fore|hand)/.test(b)) place(b);
     // the gloves: at the guard (by his cheeks, his eyes over them: the lead one ahead, the rear one by the jaw) or on
     // the way to where they are sent
@@ -118,11 +135,25 @@ export function solve(F: Fighter, c: Controls): Solved {
         const t = q.s;
         at = q.by ? add(add(scl(guard, (1 - t) * (1 - t)), scl(q.by, 2 * t * (1 - t))), scl(q.to, t * t)) : add(scl(guard, 1 - t), scl(q.to, t));
       }
-      // the arm: shoulder, elbow, and the forearm with its glove as one piece
-      const S = P['upper' + s], v = sub(at, S), dd = Math.min(Math.max(len(v), Math.abs(A.l1 - A.l2) + 1e-4), (A.l1 + A.l2) * 0.9995), u = unit(v);
-      const pole = app(g, [c.pole[s][0] * side, c.pole[s][1], c.pole[s][2]]), e = unit(sub(pole, scl(u, dot(pole, u)))), X = unit(cross(u, e));
-      const a1 = (A.l1 * A.l1 - A.l2 * A.l2 + dd * dd) / (2 * dd), up = Math.sqrt(Math.max(0, A.l1 * A.l1 - a1 * a1)), el = add(S, add(scl(u, a1), scl(e, up))), end = add(S, scl(u, dd));
-      const d1 = unit(sub(el, S)), d2 = unit(sub(end, el)), y1 = scl(d1, -1);
+      // the arm: shoulder, elbow, and the forearm with its glove as one piece; solved again from where the shoulder's
+      // rhythm puts the shoulder (the girdle following the upper arm), until it settles
+      const pole = app(g, [c.pole[s][0] * side, c.pole[s][1], c.pole[s][2]]);
+      const reachArm = () => {
+        const S = P['upper' + s], v = sub(at, S), dd = Math.min(Math.max(len(v), Math.abs(A.l1 - A.l2) + 1e-4), (A.l1 + A.l2) * 0.9995), u = unit(v);
+        const e = unit(sub(pole, scl(u, dot(pole, u)))), X = unit(cross(u, e));
+        const a1 = (A.l1 * A.l1 - A.l2 * A.l2 + dd * dd) / (2 * dd), up = Math.sqrt(Math.max(0, A.l1 * A.l1 - a1 * a1)), el = add(S, add(scl(u, a1), scl(e, up))), end = add(S, scl(u, dd));
+        return { X, el, end, d1: unit(sub(el, S)) };
+      };
+      let arm = reachArm(), gy = 0, gl = 0;
+      if (F.rhythm) for (let i = 0; i < RHYTHM.passes; i++) {
+        const dc = app(tr(R.chest), arm.d1), up = Math.acos(Math.max(-1, Math.min(1, -dc[1]))) / DEG, out = Math.sin(up * DEG);
+        const h = Math.atan2(dc[2], side * dc[0]) / DEG, Q = RHYTHM;
+        gy = (h < Q.plane ? -Math.min(Q.most.back, Q.back * (Q.plane - h) * out) : Math.min(Q.most.front, Q.front * (h - Q.plane) * out)) * DEG;
+        gl = Math.min(Q.most.lift, Q.lift * Math.max(0, up - Q.from)) * DEG;
+        girdle(s, c.clav[s] + gy, gl); place('clav' + s); place('upper' + s); arm = reachArm();
+      }
+      girdles[s] = { yaw: gy, lift: gl };
+      const { X, el, end, d1 } = arm, S = P['upper' + s], d2 = unit(sub(end, el)), y1 = scl(d1, -1);
       R['upper' + s] = fromCols(X, y1, cross(X, y1));
       // (the forearm's own line is a little off the line from the elbow to the glove's middle: it is that line that is put on d2)
       R['fore' + s] = R['hand' + s] = mul(fromCols(X, d2, cross(X, d2)), tr(A.frame));
@@ -140,7 +171,7 @@ export function solve(F: Fighter, c: Controls): Solved {
   for (let i = 0; i < 4 && T.mass; i++) { hips = [hips[0] + over[0] - com[0], hips[1] + drop, hips[2] + over[2] - com[2]]; body(); }
   const local: Record<string, M3> = {};
   for (const b of T.bones) local[b] = b === 'root' ? I3() : mul(tr(R[T.parent[b]]), R[b]);
-  return { move: sub(hips, ref('hips')), local, R, P, com, over, glove, reach, elbow, drop, short };
+  return { move: sub(hips, ref('hips')), local, R, P, com, over, glove, reach, elbow, drop, short, girdle: girdles };
 }
 
 // ── time: a value told at moments (frames), and how it gets from one to the next ─────────────────────────────────────

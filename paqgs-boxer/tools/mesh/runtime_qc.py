@@ -29,7 +29,8 @@ def frames(meta, pose):
 def deformed(meta, statue, rots):
     """A model's fighter (meta['deform']): every bone's world rotation and place, the deform bones set from the meta by
     their rules as src/rig.ts refresh sets them (twist: the limb's turn past its bind split into swing and a twist about
-    its length, t of the twist; curl: the finger's fist turn, none in the statue), in the order the splats count them."""
+    its length, t of the twist; curl: the finger's fist turn, none in the statue; girdle: its clavicle's), in the order
+    the splats count them."""
     ref = {k: np.array(v) for k, v in meta['ref'].items()}; bind = {k: np.array(v) for k, v in meta['bind'].items()}
     ref.update({d['name']: np.array(d['ref']) for d in meta['deform']})
     R, P = rig.world(ref, bind, -meta['lift']) if statue else rig.world(ref, rots)
@@ -39,7 +40,7 @@ def deformed(meta, statue, rots):
             Qb = rig.from_euler(bind[o]); S_, a = model.swing_twist(Qb.T @ R[p].T @ R[o])
             R[nm] = R[p] @ Qb @ S_ @ model.rotm([0, 1, 0], d['t'] * a); P[nm] = P[o]
         else:
-            x, y, z, w = d['curl']; C = np.eye(3) if statue else model.qmat([w, x, y, z])
+            x, y, z, w = d['curl'] if d['rule'] == 'curl' else (0, 0, 0, 1); C = np.eye(3) if statue else model.qmat([w, x, y, z])   # (girdle: none of its own)
             R[nm] = R[p] @ C; P[nm] = P[p] + R[p] @ (ref[nm] - ref[p])
     return R, P, meta['bones'] + [d['name'] for d in meta['deform']]
 

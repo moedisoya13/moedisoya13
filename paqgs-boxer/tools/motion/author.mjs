@@ -2,13 +2,14 @@
    out as the runtime plays it (the same clip as tools/motion/bake.mjs writes), with what each blow does: how near its
    fist comes to the other man's head, how stretched the arm is as it lands, how straight the fist's path is, how fast.
 
-     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24]                                   */
+     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24] [rhythm=on|off]                    
+   rhythm off: the shoulder girdle left where the punches push it (src/motion.ts RHYTHM; for comparison)                  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fighter, solve, oneTwoHook, steppedBlows, pendulumHeld } from '../../src/motion.ts';
 import { quat } from '../../src/retarget.ts';
 
-const [metaAt, out, first = '34', gaps = '18,24'] = process.argv.slice(2);
-const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta), W = oneTwoHook(F, +first, gaps.split(',').map(Number)),
+const [metaAt, out, first = '34', gaps = '18,24', rhythm = 'on'] = process.argv.slice(2);
+const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhythm: rhythm !== 'off' }), W = oneTwoHook(F, +first, gaps.split(',').map(Number)),
   r = (x, n = 5) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 // (every attack steps, and every step keeps the pendulum's law: an action that does not is not baked)
 const P = pendulumHeld(F, W), wrong = [...steppedBlows(W).map(x => 'step: ' + x), ...P.wrong.map(x => 'pendulum: ' + x)];

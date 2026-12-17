@@ -1,6 +1,7 @@
 """How much the skin stretches, squeezes and tears as a fighter moves: the measure the motion was never held to before.
   python3 -I tools/mesh/deform_qc.py <name> <clip.json>[,<clip.json>...] <out> [variant ...]
-    ->  <out>/deform_<name>.json   per pose and frame the numbers below, and the summary per variant
+    ->  <out>/deform_<name>.json   per pose and frame the numbers below, and the summary per variant (with each
+                                   shoulder's front, back, top and armpit: the skin stretched and squeezed, cm2, worst frame)
         <out>/deform_<name>.jpg    the worst frames, the shoulders and armpits close up (front, side, from below)
 Every frame of the clips (and the range-of-motion poses of rig.POSES) is skinned from the T-pose (tools/mesh/model.py).
 The skin's two stretches in its own plane (singular values s1 >= s2 of the map from the T-pose to the pose), measured
@@ -68,6 +69,19 @@ def measure(M, P, patches, owner):
     out.update(tri_stretched=float(ta[ok & (s1 > LIMITS['stretch'])].sum() / T), tri_squeezed=float(ta[ok & (s2 < LIMITS['squeeze'])].sum() / T))
     return out, p1, p2
 
+REGIONS = ('front', 'back', 'top', 'pit')
+
+def shoulders(M, P, p1, p2, area, R, Pw):
+    """Near each shoulder (within 14 cm of its joint at 1.8 m tall), in the chest's frame from the joint: the stretched and
+    the squeezed skin (cm2) in front of it (the chest), behind it (the shoulder blade), over it and under it (the armpit),
+    the last two within 3 cm of the joint's front-back plane."""
+    out = {}; bad = {'stretch': p1 > LIMITS['stretch'], 'squeeze': p2 < LIMITS['squeeze']}; reach = 0.14 * M['card']['height'] / 1.8
+    for sd in 'LR':
+        sh = Pw['upper' + sd]; Q = (P - sh) @ R['chest']; near = np.linalg.norm(P - sh, axis=1) < reach; mid = np.abs(Q[:, 2]) <= 0.03
+        part = dict(front=near & (Q[:, 2] > 0.03), back=near & (Q[:, 2] < -0.03), top=near & mid & (Q[:, 1] > 0), pit=near & mid & (Q[:, 1] <= 0))
+        out[sd] = {k: {r: round(float(area[m & part[r]].sum() * 1e4), 1) for r in REGIONS} for k, m in bad.items()}
+    return out
+
 def owners(M):
     """Per vertex the control bone it mostly moves with (deform bones counted as theirs)."""
     fold = np.array([rig.BONES.index(model.FOLD.get(b, b)) for b in model.ALL]); Wc = np.zeros((len(M['V']), len(rig.BONES)))
@@ -106,6 +120,7 @@ if __name__ == '__main__':
         o = VARIANTS[vn]; per = {}; worst = None
         for key, rots, mv in poses:
             P = model.pose(V3, M['idx'], M['w'], M['skel'], rots, mv, 1.0, **o); m, s1, s2 = measure(M, P, pt, own); per[key] = m
+            Rw, Pw = model.world(M['skel'][0], rots, M['skel'][1], mv, 0.0, 1.0); m['shoulders'] = shoulders(M, P, s1, s2, pt.area * pt.good, Rw, Pw)
             score = m['stretched'] + m['squeezed']
             if key.startswith('pose:') is False and (worst is None or score > worst[0]): worst = (score, key, P, s1, s2)
         fr = [v for k, v in per.items() if not k.startswith('pose:')]
@@ -113,11 +128,14 @@ if __name__ == '__main__':
                     squeezed_mean=float(np.mean([v['squeezed'] for v in fr])), squeezed_max=float(max(v['squeezed'] for v in fr)),
                     most=float(max(v['most'] for v in fr)), least=float(min(v['least'] for v in fr)), worst=worst[1],
                     tri_stretched_mean=float(np.mean([v['tri_stretched'] for v in fr])), tri_squeezed_mean=float(np.mean([v['tri_squeezed'] for v in fr])))
+        summ['shoulders'] = {f'{sd} {k} {r}': max(((v['shoulders'][sd][k][r], key) for key, v in per.items() if not key.startswith('pose:'))) for sd in 'LR' for k in ('stretch', 'squeeze') for r in REGIONS}
         res[vn] = dict(summary=summ, frames=per)
         print(f'  {name} {vn:12s}: over {LIMITS["stretch"]}x stretched mean {100 * summ["stretched_mean"]:.2f} % (worst {100 * summ["stretched_max"]:.2f} %), '
               f'under {LIMITS["squeeze"]}x squeezed mean {100 * summ["squeezed_mean"]:.2f} % (worst {100 * summ["squeezed_max"]:.2f} %), most {summ["most"]:.1f}x, least {summ["least"]:.2f}x; worst frame {worst[1]}')
         print(f'     poses:', {k[5:]: (round(100 * v['stretched'], 2), round(100 * v['squeezed'], 2)) for k, v in per.items() if k.startswith('pose:')})
         print(f'     worst frame stretched by', per[worst[1]]['stretched_by'], 'squeezed by', per[worst[1]]['squeezed_by'])
+        for sd in 'LR':
+            print(f'     {sd} shoulder, the worst frame (cm2, frame):', '; '.join(f'{k} ' + ' '.join(f'{r} {summ["shoulders"][f"{sd} {k} {r}"][0]:.0f} ({summ["shoulders"][f"{sd} {k} {r}"][1].split(":")[-1]})' for r in REGIONS) for k in ('stretch', 'squeeze')))
         rows.append(close(M, worst[2], worst[3], worst[4], f'{vn} {worst[1]}'))
     json.dump(res, open(os.path.join(out, f'deform_{name}.json'), 'w'))
     cv2.imwrite(os.path.join(out, f'deform_{name}.jpg'), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])

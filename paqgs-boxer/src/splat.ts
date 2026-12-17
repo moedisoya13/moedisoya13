@@ -249,8 +249,9 @@ export function splatMesh(asset: SplatAsset, skeleton: THREE.Skeleton, scale: nu
 // sets them from the control bones); the splats' bone indices count the control bones and then the deform bones.
 /** a deform bone (tools/mesh/model.py): not animated; each frame set from the control bones by its rule. twist: at its
  *  limb's joint, the limb's swing from its bind and `t` of its twist about its own length; curl: a finger bone turned
- *  toward the palm by `curl` (a quaternion [x, y, z, w]) times how closed the fist is. */
-export interface DeformBone { name: string; parent: string; of: string; rule: 'twist' | 'curl'; t?: number; ref: [number, number, number]; curl?: [number, number, number, number] }
+ *  toward the palm by `curl` (a quaternion [x, y, z, w]) times how closed the fist is; girdle: the shoulder blade, riding
+ *  with its clavicle (`of`, its parent) without a turn of its own. */
+export interface DeformBone { name: string; parent: string; of: string; rule: 'twist' | 'curl' | 'girdle'; t?: number; ref: [number, number, number]; curl?: [number, number, number, number] }
 export interface MeshSplatMeta {
   name: string; n: number; lo: number[]; hi: number[]; R: number; sink: number; cut: [number, number]; jmax: number; atlas: [number, number];
   bones: string[]; parent: Record<string, string>; ref: Record<string, [number, number, number]>; bind: Record<string, [number, number, number]>; lift: number;
