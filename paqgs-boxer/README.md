@@ -63,7 +63,7 @@ python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=pu
 - `src/rig.ts`는 meta의 `deform`(이름 · 부모 · 규칙 · `ref`, twist의 `t`, 손가락의 주먹 회전 `curl`, 견갑 패널의 `girdle`)으로 변형 뼈를 조종 뼈 뒤에 만들고, 조종 뼈가 바뀔 때마다(`frame` · `sheetPose` · `refresh`) 위 규칙으로 맞춤(`fist`: 주먹을 쥔 정도). `runtime_qc.py`가 같은 규칙을 meta만으로 계산해 브라우저와 대조함.
 
 - `tools/build.py` 원화의 정면을 종이에서 떼어 몸의 부분으로 나누고, 옆모습(`tools/turn.py`)으로 앞뒤 두께를, 뒷모습으로 등의 그림을 얻어 방향 있는 가우시안 원판(surfel)으로 뽑습니다. splat마다 뼈 넷까지의 가중치.
-- `src/splat.ts` 불러오기와 셰이더. 원화 splat(`loadSplats`, `splatMesh`: 뼈 텍스처로 스키닝, 보는 방향에 따라 정면 · 뒷면 · 옆면 그림을 고름)과 칠한 메시의 splat(`loadMeshSplats(이름, '/splats/')`, `meshSplatMesh`: `public/splats/`의 세 파일, 아틀라스를 2×2 사상으로 읽음; 원판 자름 · 디더 · 가라앉힘 · 필터를 `splats.py` render와 같게, 아틀라스는 저장된 sRGB 값으로 거르고 셰이더에서 선형으로). `src/rig.ts` `Rig`: 원화 모델은 관절 20개(z축 bind), 칠한 메시 모델은 meta의 뼈대(관절 22개 + root, Euler XYZ bind)와 `centreOfMass()`(뼈마다 무게를 뼈 틀의 무게 중심에 두고 더함: 스키닝과 같은 값), `sheetPose`가 모든 관절을 다시 놓음.
+- `src/splat.ts` 불러오기와 셰이더. 원화 splat(`loadSplats`, `splatMesh`: 뼈 텍스처로 스키닝, 보는 방향에 따라 정면 · 뒷면 · 옆면 그림을 고름)과 칠한 메시의 splat(`loadMeshSplats(이름, '/splats/'[, 바이너리 끝 = '.bin.gz'])`, `meshSplatMesh`: `public/splats/`의 세 파일, 아틀라스를 2×2 사상으로 읽음; 원판 자름 · 디더 · 가라앉힘 · 필터를 `splats.py` render와 같게, 아틀라스는 저장된 sRGB 값으로 거르고 셰이더에서 선형으로). `src/rig.ts` `Rig`: 원화 모델은 관절 20개(z축 bind), 칠한 메시 모델은 meta의 뼈대(관절 22개 + root, Euler XYZ bind)와 `centreOfMass()`(뼈마다 무게를 뼈 틀의 무게 중심에 두고 더함: 스키닝과 같은 값), `sheetPose`가 모든 관절을 다시 놓음.
 - `src/retarget.ts` pixel-boxer의 한 프레임(관절마다 회전 · 위치)을 새 인물의 자세로 옮김. 의존 없는 순수 계산이라 브라우저와 node가 같은 파일을 씀
   - 길이는 다리 길이 비율로 맞춤(인파이터 1.126, 아웃복서 1.217).
   - 발: 발볼(발가락 관절)을 원본 자리에 두고 발 · 발가락은 원본처럼 돌림. 무릎은 이 인물의 허벅지 · 정강이 길이로 풀고 원본과 같은 쪽으로 굽힘. 다리가 모자라면 골반을 내림.
@@ -89,3 +89,13 @@ python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=pu
 - `tools/mesh/runtime_qc.py` 런타임 QC: 같은 파일을 브라우저(`bench/mesh.html` · `mesh.ts`, `bench/mesh.mjs`가 그림, 안티에일리어싱 없음)와 `splats.py` render로 같은 정사영 카메라 · 자세(석상 · 머리 · rest · 가드 · 스트레이트 · 허리 비틀기 · 발끝 서기)에서 그려 픽셀 대조(윤곽 IoU, 같은 색 비율, 2단계 안, PSNR), 무게 중심은 `rig.py`의 모든 자세에서 meta로 Python이 더한 값과 대조.
 - 원화: `tools/art/`(무손실 WebP). 인물마다 콘셉트 시트(정면을 뽑는 그림)와 턴어라운드 시트(옆 · 뒤). 아웃복서의 등은 콘셉트 시트의 뒷모습(팔이 몸에서 떨어져 있음)에서 얻습니다. `outboxer_sheet2.webp`는 2026-12-15에 다시 받은 아웃복서 시트로, `outboxer.webp`와 픽셀까지 같은 그림입니다(빌더는 쓰지 않음).
 - QC: `bench/qc.mjs`가 원화 자세로 한 바퀴(45°마다)와 싸우는 자세 둘(가드, 스트레이트)을 다섯 방향에서 그리고, `tools/qc.py`가 인물마다 한 장으로 붙입니다.
+
+변형 비교 카탈로그(claude.ai 아티팩트 "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, 처음엔 사용자만 봄). 결정마다 변형(전 / 후 / 대안)을 게임 렌더러 그대로, 같은 카메라 · 같은 프레임에 나란히 재생하고 변형마다 판정(채택 / 보류 / 다시 + 한 줄 메모)을 받음. 라운드가 끝날 때마다 그 라운드의 변형을 항목으로 더하고 다시 만들어 갱신, 판정은 다음 라운드를 시작할 때 읽음:
+
+```sh
+node tools/catalog/build.mjs <out>   # catalog/items.json의 출처를 <out>/data/로 꺼내고 지표를 잰 뒤 vite로 페이지와 번들을 <out>에. <out>을 정적 서버로 띄우면 로컬에서도 봄(저장소가 없어 판정 버튼은 꺼짐)
+```
+
+- `catalog/items.json` 항목(최신이 위): 제목 · 날짜 · 커밋 · 무엇이 바뀌었나 · 어디를 보나(`look`) · 묻는 것(`ask`) · 볼 구간(`focus`, 프레임) · 시점 · 인물 · 변형. 변형마다 클립과 splat의 출처는 `git:<커밋>:<경로>`(`{f}` = 인물 이름) 또는 이 폴더의 저장 경로, 형식 1처럼 셰이더에서 가중치 기울기를 끄는 `grad: false`, 수치 · 설명, 만든 명령(`made`). 변형은 커밋에 고정되어 공개 클립이 바뀌어도 항목은 그대로. git 기록에 없는 클립만 `catalog/clips/<항목>/`에 둠(어깨 리듬 전 · 후: `3feb055`의 `author.mjs`를 `312c44a`의 splat으로 `rhythm=off|on`; 허리 55°).
+- `tools/catalog/build.mjs` splat은 `splats_<이름>.<meta blob 7자>.*`로 꺼냄(런타임이 이름으로 캐시하므로 커밋마다 다른 이름). 바이너리는 저장소의 gzip을 base64 텍스트(`.bin.gz.b64.txt`)로: 아티팩트가 `.bin`을 받지 않음. 클립마다 프레임별 지표: 위팔이 어깨대 뒤로 간 각(`rangesHeld`와 같은 식, 국소 회전을 뿌리부터 곱함)과 허리 꼬임(가슴과 골반의 수평 앞 방향 차).
+- `catalog/index.html` · `main.ts` 무대(변형 수만큼 칸, 인물 탭, 재생 · 속도 · 스크럽 · 볼 구간 반복, 시점 다섯 + 끌어서 회전 · 확대), 보기 셋(칠 / 회색: 빛만 / 살 늘어남: 원판 두 축이 늘어난 배율, `deform_qc`와 같은 색과 문턱), 바닥의 무게 중심(`centreOfMass()`), 프레임별 각도 그래프(문턱 45°), 변형마다 수치 · 판정. 회색 · 늘어남 · 형식 1 보기는 재료의 셰이더 문자열에 uniform을 덧붙여 만듦(런타임 코드는 그대로; 바꿀 자리가 없으면 오류). 판정은 아티팩트 저장소(`db`)의 `verdicts` 모음, 문서 id `<항목>--<변형>`: `{item, variant, verdict, memo, scene: {fighter, frame, view, mode}, at}`.

@@ -277,14 +277,15 @@ async function inflate(buf: ArrayBuffer): Promise<ArrayBuffer> {
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-/** Load a model's splats from `base` (once; concurrent calls share the load). */
-export function loadMeshSplats(name: string, base = '/splats/'): Promise<MeshSplatAsset> {
+/** Load a model's splats from `base` (once; concurrent calls share the load). `bin`: the splats' file's ending (gzip or
+ *  not, read either way; the catalogue ships them as plain `.bin`). */
+export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz'): Promise<MeshSplatAsset> {
   let p = meshLoading.get(name);
   if (!p) {
     p = (async () => {
       const [meta, buf, img] = await Promise.all([
         fetched(`${base}splats_${name}.json`).then((r) => r.json() as Promise<MeshSplatMeta>),
-        fetched(`${base}splats_${name}.bin.gz`).then((r) => r.arrayBuffer()).then(inflate),
+        fetched(`${base}splats_${name}${bin}`).then((r) => r.arrayBuffer()).then(inflate),
         fetched(`${base}splats_${name}_atlas.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
       ]);
       const n = meta.n, each = (meta.v ?? 1) >= 2 ? 36 : 28;

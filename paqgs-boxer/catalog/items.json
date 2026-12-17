@@ -1,0 +1,89 @@
+{
+  "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령.",
+  "items": [
+    {
+      "id": "hook-waist",
+      "title": "훅 길 · 허리 장전",
+      "date": "2026-12-17",
+      "commit": "98c7898",
+      "what": "훅의 꺾는 점을 공중 고정에서 몸통(가슴 틀)으로 옮겨 팔이 몸통에 실려 돌게 하고, 장전은 팔을 뒤로 당기는 대신 허리 꼬임(가슴 − 골반)으로. 위팔이 어깨대보다 45° 넘게 뒤로 가거나 허리 꼬임이 목표 각을 넘으면 굽지 않는 범위 규칙을 더함.",
+      "look": "71~75 휘두를 때: '지금'은 앞팔꿈치가 어깨 뒤로 빠지며 왼 날개뼈가 접힘, 45° · 55°는 팔이 몸 앞에 수평으로 걸림. 66~67 장전: 허리가 더 꼬이고 뒷어깨가 부풂(55°가 더). '살 늘어남' 보기와 뒤 · 위 시점으로.",
+      "ask": "허리 기본값을 고르는 항목입니다: 45° 또는 55°에 채택을 눌러 주세요.",
+      "focus": [58, 84],
+      "view": "back",
+      "fighters": ["swarmer", "slugger", "infighter", "outboxer"],
+      "variants": [
+        { "id": "now", "label": "지금", "note": "꺾는 점이 공중에 고정, 장전은 팔로", "clip": "git:3feb055:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3feb055" },
+        { "id": "45", "label": "허리 45°", "note": "사람 범위의 위 끝 (기본값으로 구움)", "clip": "git:98c7898:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3feb055" },
+        { "id": "55", "label": "허리 55°", "note": "스타일 과장", "clip": "catalog/clips/hook-waist/55_{f}.json", "splats": "git:3feb055",
+          "made": "node tools/motion/author.mjs public/splats/splats_{f}.json <out> 34 18,24 on 55 (98c7898)",
+          "flag": { "swarmer": "범위 규칙에 걸려 굽지 않음(장전 때 뒷손 46°, 프레임 66). 규칙만 뺀 사본으로 구운 비교용." } }
+      ],
+      "notes": [
+        "살(deform_qc, 클립에서 가장 나쁜 프레임 늘어남 / 눌림): swarmer 1.79 / 3.23 % → 1.83 / 3.36 % → 2.19 / 3.83 %, slugger 2.83 / 4.36 % → 3.16 / 4.82 % → 3.50 / 5.12 %. 휘두름 71~75는 나아지고 장전 66~67은 나빠짐(꼬인 허리를 어깨대 · spine2가 받음).",
+        "구멍(holes_qc, 45°): swarmer 0.0036 %, slugger 0.0033 % (문턱 0.01 %).",
+        "훅 주먹 최고 속도가 조금 줄어듦(swarmer 9.9 → 8.7 m/s): 팔을 당겼다 놓던 속도가 몸통 회전으로 옮겨감."
+      ]
+    },
+    {
+      "id": "shoulder",
+      "title": "어깨 리듬 · 견갑 패널",
+      "date": "2026-12-17",
+      "commit": "3feb055",
+      "what": "쇄골(어깨대)이 위팔을 따라감(뒤로 가면 후인, 가로지르면 전인, 들면 거상: 어깨 리듬). 그 위에 날개뼈 살이 가슴이 아니라 어깨대를 따라가는 변형 뼈(견갑 패널)를 더함.",
+      "look": "훅 준비 60~67을 뒤에서: '전'은 오른 날개뼈 · 어깨 뒤에 깊은 주름, '리듬'은 얕아짐, '리듬 + 패널'은 등이 매끈하게 이어짐. '살 늘어남' 보기에서 파랑(눌림)이 줄어드는지.",
+      "focus": [54, 80],
+      "view": "back",
+      "fighters": ["swarmer", "slugger"],
+      "variants": [
+        { "id": "before", "label": "전", "note": "어깨 리듬 없음, 패널 없음", "clip": "catalog/clips/shoulder/before_{f}.json", "splats": "git:312c44a",
+          "made": "3feb055의 node tools/motion/author.mjs <312c44a의 splats_{f}.json> <out> 34 18,24 off" },
+        { "id": "rhythm", "label": "리듬", "note": "어깨 리듬, 패널 없음", "clip": "catalog/clips/shoulder/rhythm_{f}.json", "splats": "git:312c44a",
+          "made": "3feb055의 node tools/motion/author.mjs <312c44a의 splats_{f}.json> <out> 34 18,24 on" },
+        { "id": "panel", "label": "리듬 + 패널", "note": "어깨 리듬과 견갑 패널", "clip": "git:3feb055:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3feb055" }
+      ],
+      "notes": [
+        "살(클립 전 프레임 평균 / 가장 나쁜 프레임의 눌림): swarmer 2.93 / 4.34 % → 2.87 / 3.85 % → 2.32 / 3.23 %, slugger 3.66 / 5.01 % → 3.60 / 4.92 % → 3.19 / 4.36 %.",
+        "오른 어깨 등 눌림(swarmer, cm²): 190 → 136 → 27.",
+        "세 변형 모두 훅 길을 고치기 전의 문법이라 휘두를 때 팔꿈치가 어깨 뒤로 빠짐(다음 항목 '훅 길 · 허리 장전'에서 고침)."
+      ]
+    },
+    {
+      "id": "stretch",
+      "title": "살이 늘어남을 따르는 splat",
+      "date": "2026-12-16",
+      "commit": "79bc52e",
+      "what": "splat 원판의 두 축 끝을 그 자리의 스킨 가중치로 옮겨, 원판이 피부와 함께 늘어나고 돎(형식 2). 형식 1은 원판의 중심만 따라가는 단단한 원판.",
+      "look": "어깨 · 겨드랑이 · 팔꿈치 안쪽 · 사타구니를 확대해서: 형식 1은 원판 사이로 틈(배경)이 비침, 형식 2는 메워짐. 같은 splat, 같은 클립.",
+      "focus": [58, 84],
+      "view": "q34",
+      "fighters": ["swarmer", "slugger"],
+      "variants": [
+        { "id": "rigid", "label": "형식 1 (단단한 원판)", "note": "가중치 기울기를 끈 그림", "clip": "git:98c7898:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3feb055", "grad": false },
+        { "id": "stretch", "label": "형식 2 (늘어남 따름)", "note": "런타임 그대로", "clip": "git:98c7898:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3feb055" }
+      ],
+      "notes": [
+        "구멍(어깨 확대 1 mm/px, 30장): 형식 1 swarmer 0.0348 % · slugger 0.0321 %, 형식 2 0.0036 % · 0.0033 % (문턱 0.01 %).",
+        "형식 1에서는 원판이 늘어나지 않으므로 '살 늘어남' 보기에 색이 없음."
+      ]
+    },
+    {
+      "id": "port",
+      "title": "액션 이식: 원본 리타깃 → 새 문법",
+      "date": "2026-12-16",
+      "commit": "40142b8",
+      "what": "pixel-boxer의 1-2-3을 관절 회전 그대로 옮긴 것(리타깃)과, 새 모션 문법으로 다시 쓴 것: 주먹마다 스텝, 진자 법칙(무게 중심이 진자 길 위), 인물의 비율로 풂.",
+      "look": "주먹의 궤도, 발을 딛는 순간, 바닥의 무게 중심 점이 발 사이를 어떻게 옮겨 가는지. 두 클립은 길이와 타이밍이 다름(156 · 120 프레임).",
+      "focus": null,
+      "view": "q34",
+      "fighters": ["infighter", "outboxer"],
+      "variants": [
+        { "id": "retarget", "label": "원본 리타깃", "note": "pixel-boxer 1-2-3, 5 m", "clip": "git:ad4d797:paqgs-boxer/public/clips/1-2-3_{f}.json", "splats": "git:40142b8" },
+        { "id": "grammar", "label": "새 문법", "note": "주먹마다 스텝, 진자 법칙", "clip": "git:40142b8:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:40142b8" }
+      ],
+      "notes": [
+        "두 인물은 원화 기반의 첫 두 인물(형식 1 splat)이라 '살 늘어남' 보기에 색이 없음."
+      ]
+    }
+  ]
+}
