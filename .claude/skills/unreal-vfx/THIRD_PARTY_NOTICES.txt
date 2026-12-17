@@ -1,0 +1,27 @@
+本包结合了提供的 UE-VFX-Production01_v1、game-vfx v2.1 与下列上游资料。上游来源与许可如后。保留了归玥的使用说明，不分发归玥二进制资产、专有工程、私人参考片或任何密码。旧工具链独立保存在 V1 中。本包包含素材辅助脚本、工序检查和成片读取工具。ffprobe 由执行环境提供，不随包分发。
+
+部分制作思路参考用户提供的 UE-VFX-Production01_v1 及其上游 Baylel-Games/unreal-vfx-skill。
+https://github.com/Baylel-Games/unreal-vfx-skill
+下列许可仅适用于相关上游内容。此包不含上游任务执行器、项目资产或归玥材质包。
+
+MIT License
+
+Copyright (c) 2026 andthattoo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

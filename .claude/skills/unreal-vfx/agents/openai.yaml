@@ -1,0 +1,6 @@
+interface:
+  display_name: "UE VFX Production V4.1.1"
+  short_description: "Create and revise editable UE effects from sketches, videos or ideas using timing, layering and the production workflow."
+  default_prompt: "Please use the $unreal-vfx Skill and strictly follow its production workflow and technical specifications. Confirm that the Skill is loaded and read all applicable specifications in full. Then analyze the reference, plan assets, build the effect and review it in that order."
+policy:
+  allow_implicit_invocation: true

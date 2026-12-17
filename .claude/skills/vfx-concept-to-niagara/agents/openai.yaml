@@ -1,0 +1,4 @@
+interface:
+  display_name: "VFX Concept Art and Motion Design for Niagara"
+  short_description: "Concept breakdown, 3D layers, timing, material shapes, and combat readability review"
+  default_prompt: "Use $vfx-concept-to-niagara to analyze the visual hierarchy, space, and timing of this concept set. Propose Niagara layers and explain how material shapes should evolve over time. If gameplay footage is available, identify the main discrepancy and how to retest it. Leave the project untouched for now."

@@ -1,0 +1,29 @@
+This English version is a direct translation of the Chinese original. It has not been verified.
+
+This package combines the supplied UE-VFX-Production01_v1 and game-vfx v2.1 with the upstream material listed below. Sources and licenses follow. It retains instructions for using Guiyue. It does not distribute Guiyue binary assets, proprietary projects, private reference footage or passwords. The old toolchain is preserved separately in V1. This package includes asset utilities, workflow checks and a tool for reading the final video. The local environment supplies ffprobe separately.
+
+Some production methods draw on the supplied UE-VFX-Production01_v1 and its upstream source, Baylel-Games/unreal-vfx-skill.
+https://github.com/Baylel-Games/unreal-vfx-skill
+The following license applies only to the relevant upstream content. This package excludes the upstream task runner, project assets and the Guiyue material pack.
+
+MIT License
+
+Copyright (c) 2026 andthattoo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
