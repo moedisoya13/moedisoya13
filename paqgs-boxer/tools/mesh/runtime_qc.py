@@ -67,7 +67,7 @@ def com(meta, pose):
 
 if __name__ == '__main__':
     src, out = sys.argv[1], sys.argv[2]; os.makedirs(os.path.join(out, 'browser'), exist_ok=True)
-    names = [n for n in ('infighter', 'outboxer', 'swarmer', 'slugger') if os.path.exists(os.path.join(src, f'splats_{n}.json'))]
+    names = sorted(f[len('splats_'):-len('.json')] for f in os.listdir(src) if f.startswith('splats_') and f.endswith('.json'))   # (every fighter in <dir>)
     models = {}
     views = []
     for name in names:

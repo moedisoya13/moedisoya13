@@ -1,9 +1,11 @@
 """A baked clip (tools/motion/bake.mjs) held to the ground and to the body's weight, frame by frame:
-  python3 -I tools/motion/clip_qc.py <infighter|outboxer> <clip.json> <source clip.json | -> <out> [tag]
+  python3 -I tools/motion/clip_qc.py <name> <clip.json> <source clip.json | -> <out> [tag]
     ->  <out>/clip_<name>_<tag>.json   every frame's numbers and the summary
         <out>/clip_<name>_<tag>.jpg    frames of it (front, side, the floor from above) and the numbers over time
-The mesh is skinned into every frame (tools/mesh/rig.py), so the feet are the shoes' own soles, and the weight is each
-bone's mass at its middle (the model's meta: tools/mesh/mass.py), which follows the skinning exactly.
+The mesh is skinned into every frame (tools/mesh/rig.py; a fighter with a card in tools/characters, built from one
+T-pose mesh: tools/mesh/model.py, with its deform bones and the fist as the runtime makes them), so the feet are the
+shoes' own soles, and the weight is each bone's mass at its middle (the model's meta: tools/mesh/mass.py · model.py),
+which follows the skinning exactly.
   feet     the lowest point of each shoe while the source's foot is planted (its ball on the floor): on the floor, not
            under it; and how far the ball of a planted foot moves over the floor
   weight   the centre of mass over the floor against the soles that are down: how far inside their hull (negative:
@@ -37,15 +39,22 @@ TOL = 0.02          # a sole's point this near the floor is on it (the statues' 
 TOPPLE = 18         # frames (0.3 s) outside the feet that pixel-boxer's audit calls toppling
 th = lambda P: np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1)             # figure -> three.js axes
 
+CARDS = os.path.join(HERE, '..', 'characters')
+
 def load(name, cache):
-    """The mesh, its skin and its skeleton (kept in `cache` between runs), and the masses the runtime reads."""
+    """The mesh, its skin and its skeleton (kept in `cache` between runs), and the masses the runtime reads. `own`: each
+    skin weight's control bone (a deform bone's is the one it belongs to)."""
+    meta = json.load(open(os.path.join(HERE, '..', '..', 'public', 'splats', f'splats_{name}.json')))
+    if os.path.exists(os.path.join(CARDS, f'{name}.json')):
+        import model
+        M = model.build(name, cache); fold = np.array([rig.BONES.index(model.FOLD.get(b, b)) for b in model.ALL])
+        return dict(name=name, V=M['V'], F=M['F'], idx=M['idx'], own=fold[M['idx']], w=M['w'], J=M['J'], skel=M['skel'], mass=meta['mass'], model=model)
     at = os.path.join(cache, f'rigcache_{name}.npz')
     if os.path.exists(at): Z = np.load(at, allow_pickle=True); V, F, idx, w, J = Z['V'], Z['F'], Z['idx'], Z['w'], Z['J'].item()
     else:
         V, F, UV, tex, O = figure(name, origin=True); P3 = mesh_points(name, V, F); J = rig.joints(name, V, F, P3)
         idx, w, lab = rig.weights(V, F, J, P3); np.savez(at, V=V, F=F, idx=idx, w=w, J=np.array(J, object))
-    meta = json.load(open(os.path.join(HERE, '..', '..', 'public', 'splats', f'splats_{name}.json')))
-    return dict(name=name, V=V, F=F, idx=idx, w=w, J=J, skel=rig.skeleton(J), mass=meta['mass'])
+    return dict(name=name, V=V, F=F, idx=idx, own=idx, w=w, J=J, skel=rig.skeleton(J), mass=meta['mass'], model=None)
 
 def qmat(q):
     x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
@@ -54,10 +63,12 @@ def qmat(q):
 
 def frames(M, clip):
     """Every frame: the skinned mesh, each bone's rotation and place, each bone's middle (all in three.js axes, metres)."""
-    ref, bind, lift = M['skel']; V3 = th(M['V']); out = []
+    ref, bind, lift = M['skel']; V3 = th(M['V']); out = []; md = M['model']
     for f in clip['frames']:
-        rots = {b: qmat(q) for b, q in zip(clip['bones'], f['q'])}; R, P = rig.world(ref, rots, 0.0, f['move'])
-        out.append(dict(V=rig.pose(V3, M['idx'], M['w'], ref, bind, lift, rots, f['move']), R=R, P=P,
+        rots = {b: qmat(q) for b, q in zip(clip['bones'], f['q'])}
+        if md: R, P = md.world(ref, rots, bind, f['move']); V = md.pose(V3, M['idx'], M['w'], M['skel'], rots, f['move'])
+        else: R, P = rig.world(ref, rots, 0.0, f['move']); V = rig.pose(V3, M['idx'], M['w'], ref, bind, lift, rots, f['move'])
+        out.append(dict(V=V, R=R, P=P,
                         mid={b: R[b] @ np.array(m['com']) + P[b] for b, m in M['mass']['bones'].items()}))
     return out
 
@@ -87,11 +98,14 @@ def ball(X):
     A = np.c_[2 * X, np.ones(len(X))]; s = np.linalg.lstsq(A, (X ** 2).sum(1), rcond=None)[0]; return s[:3], float(np.sqrt(s[3] + s[:3] @ s[:3]))
 
 def balls(M):
-    """The head and the gloves as balls, each in its bone's own frame (the rest pose's, three.js axes)."""
-    ref, bind, lift = M['skel']; Rb, Pb = rig.world(ref, bind, -lift); bi = {b: i for i, b in enumerate(rig.BONES)}; out = {}; V3 = th(M['V'])
+    """The head and the gloves as balls, each in its bone's own frame (the rest pose's, three.js axes; a model's hand
+    as the fist it always is in a clip)."""
+    ref, bind, lift = M['skel']; bi = {b: i for i, b in enumerate(rig.BONES)}; out = {}; md = M['model']
+    if md: V3 = md.pose(th(M['V']), M['idx'], M['w'], M['skel'], bind); Rb, Pb = md.world(ref, bind, bind)
+    else: V3 = th(M['V']); Rb, Pb = rig.world(ref, bind, -lift)
     for key, b in (('head', 'head'), ('gloveL', 'handL'), ('gloveR', 'handR')):
-        wt = (M['w'] * (M['idx'] == bi[b])).sum(1); X = V3[wt > 0.9]
-        if key == 'head': X = X[X[:, 1] > th(M['J']['head'])[1]]             # (the skull: above the joint between the ears)
+        wt = (M['w'] * (M['own'] == bi[b])).sum(1); X = V3[wt > 0.9]
+        if key == 'head': X = X[X[:, 1] > Pb['head'][1]]                     # (the skull: above the joint between the ears)
         c, r = ball(X); out[key] = (b, (c - Pb[b]) @ Rb[b], r)
     return out
 
@@ -120,7 +134,7 @@ def measure(M, clip, src):
     mids = np.array([[fr['mid'][b] for b in B] for fr in FR]); com = (mids * kg[None, :, None]).sum(1) / kg.sum()
     held = np.array([r['held'] for r in src]); v, a = moving(com, held, dt); BL = balls(M)
     # each shoe: the vertices that are the foot's and the toes' (by their weights)
-    bi = {b: i for i, b in enumerate(rig.BONES)}; shoe = {s: (M['w'] * np.isin(M['idx'], [bi['foot' + s], bi['toe' + s]])).sum(1) > 0.5 for s in 'LR'}
+    bi = {b: i for i, b in enumerate(rig.BONES)}; shoe = {s: (M['w'] * np.isin(M['own'], [bi['foot' + s], bi['toe' + s]])).sum(1) > 0.5 for s in 'LR'}
     rows = []
     for i, fr in enumerate(FR):
         V = fr['V']; low = {s: float(V[shoe[s], 1].min()) for s in 'LR'}; on = V[:, 1] < TOL; strict = V[on][:, [0, 2]]
