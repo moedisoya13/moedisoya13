@@ -7,10 +7,11 @@ height, and any joint level read by eye instead of found) is in tools/characters
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np, cv2, scipy.sparse as sp
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import dijkstra, connected_components
+from scipy.spatial import cKDTree
 from scipy.sparse.linalg import splu
 import glb, rig
-from figure import vnormals, raster, surface, texcol, Cam, shade
+from figure import vnormals, raster, surface, texcol, Cam, shade, fill_holes
 
 ART = os.path.join(HERE, '..', 'art'); CARDS = os.path.join(HERE, '..', 'characters')
 sstep = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -18,14 +19,41 @@ sstep = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, f
 def card(name):
     p = os.path.join(CARDS, name + '.json'); return json.load(open(p)) if os.path.exists(p) else None
 
+STITCH = 0.004   # a source cut into parts: a part's open edge is sewn to the next part's where their corners lie this close (m)
+
+def stitch(V, F, UV, part, tol=STITCH):
+    """Sew a source cut into parts back into one sheet. The parts were cut from one surface, so along a cut each part's
+    open edge has a corner for each of the other's, a hair apart: each open corner is joined to the open corner of
+    another part nearest it when each is the other's nearest and they lie within `tol` (both moved to their middle),
+    and the few small holes left (where one side had a corner more) are closed as figure.fill_holes closes them.
+    -> V, F, UV, part (the new triangles' part -1), notes."""
+    he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); u, c = np.unique(np.sort(he, 1), axis=0, return_counts=True)
+    bv = np.unique(u[c == 1]); vpart = np.full(len(V), -1); vpart[F.ravel()] = np.repeat(part, 3)
+    d, j = cKDTree(V[bv]).query(V[bv], k=min(16, len(bv)))
+    d = np.where(vpart[bv[j]] != vpart[bv][:, None], d, np.inf); k = d.argmin(1); r = np.arange(len(bv)); near, nb = d[r, k], j[r, k]
+    a = np.nonzero((near < tol) & (nb[nb] == r) & (r < nb))[0]
+    rep = np.arange(len(V)); rep[bv[nb[a]]] = bv[a]; moved = np.linalg.norm(V[bv[a]] - V[bv[nb[a]]], axis=1) / 2
+    V = V.copy(); V[bv[a]] = (V[bv[a]] + V[bv[nb[a]]]) / 2; F = rep[F]
+    keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0]); F, UV, part = F[keep], UV[keep], part[keep]
+    n = len(F); V, F, UV, holes = fill_holes(V, F, UV, most=8, big=60, clip=True); part = np.concatenate([part, np.full(len(F) - n, -1)])
+    used = np.unique(F); idx = np.full(len(V), -1); idx[used] = np.arange(len(used)); V, F = V[used], idx[F]
+    he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); u, c = np.unique(np.sort(he, 1), axis=0, return_counts=True)
+    g = sp.coo_matrix((np.ones(len(u)), (u[:, 0], u[:, 1])), (len(V), len(V)))
+    return V, F, UV, part, dict(parts=int(part.max()) + 1, joined=len(a), moved_mm=round(float(moved.max() * 1000), 2) if len(a) else 0.0,
+                                dropped=int((~keep).sum()), holes=holes.tolist(), open=int((c == 1).sum()), nonmanifold=int((c > 2).sum()),
+                                pieces=int(connected_components(g, directed=False)[0]))
+
 def load(name):
     """The source in the figure's axes and metres (the feet on the floor, the card's height), its corners welded where
-    the UV seams split them (the surface is then one closed sheet), the UVs kept per triangle corner."""
+    the UV seams split them (the surface is then one closed sheet; a source cut into parts sewn into one, `stitch`),
+    the UVs kept per triangle corner."""
     C = card(name); G = glb.load(os.path.join(ART, C['source'])); s = C['height'] / (G['V'][:, 1].max() - G['V'][:, 1].min())
     V = np.stack([G['V'][:, 0], -G['V'][:, 2], G['V'][:, 1] - G['V'][:, 1].min()], 1) * s
     _, first, inv = np.unique(np.round(V * 1e6).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
     UV = np.stack([G['UV'][:, 0], 1 - G['UV'][:, 1]], 1)[G['F']]                 # (v from the bottom, as figure.texcol reads it)
-    return dict(name=name, card=C, V=V[first], F=inv[G['F']], UV=UV, tex=G['img']['basecolor'], nrm=G['img'].get('normal'), rm=G['img'].get('rm'), scale=s, holds=G['holds'])
+    V, F, part, sewn = V[first], inv[G['F']], G['part'], None
+    if part.max() > 0: V, F, UV, part, sewn = stitch(V, F, UV, part)
+    return dict(name=name, card=C, V=V, F=F, UV=UV, part=part, sewn=sewn, tex=G['img']['basecolor'], nrm=G['img'].get('normal'), rm=G['img'].get('rm'), scale=s, holds=G['holds'])
 
 # ── the joints, found on the surface ─────────────────────────────────────────────────────────────────────────────────
 def outlines(V, F, z):
@@ -127,12 +155,31 @@ def finger_lines(V, F, L, sg, knuck, k):
             y, z = q[0][0], q[0][1]; near = [t for t in tracks if x - t[-1][0] < 0.011 and abs(t[-1][1] - y) < 0.012 * k and abs(t[-1][2] - z) < 0.015 * k]
             (min(near, key=lambda t: abs(t[-1][1] - y)).append((x, y, z)) if near else tracks.append([(x, y, z)]))
     tracks = sorted([np.array(t) for t in tracks if len(t) >= 4], key=len)[::-1][:FINGERS]
+    if len(tracks) < FINGERS: return block_lines(V, F, L, sg, knuck, k)
     lines = []
     for t in tracks:
         ay = np.polyfit(t[:, 0], t[:, 1], 1); az = np.polyfit(t[:, 0], t[:, 2], 1); x0, x1 = L['knuckle'], t[-1, 0] + 0.006 * k
         lines.append((np.array([sg * x0, np.polyval(ay, x0), np.polyval(az, x0)]), np.array([sg * x1, np.polyval(ay, x1), np.polyval(az, x1)])))
     lines.sort(key=lambda r: r[0][1])                                       # (the index first: the most forward)
     if len(lines) < FINGERS: raise ValueError(f'hand {sg}: {len(lines)} fingers traced, {FINGERS} wanted')
+    return lines
+
+def block_lines(V, F, L, sg, knuck, k):
+    """The fingers' lines where they have grown together (a hand modelled as one block past the knuckles, the thumb
+    apart): the block, the outlines at the hand's height above the thumb from the knuckles to the tip, cut across its
+    width at the knuckles into FINGERS equal strips; each finger from its strip's middle at the knuckles to its strip's
+    farthest point. [(root, tip)], the index first."""
+    P = []
+    for x in np.arange(L['knuckle'], (sg * V[:, 0]).max() + 0.002, 0.002):
+        o = outlines(V[:, [1, 2, 0]] * [1, 1, sg], F if sg > 0 else F[:, ::-1], x)
+        o = [q for q in o if abs(q[0][1] - L['shoulder']) < 0.12 and q[1] > 0.012 * k]
+        if not o: continue
+        hi = max(q[0][1] for q in o); P += [np.c_[np.full(len(q[2]), x), q[2]] for q in o if q[0][1] > hi - 0.03 * k]   # (x, y, z)
+    P = np.concatenate(P); at = P[P[:, 0] < L['knuckle'] + 0.004]; y0, y1 = at[:, 1].min(), at[:, 1].max(); lines = []
+    for i in range(FINGERS):
+        a, b = y0 + (y1 - y0) * i / FINGERS, y0 + (y1 - y0) * (i + 1) / FINGERS; S = P[(P[:, 1] >= a) & (P[:, 1] <= b)]
+        r = S[S[:, 0] < L['knuckle'] + 0.004]; t = S[S[:, 0] > S[:, 0].max() - 0.01 * k]
+        lines.append((np.array([sg * L['knuckle'], (a + b) / 2, np.median(r[:, 2])]), np.array([sg * (S[:, 0].max() + 0.006 * k), np.median(t[:, 1]), np.median(t[:, 2])])))
     return lines
 
 def hand_parts(V, F, L, sg):

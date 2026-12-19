@@ -1,0 +1,8 @@
+{
+  "name": "boss",
+  "source": "boss.glb",
+  "height": 1.98,
+  "height_note": "provisional: no height set yet (2026-12-19); change it here and build again",
+  "curls": true,
+  "levels": {}
+}
