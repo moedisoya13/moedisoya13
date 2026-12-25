@@ -1,0 +1,11 @@
+{
+  "name": "stealth-proto",
+  "private": true,
+  "type": "module",
+  "description": "Test cook: a stealth room on a small engine written for it.",
+  "scripts": {
+    "test": "node --test",
+    "assets": "node tools/gen-assets.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>조용한 장부</title>
+<meta name="claude:search" content="조용한 장부는 한 방짜리 잠입 게임 시제품입니다. 화면을 끌어 잠입자를 움직이고, 등불을 든 경비 두 명의 시야 칸을 피해 장부를 챙겨 출구로 나갑니다. 밝은 돌바닥 위에 어두운 픽셀 캐릭터가 서 있고, 위쪽에 경계 단계와 카운터가 보입니다. 스텔스 액션, 잠입 액션 프로토타입.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root {
+  /* Layout: one screen. Title and alert HUD on top, the room in the middle, notes and switches below. */
+  color-scheme: dark;
+  --ink: #11162a;      /* page */
+  --panel: #1b2238;    /* raised strips */
+  --line: #2e3857;
+  --paper: #e6ebf3;    /* text */
+  --muted: #93a0bb;
+  --lamp: #ffd15c;     /* accent: lantern light */
+  --calm: #7fe0c8;     /* state colours */
+  --search: #ff9a3c;
+  --alarm: #ff5a46;
+  --font-display: 'Galmuri14', 'Galmuri11', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Galmuri11', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+#app {
+  height: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+h1 { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+.tag { color: var(--muted); }
+.hud {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.chip {
+  font-family: var(--font-display); font-size: 15px;
+  min-width: 4em; text-align: center;
+  padding: 0 6px;
+  color: var(--ink);
+  background: var(--calm);
+}
+.chip[data-phase="alert"] { background: var(--alarm); }
+.chip[data-phase="evasion"] { background: var(--search); }
+.meter {
+  flex: 1; height: 12px;
+  border: 1px solid var(--line);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--ink) 7px 8px),
+    var(--panel);
+  position: relative; overflow: hidden;
+}
+#meter-fill {
+  position: absolute; inset: 0 auto 0 0; width: 0;
+  background: var(--calm);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 8px);
+}
+.hud[data-phase="alert"] #meter-fill { background: var(--alarm); }
+.hud[data-phase="evasion"] #meter-fill { background: var(--search); }
+.count { font-family: var(--font-display); font-size: 15px; font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+#stage {
+  flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+#view { display: block; image-rendering: pixelated; background: #b2bccc; outline: 1px solid var(--line); }
+#overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(17, 22, 42, 0.82);
+  text-align: center; padding: 16px;
+}
+#overlay[hidden] { display: none; }
+#overlay-title { font-family: var(--font-display); font-size: 30px; color: var(--lamp); text-wrap: balance; }
+#overlay-text { max-width: 26em; }
+.foot { display: flex; flex-direction: column; gap: 6px; }
+#goal { font-family: var(--font-display); font-size: 15px; }
+.small { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: inherit; font-family: var(--font-display); font-size: 15px;
+  color: var(--paper);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  padding: 6px 12px;
+  min-height: 36px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button[aria-pressed="true"] { color: var(--ink); background: var(--lamp); border-color: #b98a1e; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+button:active { transform: translateY(1px); }
+#stick {
+  position: fixed; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  border: 2px solid var(--lamp); border-radius: 50%;
+  opacity: 0.75; pointer-events: none;
+}
+#stick[hidden] { display: none; }
+#knob {
+  position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+  border-radius: 50%; background: var(--lamp);
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>조용한 장부</h1>
+    <span class="tag">test cook 01 · 기록 보관실</span>
+  </header>
+
+  <section class="hud" id="hud" data-phase="calm" aria-label="경계 상태">
+    <span class="chip" id="phase" data-phase="calm">평온</span>
+    <div class="meter" role="img" aria-label="경계 카운터"><div id="meter-fill"></div></div>
+    <span class="count" id="count">000</span>
+  </section>
+
+  <div id="stage">
+    <canvas id="view" width="192" height="256"></canvas>
+    <div id="overlay" hidden>
+      <p id="overlay-title"></p>
+      <p id="overlay-text"></p>
+      <button id="retry" type="button">다시 하기</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="goal">장부를 챙겨 출구로 나가세요.</p>
+    <p class="small" id="guards">등지기 A 순찰 · 등지기 B 순찰</p>
+    <div class="row">
+      <button id="toggle-vision" type="button" aria-pressed="true">시야 칸 보임</button>
+      <button id="restart" type="button">처음부터</button>
+    </div>
+    <p class="small">화면을 누른 채 끌면 그 방향으로 걷습니다. 키보드는 방향키.</p>
+  </footer>
+
+  <div id="stick" hidden><div id="knob"></div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
