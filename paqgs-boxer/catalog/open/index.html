@@ -30,7 +30,7 @@ nav a b{font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;marg
 h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:56px 0 0;padding-bottom:12px;border-bottom:3px solid var(--ink)}
 .q{display:grid;gap:20px 36px;padding:30px 0 34px;border-bottom:1px solid var(--line)}
 @media(min-width:900px){.q{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.q.plain{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.q.off{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:899px){.q{gap:8px}.q:not(.plain)>.ask{display:contents}.film{order:1;margin:6px 0}.ask fieldset,.ask .clear,.ask .memo,.ask .state{order:2;margin-top:0}.ask .clear{justify-self:start}}
+@media(max-width:899px){.q{gap:8px}.q:not(.plain)>.ask{display:contents}.film{order:1;margin:6px 0}.q:not(.plain)>.ask>:is(fieldset,.clear,.memo,.state){order:2;margin-top:0}.ask .clear{justify-self:start}}
 .q h3{font-size:clamp(19px,2.2vw,23px);line-height:1.35;margin:0 0 8px;text-wrap:balance}
 .why{margin:0 0 10px}
 .facts{margin:0 0 4px;padding:0;list-style:none;color:var(--mute);font-size:14px}
