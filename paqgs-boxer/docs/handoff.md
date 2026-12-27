@@ -18,7 +18,7 @@
 |---|---|
 | 개발을 멈춘 커밋 | `168d0b8` (인물 · 클립 산출물은 `c142092`). 그 뒤의 커밋은 기록 · 미결 카탈로그 · 이 문서뿐 |
 | HEAD | `git log -1`이 이 문서를 마지막으로 고친 커밋이거나 그 뒤 |
-| 미결 카탈로그 (새) | @@OPEN@@ |
+| 미결 카탈로그 (새) | "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`, https://claude.ai/artifact/63RtmDpHCvMMBj8DgHc3WV , 판 `1798383042-346f`, 빌드 `a0e2a5e`. 저장소 `db`(`answers`, `submissions`)와 `comments`. 만든 때 답 0 |
 | 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, 판 `1797652454-3c3f`, 항목 6개. 저장소 `db`의 `verdicts`. 12-27에 읽었을 때 판정 0, 댓글 0 |
 | `npm run typecheck` | 통과 |
 
@@ -105,9 +105,9 @@ npm run typecheck
 python3 -I tools/mesh/model.py <이름> <out>                # GLB → 뼈대 · 가중치 · 무게 (카드: tools/characters/<이름>.json)
 python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 대조 QC
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
-python3 -I tools/motion/clip_qc.py ...                     # 발 · 무게 중심 · 글러브 (쓰는 법은 파일 머리말)
+python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
-python3 -I tools/mesh/holes_qc.py ...                      # 구멍 (한 명에 약 12분, 인물끼리 병렬로)
+python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 약 12분, 인물끼리 병렬로)
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>
 node tools/catalog/build.mjs <out>                         # 변형 비교 카탈로그
 node tools/catalog/film.mjs <out> [id,id]                  # 너비를 맞춘 비교 영상 (한 장 약 0.3초; id를 나눠 세 개쯤 병렬로)
@@ -122,7 +122,7 @@ node tools/catalog/open.mjs <out>                          # 미결 카탈로그
 
 1. 이 문서와 `pixel-boxer/docs/pending.md`의 마지막 두 절을 읽는다. `git fetch origin claude/sleepy-keller-dbzjs7` 뒤 그 브랜치에서 일한다.
 2. **버전 동기화**: HEAD, `npm run typecheck`, §2의 아티팩트 판이 맞는지 확인하고, 다르면 무엇이 다른지 먼저 말한다.
-3. **답 읽기**: 미결 카탈로그의 저장소에서 `submissions`(문서 id `s<시각>`, 제출할 때마다 하나: `{at, build, answers: {<질문>: {choice: [선택지 id], memo}}, open: [답 없는 질문]}`)와 `answers`(문서 id = 질문 id, 고를 때마다 저장: `{choice, memo, at}`)를 읽는다. 자유 메모는 id `free`. 가장 늦은 제출이 기준이고, `answers`에 더 늦은 답이 있으면 제출 전의 답이라고 밝히고 사용자에게 확인한다. 변형 비교 카탈로그의 `verdicts`와 댓글도 본다. 미결 카탈로그를 지켜보기(watch)로 등록해 "제출"이 새 세션을 깨우게 한다. 읽은 답은 `pending.md`에 적고 커밋한다.
+3. **답 읽기**: 미결 카탈로그의 저장소에서 `submissions`(문서 id `s<시각>`, 제출할 때마다 하나: `{at, build, answers: {<질문>: {choice: [선택지 id], memo}}, open: [답 없는 질문]}`)와 `answers`(문서 id = 질문 id, 고를 때마다 저장: `{choice, memo, at}`)를 읽는다. 자유 메모는 id `free`. 가장 늦은 제출이 기준이고, `answers`에 더 늦은 답이 있으면 제출 전의 답이라고 밝히고 사용자에게 확인한다. 변형 비교 카탈로그의 `verdicts`와 댓글도 본다. 미결 카탈로그를 `mcp__claude-artifacts__watch`로 등록한다: 하지 않으면 "제출"은 카탈로그를 만든 이전 세션만 깨운다(답은 어느 쪽이든 저장소에 남음). 읽은 답은 `pending.md`에 적고 커밋한다.
 4. **브리핑**: 답이 있는 것은 정해진 것으로, 없는 것은 미결로 나누어 한국어로 짧게.
 5. **가벼운 자체 점검 1회**: 에이전트 하나, 높은 effort. 사용자의 개시 프롬프트가 곧 승인이다. 고치지 않고 찾기만 한다. 볼 것:
    - 버그: `src/`(`splat.ts` `rig.ts` `motion.ts` `retarget.ts`), `tools/motion/`, `tools/mesh/`(`glb.py` `model.py` `splats.py`와 QC), 카탈로그 도구
@@ -130,3 +130,17 @@ node tools/catalog/open.mjs <out>                          # 미결 카탈로그
    - 찾은 것마다 파일:줄, 재현 방법, 심각도. 오래 걸리는 QC(`holes_qc`)는 다시 돌리지 않고 의심되는 곳만 좁게 잰다.
    - 메인 세션은 재현된 것만 받아 `pending.md`에 적고 보고한다.
 6. 사용자의 답(`order`)에 따라 다음 단계를 제안하고, 승인을 받아 시작한다.
+
+## 8. 개시 프롬프트
+
+새 세션은 `moedisoya13/moedisoya13`을 붙이고 브랜치 `claude/sleepy-keller-dbzjs7`에서 시작한다. 제목: **쿼드 스플랫 복서 · 다섯 선수 1-2-3 완료, 다음은 칠과 빛**.
+
+```
+쿼드 스플랫 복서(paqgs-boxer) 개발을 이전 세션에서 이어 갑니다. 한글 우선으로 답해 주세요.
+
+1. 버전 동기화: moedisoya13/moedisoya13의 claude/sleepy-keller-dbzjs7를 받고, paqgs-boxer/docs/handoff.md를 처음부터 끝까지 읽은 뒤 §2의 커밋과 아티팩트 판이 맞는지 확인해 주세요. 다르면 무엇이 다른지 먼저 알려 주세요. 작업과 push는 이 브랜치에만 하고, PR은 만들지 않습니다.
+2. 답 읽기: "미결 카탈로그 · 쿼드 스플랫 복서"(slug 28d48577-e72e-4ec5-a9a0-4a41241b934e)의 submissions, answers, 댓글을 읽고 pending.md에 기록해 주세요. 이 아티팩트를 watch로 등록해 이후 제출도 받아 주세요. 답이 없는 항목은 미결로 둡니다.
+3. 브리핑: 정해진 것과 미결을 나누어 짧게 보고해 주세요.
+4. 점검: 버그와 작업 진행에 대한 가벼운 자체 audit을 에이전트 하나, 높은 effort로 한 번만 돌려 주세요. 범위는 handoff.md §7의 5입니다. 고치지 말고, 재현된 것만 심각도와 함께 보고해 주세요.
+5. 보고 뒤 제 답에 맞춰 다음 단계를 제안하고, 승인을 받은 다음 시작해 주세요.
+```

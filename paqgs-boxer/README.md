@@ -101,3 +101,17 @@ node tools/catalog/build.mjs <out>   # catalog/items.json의 출처를 <out>/dat
 - `catalog/items.json` 항목(최신이 위): 제목 · 날짜 · 커밋 · 무엇이 바뀌었나 · 어디를 보나(`look`) · 묻는 것(`ask`) · 볼 구간(`focus`, 프레임) · 시점 · 인물 · 변형. 변형마다 클립과 splat의 출처는 `git:<커밋>:<경로>`(`{f}` = 인물 이름) 또는 이 폴더의 저장 경로, 형식 1처럼 셰이더에서 가중치 기울기를 끄는 `grad: false`, 수치 · 설명, 만든 명령(`made`). 변형은 커밋에 고정되어 공개 클립이 바뀌어도 항목은 그대로. git 기록에 없는 클립만 `catalog/clips/<항목>/`에 둠(어깨 리듬 전 · 후: `3feb055`의 `author.mjs`를 `312c44a`의 splat으로 `rhythm=off|on`; 허리 55°).
 - `tools/catalog/build.mjs` splat은 `splats_<이름>.<meta blob 7자>.*`로 꺼냄(런타임이 이름으로 캐시하므로 커밋마다 다른 이름). 바이너리는 저장소의 gzip을 base64 텍스트(`.bin.gz.b64.txt`)로: 아티팩트가 `.bin`을 받지 않음. 클립마다 프레임별 지표: 위팔이 어깨대 뒤로 간 각(`rangesHeld`와 같은 식, 국소 회전을 뿌리부터 곱함)과 허리 꼬임(가슴과 골반의 수평 앞 방향 차).
 - `catalog/index.html` · `main.ts` 무대(변형 수만큼 칸, 인물 탭, 재생 · 속도 · 스크럽 · 볼 구간 반복, 시점 다섯 + 끌어서 회전 · 확대), 보기 셋(칠 / 회색: 빛만 / 살 늘어남: 원판 두 축이 늘어난 배율, `deform_qc`와 같은 색과 문턱), 바닥의 무게 중심(`centreOfMass()`), 프레임별 각도 그래프(문턱 45°), 변형마다 수치 · 판정. 회색 · 늘어남 · 형식 1 보기는 재료의 셰이더 문자열에 uniform을 덧붙여 만듦(런타임 코드는 그대로; 바꿀 자리가 없으면 오류). 판정은 아티팩트 저장소(`db`)의 `verdicts` 모음, 문서 id `<항목>--<변형>`: `{item, variant, verdict, memo, scene: {fighter, frame, view, mode}, at}`.
+
+미결 카탈로그(아티팩트 "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`). 아직 정하지 않은 것을 질문으로 모아, 너비를 맞춘 비교 영상 옆에서 고르고 한 번에 제출:
+
+```sh
+node tools/catalog/film.mjs <out> [id,id]   # catalog/open/open.json의 films를 게임 런타임(정사영)으로 찍어 <out>/films/<id>.mp4 · .jpg · .json. id를 나눠 여러 개를 나란히 돌릴 수 있음
+node tools/catalog/open.mjs <out>           # <out>/index.html · data.json. 빠진 영상이 있으면 멈춤
+```
+
+- `catalog/open/open.json` 묶음 · 질문(`why` · `facts` · `options`, 셋째 값이 true면 권장 · `multi` · `when`) · 영상의 정의. 영상의 splat과 클립은 커밋에 고정(`git:<커밋>`), git에 없던 클립은 `catalog/clips/open/`.
+- `catalog/film.html` · `film.ts` 찍는 무대. 한 영상의 칸은 모두 같은 가로 길이(m)와 같은 프레임이고, 파일 하나에 옆으로 붙여 담아 페이지에서 서로 어긋나지 않음. 영상은 git에 넣지 않음.
+- `catalog/look.ts` 회색 · 살 늘어남 보기와 무게 중심 표시(`main.ts`와 `film.ts`가 같이 씀).
+- `catalog/open/index.html` 페이지. 답은 고를 때마다 `answers/<질문 id>`에, 제출하면 `submissions/s<시각>`에 한 벌로 남고 세션에 댓글로 알림.
+
+인계 문서: `docs/handoff.md`.
