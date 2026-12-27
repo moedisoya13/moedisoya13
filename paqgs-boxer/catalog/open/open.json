@@ -46,7 +46,7 @@
       "films": [["heads", "한 바퀴"]],
       "options": [["accept", "이대로 둠", true], ["finer", "머리칼만 splat을 더 잘게(용량 늘어남)"]] },
 
-    { "id": "waist", "group": "skin", "title": "훅을 장전할 때 허리를 45°와 55° 중 어디까지 돌릴까요?",
+    { "id": "waist", "group": "skin", "title": "훅을 장전할 때 허리를 어디까지 돌릴까요?",
       "why": "45°는 사람 범위의 위쪽 끝, 55°는 과장입니다. 55°는 장전이 커 보이지만 등과 어깨 살이 더 늘어나고 접힙니다. swarmer는 55°에서 뒷손이 46°까지 젖혀져 범위 규칙(45°)에 걸립니다.",
       "facts": ["가장 나쁜 프레임의 늘어남, 45° → 55°: infighter 2.21 → 2.49 %, outboxer 1.74 → 1.96 %, slugger 3.16 → 3.50 %, boss 3.48 → 3.96 %"],
       "films": [["waist-boss", "boss 뒤"], ["waist-outboxer", "outboxer 뒤"], ["waist-slugger", "slugger 전신"], ["waist-strain", "살 늘어남"]],

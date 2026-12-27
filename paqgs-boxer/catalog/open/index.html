@@ -24,12 +24,13 @@ button{cursor:pointer}
 h1{font-size:clamp(32px,5.2vw,50px);line-height:1.1;margin:0 0 10px;font-weight:700;letter-spacing:-.02em}
 .hero p{margin:0 0 6px;max-width:62ch}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}nav a:first-child{margin-left:-12px}
 nav a{flex:none;color:inherit;text-decoration:none;padding:12px 12px;min-height:48px}
 nav a b{font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;margin-left:4px}
 h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:56px 0 0;padding-bottom:12px;border-bottom:3px solid var(--ink)}
 .q{display:grid;gap:20px 36px;padding:30px 0 34px;border-bottom:1px solid var(--line)}
 @media(min-width:900px){.q{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.q.plain{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.q.off{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:899px){.q{gap:8px}.q:not(.plain)>.ask{display:contents}.film{order:1;margin:6px 0}.ask fieldset,.ask .memo,.ask .state{order:2;margin-top:0}}
 .q h3{font-size:clamp(19px,2.2vw,23px);line-height:1.35;margin:0 0 8px;text-wrap:balance}
 .why{margin:0 0 10px}
 .facts{margin:0 0 4px;padding:0;list-style:none;color:var(--mute);font-size:14px}
@@ -56,7 +57,7 @@ textarea{display:block;width:100%;font-size:16px;line-height:1.5;padding:10px 12
 .pane{position:relative;background:var(--stage)}
 .pane canvas{display:block;width:100%;height:auto}
 .pane span{position:absolute;left:8px;top:8px;background:#fff;color:#111;font-size:14px;line-height:1.35;font-weight:600;padding:2px 8px;border-radius:5px;max-width:calc(100% - 16px)}
-.hero .pane span{top:auto;bottom:10px;left:50%;transform:translateX(-50%);background:none;font-size:15px}
+.hero .pane span{position:static;display:block;background:none;max-width:none;padding:4px 0 12px;text-align:center;white-space:nowrap;font-size:clamp(13px,1.6vw,17px)}
 .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
 .ctl .pp{min-width:72px;min-height:44px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600}
 .ctl input{flex:1 1 140px;accent-color:var(--accent);height:44px;margin:0}
@@ -65,7 +66,7 @@ textarea{display:block;width:100%;font-size:16px;line-height:1.5;padding:10px 12
 .spd button[aria-pressed=true]{background:var(--panel);font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}
 .cap{font-size:13px;color:var(--mute);margin:6px 0 0;font-variant-numeric:tabular-nums}
 video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
-.end{padding:8px 0 40px}
+.end{padding-top:8px;padding-bottom:40px}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .btn{min-height:48px;padding:8px 18px;border-radius:8px;border:1px solid var(--ink);background:none;font-weight:600}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--ink);color:var(--bg)}
@@ -171,7 +172,7 @@ function draw() {
     const a = el('a', '', g.title); a.href = `#${g.id}`; a.append(el('b')); a.lastChild.id = `n-${g.id}`; $('nav').append(a);
     const h = el('h2', '', g.title); h.id = g.id; $('main').append(h);
     for (const q of D.questions.filter((x) => x.group === g.id)) {
-      const A = el('article', q.films ? 'q' : 'q plain'), T = el('div'), P = el('div'); A.id = `q-${q.id}`;
+      const A = el('article', q.films ? 'q' : 'q plain'), T = el('div'), P = el('div', 'ask'); A.id = `q-${q.id}`;
       const head = [el('h3', '', q.title), el('p', 'offsay', q.when?.say ?? ''), el('p', 'why', q.why)];
       if (q.facts.length) { const u = el('ul', 'facts'); q.facts.forEach((f) => u.append(el('li', '', f))); head.push(u); }
       const fs = el('fieldset'); fs.append(el('legend', '', q.multi ? '여러 개 고를 수 있음' : '하나 고르기'));
