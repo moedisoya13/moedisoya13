@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { loadMeshSplats } from '../src/splat';
 import { Rig } from '../src/rig';
+import { patch, setMode, floorOf, comMarks, MODES } from './look';
 
 type MetricKey = 'armL' | 'armR' | 'waist';
 interface Per {
@@ -27,7 +28,6 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     front: { label: '앞', yaw: 0, pitch: 6 }, q34: { label: '3/4', yaw: 38, pitch: 10 }, side: { label: '옆', yaw: -90, pitch: 6 },
     back: { label: '뒤', yaw: 180, pitch: 10 }, top: { label: '위', yaw: 180, pitch: 72 },
   };
-  const MODES: [string, string][] = [['paint', '칠'], ['gray', '회색'], ['strain', '살 늘어남']];
   const SPEEDS = [0.25, 0.5, 1];
   const METRICS: [MetricKey, string][] = [['armL', '앞손(왼)이 어깨대 뒤로 간 각'], ['armR', '뒷손(오른)이 어깨대 뒤로 간 각'], ['waist', '허리 꼬임 (가슴 − 골반)']];
   const LIMIT = 45;
@@ -79,50 +79,6 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   let panes: Pane[] = [];
   const rigs = new Map<string, Rig>();
   let dirty = true;
-
-  /** the catalogue's own views of the runtime's material: grey, the skin's strain, and the discs held rigid (format 1) */
-  function patch(mat: THREE.ShaderMaterial, grad: boolean) {
-    const rep = (s: string, a: string, b: string) => { if (!s.includes(a)) throw new Error('셰이더에서 바꿀 자리를 찾지 못함: ' + a); return s.split(a).join(b); };
-    let vs = mat.vertexShader, fs = mat.fragmentShader;
-    vs = rep(vs, 'uniform float uScale;', 'uniform float uScale; uniform float uGrad; varying vec2 vS;');
-    vs = rep(vs, 'skinWeight + skinGradU', 'skinWeight + skinGradU * uGrad');
-    vs = rep(vs, 'skinWeight + skinGradV', 'skinWeight + skinGradV * uGrad');
-    vs = rep(vs, 'vec4 wp = meshSplatWorld(M, au, av);', `vec4 wp = meshSplatWorld(M, au, av);
-  { float r0 = uR * uScale; vec3 eu = au / (length(axU) * r0), ev = av / (length(axV) * r0);
-    float a = dot(eu, eu), b = dot(eu, ev), c = dot(ev, ev), m = 0.5 * (a + c), d = sqrt(max(0.25 * (a - c) * (a - c) + b * b, 0.0));
-    vS = vec2(sqrt(m + d), sqrt(max(m - d, 0.0))); }`);
-    fs = rep(fs, 'uniform vec3 uKeyDir;', 'uniform vec3 uKeyDir; uniform float uMode; varying vec2 vS;');
-    fs = rep(fs, 'vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);', `vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
-  if (uMode > 0.5) col = vec3(0.36);
-  if (uMode > 1.5) { float rr = clamp((vS.x - 1.3) / 0.6, 0.0, 1.0), bb = clamp((0.8 - vS.y) / 0.4, 0.0, 1.0);
-    col = mix(col, vec3(0.80, 0.05, 0.03), rr); col = mix(col, vec3(0.03, 0.15, 0.85), bb * (1.0 - rr)); }`);
-    mat.vertexShader = vs; mat.fragmentShader = fs;
-    mat.uniforms.uGrad = { value: grad ? 1 : 0 };
-    mat.uniforms.uMode = { value: 0 };
-    mat.needsUpdate = true;
-  }
-  function setMode(p: Pane) {
-    const m = MODES.findIndex(([k]) => k === st.mode);
-    (p.rig.mat.uniforms.uMode as { value: number }).value = m;
-    (p.rig.mat.uniforms.uLit as { value: number }).value = m === 0 ? 0 : 1.3;
-  }
-
-  function floorOf(scene: THREE.Scene, c: THREE.Vector3) {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshBasicMaterial({ color: 0x7e7e7e }));
-    disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, -0.003, c.z); scene.add(disc);
-    const grid = new THREE.GridHelper(3, 12, 0x6e6e6e, 0x747474); grid.position.set(c.x, -0.002, c.z); scene.add(grid);
-  }
-  function comMarks(scene: THREE.Scene) {
-    const red = 0xd7263d;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.045, 32), new THREE.MeshBasicMaterial({ color: red, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; scene.add(ring);
-    const com = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), new THREE.MeshBasicMaterial({ color: red, depthTest: false }));
-    com.renderOrder = 10; scene.add(com);
-    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]);
-    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: red, depthTest: false, transparent: true, opacity: 0.7 }));
-    line.renderOrder = 10; scene.add(line);
-    return { com, ring, line };
-  }
 
   const tmp = new THREE.Vector3();
   function poseTo(p: Pane, i: number) {
@@ -396,7 +352,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
         const m = comMarks(scene);
         const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
         const p: Pane = { v, per, rig, scene, cam, centre, shown: -1, ...m };
-        setMode(p);
+        setMode(rig.mat, st.mode);
         return p;
       });
       box.hidden = true;
@@ -483,7 +439,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   $('loopbtn').addEventListener('click', () => { if (!item()?.focus) return; st.loop = !st.loop; $('loopbtn').setAttribute('aria-pressed', String(st.loop)); dirty = true; });
   $('speeds').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-s]'); if (b) { st.speed = +b.dataset.s!; renderViews(); } });
   $('views').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.view = b.dataset.k!; st.yaw = VIEWS[st.view].yaw; st.pitch = VIEWS[st.view].pitch; renderViews(); dirty = true; });
-  $('modes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.mode = b.dataset.k!; panes.forEach(setMode); renderViews(); dirty = true; });
+  $('modes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.mode = b.dataset.k!; panes.forEach((p) => setMode(p.rig.mat, st.mode)); renderViews(); dirty = true; });
   $('zin').addEventListener('click', () => { st.zoom = Math.max(0.25, st.zoom * 0.8); dirty = true; });
   $('zout').addEventListener('click', () => { st.zoom = Math.min(2.5, st.zoom * 1.25); dirty = true; });
   $('legend').addEventListener('click', (e) => {

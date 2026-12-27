@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미결 카탈로그 · 쿼드 스플랫 복서</title>
+<meta name="claude:search" content="Open decisions for a stylised boxing game's five painted, Gaussian-splat fighters. Each question has choices, a note field and, where builds differ, side-by-side looping close-ups filmed at one width and frame. Answers save as they are picked and go out together with one submit button. Like a review form crossed with an animation dailies board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#17181a,#eeeeec);--mute:light-dark(#595c63,#a6a9b0);--line:light-dark(#dededb,#303238);--panel:light-dark(#f3f3f0,#1e2023);--accent:light-dark(#c4152f,#ff5a6e);--on:light-dark(#fff,#1a0508);--stage:#8b8b8b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:84px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.hero{background:var(--stage);color:#101113}
+.hero .panes{max-width:1240px;margin:0 auto;gap:0}
+.hero .txt{padding-top:26px}
+h1{font-size:clamp(32px,5.2vw,50px);line-height:1.1;margin:0 0 10px;font-weight:700;letter-spacing:-.02em}
+.hero p{margin:0 0 6px;max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:inherit;text-decoration:none;padding:12px 12px;min-height:48px}
+nav a b{font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;margin-left:4px}
+h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:56px 0 0;padding-bottom:12px;border-bottom:3px solid var(--ink)}
+.q{display:grid;gap:20px 36px;padding:30px 0 34px;border-bottom:1px solid var(--line)}
+@media(min-width:900px){.q{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.q.plain{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.q.off{grid-template-columns:minmax(0,1fr)}}
+.q h3{font-size:clamp(19px,2.2vw,23px);line-height:1.35;margin:0 0 8px;text-wrap:balance}
+.why{margin:0 0 10px}
+.facts{margin:0 0 4px;padding:0;list-style:none;color:var(--mute);font-size:14px}
+.facts li{padding:1px 0}
+.q.off .film,.q.off fieldset,.q.off .memo,.q.off .why,.q.off .facts,.q.off .state{display:none}
+.offsay{color:var(--mute);margin:0}
+.q:not(.off) .offsay{display:none}
+fieldset{border:0;margin:14px 0 0;padding:0;display:grid;gap:8px}
+legend{padding:0;font-size:14px;color:var(--mute);margin-bottom:6px}
+.opt{display:flex;gap:10px;align-items:center;min-height:48px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg)}
+.opt:hover{border-color:var(--ink)}
+.opt input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--accent)}
+.opt span{flex:1}
+.opt i{font-style:normal;font-size:13px;color:var(--mute);flex:none}
+.opt:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+textarea{display:block;width:100%;font-size:16px;line-height:1.5;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);resize:vertical;min-height:48px}
+.memo{margin-top:8px}
+.state{font-size:13px;color:var(--mute);min-height:1.6em;margin-top:4px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.tabs button{border:0;background:none;padding:8px 12px;min-height:44px;border-radius:8px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.panes{display:grid;gap:3px;background:var(--stage)}
+.film .panes{border-radius:8px;overflow:hidden}
+.pane{position:relative;background:var(--stage)}
+.pane canvas{display:block;width:100%;height:auto}
+.pane span{position:absolute;left:8px;top:8px;background:#fff;color:#111;font-size:14px;line-height:1.35;font-weight:600;padding:2px 8px;border-radius:5px;max-width:calc(100% - 16px)}
+.hero .pane span{top:auto;bottom:10px;left:50%;transform:translateX(-50%);background:none;font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
+.ctl .pp{min-width:72px;min-height:44px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600}
+.ctl input{flex:1 1 140px;accent-color:var(--accent);height:44px;margin:0}
+.spd{display:flex}
+.spd button{border:1px solid var(--line);background:none;min-height:44px;min-width:50px;margin-left:-1px}
+.spd button[aria-pressed=true]{background:var(--panel);font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}
+.cap{font-size:13px;color:var(--mute);margin:6px 0 0;font-variant-numeric:tabular-nums}
+video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+.end{padding:8px 0 40px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.btn{min-height:48px;padding:8px 18px;border-radius:8px;border:1px solid var(--ink);background:none;font-weight:600}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--ink);color:var(--bg)}
+.bar .wrap{display:flex;align-items:center;gap:14px;min-height:68px;padding-top:8px;padding-bottom:8px}
+.bar .say{flex:1;font-size:14px;line-height:1.35}
+.bar .say b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.bar .btn{border-color:currentColor}
+.bar .send{background:var(--accent);color:var(--on);border-color:var(--accent);padding-inline:26px}
+.bar button:disabled{opacity:.5;cursor:default}
+.prog{position:absolute;left:0;top:0;height:4px;background:var(--accent);width:0;transition:width .25s}
+@media(max-width:600px){.bar .next{display:none}.bar .send{padding-inline:20px}}
+@media(prefers-reduced-motion:reduce){.prog{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap txt">
+    <h1>미결 카탈로그 · 쿼드 스플랫 복서</h1>
+    <p>새 세션에서 이어 갈 결정들입니다. 고르시는 대로 저장되고, <b>제출</b>을 누르면 한꺼번에 전달됩니다. 답이 없는 항목은 미결로 남습니다.</p>
+    <p id="built">불러오는 중…</p>
+  </div>
+  <div id="hero"></div>
+</header>
+<nav aria-label="묶음"><div class="wrap" id="nav"></div></nav>
+<main class="wrap" id="main"></main>
+<section class="wrap end" aria-labelledby="endh">
+  <h2 id="endh">마무리</h2>
+  <p>위에 없는 의견이나 새 지시가 있으면 적어 주세요.</p>
+  <label for="m-free" class="state">자유 메모</label>
+  <textarea id="m-free" rows="4" maxlength="4000"></textarea>
+  <div class="state" id="s-free" aria-live="polite"></div>
+  <div class="acts">
+    <button class="btn" type="button" id="fill">답 없는 항목을 권장으로 채우기</button>
+    <button class="btn" type="button" id="copy">내 답을 글로 복사</button>
+  </div>
+  <p id="dbsay" class="state" aria-live="polite"></p>
+</section>
+<div class="bar"><div class="prog" id="prog"></div><div class="wrap">
+  <div class="say" aria-live="polite"><b id="count">답 0</b><span id="barsay">고르시는 대로 저장됩니다.</span></div>
+  <button class="btn next" type="button" id="next">다음 미결</button>
+  <button class="btn send" type="button" id="send" disabled>제출</button>
+</div></div>
+<script type="module">
+{
+const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let D = null;                                              // data.json: groups, questions, films
+const ans = new Map();                                     // question id -> { choice: [option ids], memo }
+const get = (id) => ans.get(id) ?? { choice: [], memo: '' };
+const LS = 'paqgs-open-answers';
+
+// ── films: one file holds every pane side by side, so they never drift; each pane is drawn from its part of the picture
+const seen = new IntersectionObserver((es) => es.forEach((e) => e.target.film?.near(e.isIntersecting)), { rootMargin: '250px 0px' });
+const wide = new ResizeObserver((es) => es.forEach((e) => e.target.film?.fit()));
+function player(host, list, bare) {
+  let F, at = 0, url = '', near = false, on = !still, rate = 1, loaded = '', scrubbing = false;
+  const v = el('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+  const tabs = el('div', 'tabs'), panes = el('div', 'panes'), ctl = el('div', 'ctl'), cap = el('p', 'cap');
+  const pp = el('button', 'pp'), sc = el('input'), spd = el('div', 'spd');
+  pp.type = 'button'; sc.type = 'range'; sc.min = 0; sc.value = 0; sc.setAttribute('aria-label', '프레임');
+  for (const [r, t] of [[0.5, '¼×'], [1, '½×'], [2, '1×']]) { const b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', r === rate); b.onclick = () => { rate = r; v.playbackRate = r; for (const x of spd.children) x.setAttribute('aria-pressed', x === b); }; spd.append(b); }
+  ctl.append(pp, sc, spd);
+  if (list.length > 1) list.forEach(([id, t], i) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => show(i); tabs.append(b); });
+  host.append(v); if (list.length > 1) host.append(tabs); host.append(panes); if (!bare) host.append(ctl, cap);
+  const paint = (src) => { [...panes.children].forEach((p, k) => p.firstChild.getContext('2d').drawImage(src, k * F.w, 0, F.w, F.h, 0, 0, F.w, F.h)); };
+  const frame = () => Math.min(F.n - 1, Math.floor(v.currentTime * 30 + 0.01));
+  const tell = () => { if (!scrubbing) sc.value = frame(); cap.textContent = (F.still ? '가드에서 한 바퀴' : `동작 프레임 ${F.first + frame()}`) + ` · 칸마다 가로 ${F.panes[0].wide.toFixed(2)} m로 같은 축척`; };
+  const step = () => { if (loaded === F.id && v.readyState >= 2) { paint(v); tell(); } };
+  const tick = () => { step(); if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(tick); else if (!v.paused) requestAnimationFrame(tick); };
+  const label = () => { pp.textContent = v.paused ? '재생' : '멈춤'; };
+  v.onplay = () => { label(); if (!('requestVideoFrameCallback' in v)) requestAnimationFrame(tick); }; v.onpause = label; v.onseeked = step; v.onloadeddata = step;
+  if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(tick);
+  const go = () => { if (near && on) v.play().catch(() => { on = false; label(); }); else v.pause(); };
+  pp.onclick = () => { on = v.paused; go(); };
+  sc.oninput = () => { on = false; v.pause(); scrubbing = true; v.currentTime = (+sc.value + 0.5) / 30; scrubbing = false; };
+  async function load() {
+    const f = F; if (loaded === f.id) return go();
+    const im = new Image(); im.onload = () => { if (F === f && loaded !== f.id) paint(im); }; im.src = `films/${f.id}.jpg`;
+    try {
+      const r = await fetch(`films/${f.id}.mp4`); if (!r.ok) throw new Error(r.status);
+      const b = await r.blob(); if (F !== f) return;
+      if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
+      loaded = f.id; v.src = url; v.playbackRate = rate; v.defaultPlaybackRate = rate; go();
+    } catch { cap.textContent = '영상을 불러오지 못했습니다. 페이지를 새로 열어 주세요.'; }
+  }
+  function show(i) {
+    at = i; F = { id: list[i][0], ...D.films[list[i][0]] }; sc.max = F.n - 1;
+    [...tabs.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    panes.replaceChildren(...F.panes.map((p) => { const d = el('div', 'pane'), c = el('canvas'); c.width = F.w; c.height = F.h; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${list[i][1]}: ${p.label}`); d.append(c, el('span', '', p.label)); return d; }));
+    fit(); label(); if (near) load();
+  }
+  const fit = () => { const n = F.panes.length, w = host.clientWidth; panes.style.gridTemplateColumns = `repeat(${w >= 560 || n < 3 || bare ? n : n === 3 ? 2 : 3},minmax(0,1fr))`; };
+  host.film = { near(x) { near = x; if (x) load(); else v.pause(); }, fit };
+  show(0); seen.observe(host); wide.observe(host);
+}
+
+// ── the questions
+const hidden = (q) => !!q.when && get(q.when.q).choice.some((c) => q.when.not.includes(c));
+const answered = (q) => get(q.id).choice.length > 0;
+const live = () => D.questions.filter((q) => !hidden(q));
+function draw() {
+  for (const g of D.groups) {
+    const a = el('a', '', g.title); a.href = `#${g.id}`; a.append(el('b')); a.lastChild.id = `n-${g.id}`; $('nav').append(a);
+    const h = el('h2', '', g.title); h.id = g.id; $('main').append(h);
+    for (const q of D.questions.filter((x) => x.group === g.id)) {
+      const A = el('article', q.films ? 'q' : 'q plain'), T = el('div'), P = el('div'); A.id = `q-${q.id}`;
+      const head = [el('h3', '', q.title), el('p', 'offsay', q.when?.say ?? ''), el('p', 'why', q.why)];
+      if (q.facts.length) { const u = el('ul', 'facts'); q.facts.forEach((f) => u.append(el('li', '', f))); head.push(u); }
+      const fs = el('fieldset'); fs.append(el('legend', '', q.multi ? '여러 개 고를 수 있음' : '하나 고르기'));
+      for (const [id, text, star] of q.options) {
+        const l = el('label', 'opt'), i = el('input'); i.type = q.multi ? 'checkbox' : 'radio'; i.name = q.id; i.value = id; i.id = `o-${q.id}-${id}`;
+        i.onchange = () => { const c = [...fs.querySelectorAll('input:checked')].map((x) => x.value); put(q.id, { choice: c }); };
+        l.append(i, el('span', '', text)); if (star) l.append(el('i', '', '권장')); fs.append(l);
+      }
+      const m = el('textarea', 'memo'); m.id = `m-${q.id}`; m.rows = 1; m.maxLength = 1000; m.placeholder = '메모 (선택)'; m.setAttribute('aria-label', `${q.title} 메모`); memo(m, q.id);
+      const s = el('div', 'state'); s.id = `s-${q.id}`; s.setAttribute('aria-live', 'polite');
+      if (q.films) { T.className = 'film'; P.append(...head, fs, m, s); } else { T.append(...head); P.append(fs, m, s); }
+      A.append(T, P); $('main').append(A);
+      if (q.films) player(T, q.films);
+    }
+  }
+  memo($('m-free'), 'free');
+}
+const timers = new Map();
+function memo(t, id) {
+  t.oninput = () => { const a = get(id); ans.set(id, { ...a, memo: t.value }); keep(); clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => put(id, {}), 900)); };
+  t.onblur = () => { if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); put(id, {}); } };
+}
+/** what is on screen follows the answers (a field being typed in is left alone) */
+function paintAnswers() {
+  for (const q of D.questions) {
+    const a = get(q.id), box = $(`q-${q.id}`); box.classList.toggle('off', hidden(q));
+    for (const i of box.querySelectorAll('fieldset input')) i.checked = a.choice.includes(i.value);
+    const m = $(`m-${q.id}`); if (m !== document.activeElement && m.value !== a.memo) m.value = a.memo;
+  }
+  const m = $('m-free'); if (m !== document.activeElement && m.value !== get('free').memo) m.value = get('free').memo;
+  const L = live(), n = L.filter(answered).length;
+  $('count').textContent = `답 ${n} / ${L.length}`; $('prog').style.width = `${(100 * n) / L.length}%`;
+  for (const g of D.groups) { const k = L.filter((q) => q.group === g.id); $(`n-${g.id}`).textContent = `${k.filter(answered).length}/${k.length}`; }
+  $('next').disabled = n === L.length; $('fill').disabled = n === L.length;
+  $('send').disabled = busy || (n === 0 && !get('free').memo && ![...ans.values()].some((a) => a.memo));
+}
+
+// ── keeping: every answer is a document of the page's store (answers/<question>); without the store, this browser only
+let db = null, busy = false, fresh = false;
+const lines = new Map(), waiting = new Map();
+const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+function keep() { try { localStorage.setItem(LS, JSON.stringify([...ans])); } catch { /* this browser keeps nothing */ } }
+function put(id, change) {
+  const a = { ...get(id), ...change }; ans.set(id, a); keep(); paintAnswers();
+  const s = $(`s-${id}`); timers.delete(id);
+  if (!db) { s.textContent = '이 브라우저에만 저장됨'; waiting.set(id, true); return Promise.resolve(false); }
+  waiting.set(id, true); s.textContent = '저장 중…';
+  const run = (lines.get(id) ?? Promise.resolve()).then(async () => {
+    const b = get(id), body = { choice: b.choice, memo: b.memo.trim(), at: stamp() };
+    try { await db.doc(`answers/${id}`).set(body); waiting.delete(id); s.textContent = `저장됨 ${body.at}`; return true; }
+    catch (e) { s.textContent = '저장하지 못했습니다. 제출할 때 다시 저장합니다.'; return false; }
+  });
+  lines.set(id, run); return run;
+}
+async function connect() {
+  const c = window.claude, say = $('dbsay');
+  let mine = []; try { mine = JSON.parse(localStorage.getItem(LS) ?? '[]'); } catch { /* none */ }
+  if (!c?.use) { for (const [k, v] of mine) if (!ans.has(k)) ans.set(k, v); paintAnswers(); say.textContent = '저장소가 없는 화면입니다. 답은 이 브라우저에만 남으니, 글로 복사해 채팅에 붙여 주세요.'; return; }
+  const slow = setTimeout(() => { say.textContent = '저장소가 아직 답하지 않습니다. 먼저 고르셔도 연결되면 저장합니다.'; }, 10000);
+  let d = null; try { d = await c.use('db'); } catch { /* not here */ }
+  if (!d) { clearTimeout(slow); for (const [k, v] of mine) if (!ans.has(k)) ans.set(k, v); paintAnswers(); say.textContent = '이 화면에서는 저장소를 쓸 수 없습니다. 글로 복사해 채팅에 붙여 주세요.'; return; }
+  db = d;
+  db.collection('answers').onSnapshot((s) => {
+    if (s.metadata.fromCache && s.empty) return;
+    for (const x of s.docs) if (x.exists && !waiting.has(x.id) && !timers.has(x.id)) { const b = x.data(); ans.set(x.id, { choice: [...(b.choice ?? [])], memo: b.memo ?? '' }); const t = $(`s-${x.id}`); if (t && b.at) t.textContent = `저장됨 ${b.at}`; }
+    if (!s.metadata.fromCache) {
+      clearTimeout(slow); say.textContent = '답은 이 페이지의 저장소에 남습니다.';
+      if (!fresh) { fresh = true; for (const id of [...waiting.keys()]) put(id, {}); }           // (picked before the store answered)
+    }
+    paintAnswers();
+  }, (e) => { clearTimeout(slow); db = null; say.textContent = `저장소 연결이 끊겼습니다(${e.code}). 페이지를 새로 열어 주세요.`; });
+}
+
+// ── sending
+function text() {
+  const out = [];
+  for (const q of live()) { const a = get(q.id); if (!a.choice.length && !a.memo.trim()) continue; out.push(`${q.id}: ${a.choice.map((c) => q.options.find((o) => o[0] === c)?.[1] ?? c).join(', ') || '(고르지 않음)'}${a.memo.trim() ? ` / 메모: ${a.memo.trim()}` : ''}`); }
+  if (get('free').memo.trim()) out.push(`자유 메모: ${get('free').memo.trim()}`);
+  const L = live(), no = L.filter((q) => !answered(q));
+  return `미결 카탈로그 제출: 답 ${L.length - no.length} / ${L.length} (빌드 ${D.commit})\n${out.join('\n')}${no.length ? `\n답 없음(미결로 둠): ${no.map((q) => q.id).join(', ')}` : ''}`;
+}
+const cut = (s, n) => { const e = new TextEncoder(); if (e.encode(s).length <= n) return s; while (e.encode(s).length > n - 60) s = s.slice(0, -40); return s + '…\n(전체는 저장소 submissions에)'; };
+$('send').onclick = async () => {
+  const say = (t) => { $('barsay').textContent = t; };
+  const btn = $('send'); busy = true; btn.disabled = true; say('저장하고 보내는 중…');
+  for (const id of [...timers.keys()]) { clearTimeout(timers.get(id)); put(id, {}); }
+  for (const id of [...waiting.keys()]) if (db) put(id, {});
+  await Promise.all(lines.values());
+  let saved = false, sent = false;
+  if (db) try {
+    const o = {}; for (const [k, a] of ans) if (a.choice.length || a.memo.trim()) o[k] = { choice: a.choice, memo: a.memo.trim() };
+    await db.doc(`submissions/s${Date.now()}`).set({ at: stamp(), build: D.commit, answers: o, open: live().filter((q) => !answered(q)).map((q) => q.id) }); saved = true;
+  } catch { /* told below */ }
+  if (saved) try {
+    const c = await window.claude.use('comments');
+    if (c && (await c.canSendToClaude()) === 'available') { await c.sendToClaude({ anchor: await c.anchorFor(btn), text: cut(text(), 3900) }); sent = true; }
+  } catch { /* saved all the same */ }
+  busy = false; paintAnswers();
+  say(sent ? `제출했습니다 (${stamp()}). 세션에 알렸습니다.` : saved ? `제출했습니다 (${stamp()}). 새 세션이 시작할 때 읽습니다.` : '제출하지 못했습니다. 아래에서 글로 복사해 채팅에 붙여 주세요.');
+};
+$('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = '복사했습니다'; } catch { b.textContent = '복사하지 못했습니다'; } setTimeout(() => { b.textContent = '내 답을 글로 복사'; }, 2500); };
+$('fill').onclick = () => { for (const q of live()) if (!answered(q)) { const c = q.options.filter((o) => o[2]).map((o) => o[0]); if (c.length) put(q.id, { choice: c }); } };
+$('next').onclick = () => { const L = live().filter((q) => !answered(q)); const y = 80, q = L.find((q) => $(`q-${q.id}`).getBoundingClientRect().top > y) ?? L[0]; $(`q-${q.id}`).scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
+
+// ── start (what was typed comes back after an update of the page)
+const hot = window.claude?.hot;
+hot?.snapshot(() => ({ ans: [...ans], y: scrollY }));
+async function start(old) {
+  try { const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status); D = await r.json(); } catch { $('built').textContent = '자료를 불러오지 못했습니다. 페이지를 새로 열어 주세요.'; return; }
+  $('built').textContent = `질문 ${D.questions.length}개, 비교 영상 ${Object.keys(D.films).length}개. ${D.built} 만듦, 저장소 ${D.commit}.`;
+  player($('hero'), [['lineup', '다섯 인물']], true);
+  draw(); for (const [k, v] of old?.ans ?? []) ans.set(k, v);
+  paintAnswers(); if (old?.y) scrollTo(0, old.y); else if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
+  connect();
+}
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
