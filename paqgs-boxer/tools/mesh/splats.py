@@ -286,28 +286,33 @@ def build(name, cache=None):
 # ── the splats drawn as src/splat.ts draws them (for the QC) ────────────────────────────────────────────────────────
 def ign(x, y): return np.modf(52.9829189 * np.modf(0.06711056 * x + 0.00583715 * y)[0])[0]
 
-def render(S, atlas, cam, X=None, U=None, W=None, bg=70):
+def render(S, atlas, cam, X=None, U=None, W=None, bg=70, depth=False):
     """The splats (at X with axes U, W: the statue's pose unless given) through an orthographic Cam: per pixel the colour
-    and whether a splat covers it."""
+    and whether a splat covers it (`depth`: how far the splat shown lies as well, inf where there is none). The splats go
+    in order of size, so that one long disc does not widen the window every other is looked for in."""
     X = S['X'] if X is None else X; U = S['U'] if U is None else U; W = S['W'] if W is None else W; R = S['R']
     c, zc = cam.project(X); a, za = cam.project(X + U * R[:, None]); bv, zb = cam.project(X + W * R[:, None]); A = a - c; Bv = bv - c; dza = za - zc; dzb = zb - zc
     sink = SINK * SPACING * R; zbuf = np.full(cam.h * cam.w, np.inf); out = np.full((cam.h * cam.w, 3), bg, np.float32)
     det = A[:, 0] * Bv[:, 1] - A[:, 1] * Bv[:, 0]; ok = np.abs(det) > 1e-3
-    k = int(np.ceil(max((np.abs(A[:, 0]) + np.abs(Bv[:, 0])).max(), (np.abs(A[:, 1]) + np.abs(Bv[:, 1])).max()))) + 1; chunk = max(200, int(4e6 // (2 * k + 1) ** 2))
-    for s in range(0, len(X), chunk):
-        idx = np.arange(s, min(s + chunk, len(X)))[ok[s:s + chunk]]
-        if not len(idx): continue
+    half = np.maximum(np.abs(A[:, 0]) + np.abs(Bv[:, 0]), np.abs(A[:, 1]) + np.abs(Bv[:, 1])); todo = np.nonzero(ok)[0]; todo = todo[np.argsort(half[todo], kind='stable')]; s = 0
+    while s < len(todo):
+        win = lambda n: (lambda i: (i, int(np.ceil(half[i[-1]])) + 1))(todo[s:s + n]); most = lambda k: max(200, int(4e6 // (2 * k + 1) ** 2))
+        idx, k = win(4000)
+        if len(idx) > most(k): idx, k = win(most(k))         # (as many as fit at the window the largest of them needs)
+        s += len(idx)
         g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); px = np.floor(c[idx, 0])[:, None] + gx.ravel()[None]; py = np.floor(c[idx, 1])[:, None] + gy.ravel()[None]
         qx = px + 0.5 - c[idx, 0:1]; qy = py + 0.5 - c[idx, 1:2]; d = det[idx][:, None]
         x = (qx * Bv[idx, 1:2] - qy * Bv[idx, 0:1]) / d; y = (A[idx, 0:1] * qy - A[idx, 1:2] * qx) / d; r2 = x * x + y * y
         keep = (r2 <= CUT[0] + CUT[1] * ign(px + 0.5, cam.h - py - 0.5)) & (px >= 0) & (px < cam.w) & (py >= 0) & (py < cam.h)   # (rows counted up, as gl_FragCoord)
         si = np.broadcast_to(idx[:, None], keep.shape)[keep]; x, y, r2 = x[keep], y[keep], r2[keep]; pix = (py[keep] * cam.w + px[keep]).astype(np.int64)
+        if not len(pix): continue                            # (all of them out of the picture)
         z = zc[si] + x * dza[si] + y * dzb[si] + sink[si] * r2
         o = np.lexsort((z, pix)); first = np.r_[True, pix[o][1:] != pix[o][:-1]]; o = o[first]; pix, z, si, x, y = pix[o], z[o], si[o], x[o], y[o]
         better = z < zbuf[pix]; pix, z, si, x, y = pix[better], z[better], si[better], x[better], y[better]
         uv = S['uv'][si] + np.einsum('nij,nj->ni', S['J'][si], np.stack([x, y], 1))
         zbuf[pix] = z; out[pix] = sample_at(atlas, uv[:, 0] - 0.5, uv[:, 1] - 0.5)
-    return out.reshape(cam.h, cam.w, 3), np.isfinite(zbuf).reshape(cam.h, cam.w)
+    out, zbuf = out.reshape(cam.h, cam.w, 3), zbuf.reshape(cam.h, cam.w)
+    return (out, np.isfinite(zbuf), zbuf) if depth else (out, np.isfinite(zbuf))
 
 def mesh_render(B, cam, V=None, bg=70):
     V = B['V'] if V is None else V; zb, tid, bc = raster(V, B['F'], cam); m = tid >= 0; img = np.full((cam.h, cam.w, 3), bg, np.float32)

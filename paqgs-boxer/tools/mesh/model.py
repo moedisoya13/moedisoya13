@@ -4,7 +4,7 @@ tools ask of a model (splats.py, mass, the QC).
   python3 -I tools/mesh/model.py <name> [out]  ->  <out>/model_<name>.jpg (joints, weights, poses), prints what it found
 Coordinates are the figure's (x his left, y back, z up, metres), as rig.py's. What is particular to a fighter (his
 height, and any joint level read by eye instead of found) is in tools/characters/<name>.json."""
-import os, sys, json
+import os, sys, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np, cv2, scipy.sparse as sp
 from scipy.sparse.csgraph import dijkstra, connected_components
@@ -397,15 +397,25 @@ def conj_n(a): return a * [1, -1, -1, -1]
 def qmat(q):
     w, x, y, z = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
+def made_from(M):
+    """What the skin weights were made from, as one line: the mesh, the joints (so the card's height and levels), the
+    bones, and the code that weighs (this file and rig.py)."""
+    h = hashlib.sha256()
+    for a in (M['V'], M['F'], *(np.asarray(M['J'][k], float) for k in sorted(M['J']))): h.update(np.ascontiguousarray(a).tobytes())
+    h.update(' '.join([*sorted(M['J']), *ALL]).encode())
+    for f in (__file__, rig.__file__): h.update(open(f, 'rb').read())
+    return h.hexdigest()
+
 def build(name, cache=None):
-    """The fighter: mesh, levels, joints, weights (cached in `cache`), skeleton."""
+    """The fighter: mesh, levels, joints, weights (cached in `cache`, and made again when what they came from is not the
+    same), skeleton."""
     M = load(name); M['L'] = levels(M['V'], M['F'], M['card']); J = joints(M); M['J'] = J
-    at = os.path.join(cache, f'model_{name}.npz') if cache else None
+    at = os.path.join(cache, f'model_{name}.npz') if cache else None; made = made_from(M)
     Z = np.load(at) if at and os.path.exists(at) else None
-    if Z is not None and Z['n'] == len(M['V']) and 'bones' in Z and list(Z['bones']) == ALL: idx, w, lab = Z['idx'], Z['w'], Z['lab']
+    if Z is not None and 'made' in Z and str(Z['made']) == made: idx, w, lab = Z['idx'], Z['w'], Z['lab']
     else:
         idx, w, lab = weights(M['V'], M['F'], J)
-        if at: np.savez(at, idx=idx, w=w, lab=lab, n=len(M['V']), bones=np.array(ALL))
+        if at: np.savez(at, idx=idx, w=w, lab=lab, made=made)
     M['idx'], M['w'], M['lab'] = idx, w, lab; M['skel'] = skeleton(J); M['N'] = vnormals(M['V'], M['F']); return M
 
 # ── weight: each bone's mass and middle (as mass.py, for a fighter from one T-pose mesh) ─────────────────────────────

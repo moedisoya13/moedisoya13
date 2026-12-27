@@ -49,10 +49,11 @@ python3 -I tools/motion/clip_qc.py <이름> public/clips/1-2-3_new_<이름>.json
 T자세 GLB 인물(`tools/art/swarmer.glb` · `slugger.glb` · `infighter.glb` · `outboxer.glb` · `boss.glb`: basecolor · normal · roughness/metal 텍스처, 뼈대 · 스킨 없음. 메시 하나이거나, infighter처럼 부위별 조각 여럿(30개)이 재료 하나를 같이 씀). 인물마다 카드 `tools/characters/<이름>.json`(소스 파일, 키, 머리칼을 0.1 kg/L로 셀지 `curls`, 눈으로 읽은 관절 높이가 있으면 `levels`). 원본 파일은 가장 긴 쪽이 1이라 키는 카드에서 정함: infighter 1.80 m · outboxer 1.98 m(옛 모델의 키), boss 1.98 m는 임시값(`height_note`; 카드 한 줄을 바꾸고 다시 구우면 됨). 인물 추가 = GLB + 카드:
 
 ```sh
-python3 -I tools/mesh/model.py <이름> <out>        # 관절 · 변형 뼈 · 가중치(<out>/model_<이름>.npz에 저장해 다시 씀), 손가락 길이 · 무게를 찍고 T자세(관절 점) · rest · 가드 · 스트레이트 <out>/model_<이름>.jpg
+python3 -I tools/mesh/model.py <이름> <out>        # 관절 · 변형 뼈 · 가중치(<out>/model_<이름>.npz에 저장해 다시 씀; 메시 · 카드에서 나온 관절 · `model.py` · `rig.py`가 바뀌면 새로 셈), 손가락 길이 · 무게를 찍고 T자세(관절 점) · rest · 가드 · 스트레이트 <out>/model_<이름>.jpg
 python3 -I tools/mesh/splats.py <이름> <out>       # 형식 2 splat(가중치 기울기 포함)과 QC, 위와 같은 <out>
 python3 -I tools/mesh/deform_qc.py <이름> <클립.json>[,<클립.json>...] <out> [lbs|lbs-notwist|dq ...]   # 살의 늘어남 · 눌림 <out>/deform_<이름>.json · .jpg (기록만, 기준선보다 나빠지지 않게)
-python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=public/splats]   # 구멍 문턱: 확대 30장에서 구멍 ≤ 메시 픽셀의 0.01 %(넘으면 종료 코드 1) <out>/holes_<이름>.jpg · .json
+python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=public/splats]   # 구멍 문턱: 확대 30장에서 구멍(splat이 없는 픽셀 + 앞쪽 살이 3 mm 넘게 벌어져 3 cm 넘게 뒤가 비치는 픽셀) ≤ 메시 픽셀의 0.01 %(넘으면 종료 코드 1) <out>/holes_<이름>.jpg · .json
+python3 -I tools/mesh/bones_try.py <이름> <클립.json> <out> <K>   # 시험: splat 하나가 뼈를 K개 담으면 구멍이 얼마인지(배포본은 4개). 뒤에 `film 60 80 0.24`를 붙이면 지금과 나란히 찍은 확대 영상 <out>/films/tears.mp4 · tears-marked.mp4
 ```
 
 - `glb.py` .glb 읽기: 장면 트리에서 메시를 가진 노드를 모두 제 변환(이동 · 회전 · 크기, 부모부터)으로 옮겨 한 메시로 합침(삼각형마다 조각 번호 `part`), 텍스처, 노드 · 스킨 · 애니메이션이 있는지. 메시 하나인 파일은 전과 같은 결과.
@@ -86,7 +87,7 @@ python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=pu
   - 규칙: 스텝은 늘 진자 법칙을 지킴(`pendulumHeld`). 무게 중심은 적지 않고 적은 압력점의 진자 길(`carry`)이어야 하고(0.1 mm 안), 압력점은 매 프레임 디딘 발바닥(`sole`: pixel-boxer의 27 × 10 cm × 인물 비율, 뒤꿈치를 6°보다 들면 볼과 발가락만) 안이어야 하고, 처음과 끝 프레임에 정지(속도 0.5 cm/s 아래, 압력점 위 1 mm 안). `author.mjs`는 어긴 동작을 굽지 않고, 풀린 몸의 무게 중심도 진자 길에서 1 mm 안인지 봄
   - `oneTwoHook` 1-2-3, 주먹마다 스텝. 잽: 앞발이 잽 밑에서 앞으로 나가 잽이 닿은 2프레임 뒤에 디딤(떨어지며 침). 스트레이트: 뒷발이 밀고 앞발이 미끄러지듯 나가 2프레임 뒤에 디딤. 훅: 앞발이 왼쪽으로 나가 디딘 뒤 그 발 볼을 축으로 돌며 침. 훅의 길은 그 틀(`frame`: 위팔이 어깨 높이에서 견갑면으로, 팔꿈치 직각, 아래팔이 앞 · 안쪽으로)을 꺾는 점으로 삼아 팔이 몸통에 실려 가고, 몸통의 회전이 주먹을 돌려 줌(세상에 고정된 꺾는 점은 가슴이 먼저 돌 때 팔꿈치를 어깨 뒤로 빼 범위를 넘었음). 장전은 허리로: 주먹이 가드를 떠날 때 가슴을 골반보다 더 돌려 두고(골반은 먼저 풀리며 이끎) 닿기 1프레임 전까지 돌려줌. 더 돌리는 양(`wind`)은 허리 꼬임이 `waist`에 닿도록 풂. 셋 다 뒷발이 따라옴. 발 사이 무게 옮김마다 3프레임. 압력: 한 발이 뜨면 디딘 발 밑, 훅에서 앞발 쪽 0.75. 스텝 길이는 7 · 5 · 8 cm(× 인물 비율)로 적고, 셋을 함께 풂: 상대까지의 거리(잽이 팔 0.95에서 닿음), 스트레이트에서 가슴이 도는 각(0.92에서 닿음), 훅 스텝의 방향(훅이 팔꿈치 92°쯤에서 닿음; 90°가 바로 옆, 그 이상은 조금 뒤로). 주먹이 닿는 자리는 같은 체격 상대의 턱 높이 머리 겉(머리 + 글러브 반지름의 0.8): 스트레이트는 앞면, 훅은 왼쪽 뺨
 - `tools/motion/author.mjs` 문법으로 쓴 동작을 구운 클립 형식으로 씀(`written: true`, `steps`, `target`, `blows`, `said`, 프레임마다 `down` · `press` · `com` · `over` · `glove`)
-- `tools/motion/clip_qc.py` 구운 클립을 메시에 입혀(카드가 있는 인물은 `model.py`의 변형 뼈 · 주먹 그대로) 프레임마다 봄: 디딘 발의 신발 바닥 높이와 미끄러진 거리, 무게 중심이 디딘 발바닥의 볼록 껍질 안쪽으로 몇 cm인지(pixel-boxer의 규칙: 밖에 0.3 s 넘게 머물면 넘어짐), 속도가 실어 가는 자리, 무게 중심의 속도 · 가속(g), 글러브가 머리 · 서로에게 들어간 깊이. 원본 클립도 같은 잣대로 잼
+- `tools/motion/clip_qc.py` 구운 클립을 메시에 입혀(카드가 있는 인물은 `model.py`의 변형 뼈 · 주먹 그대로) 프레임마다 봄: 디딘 발의 신발 바닥 높이와 미끄러진 거리, 무게 중심이 디딘 발바닥의 볼록 껍질 안쪽으로 몇 cm인지(pixel-boxer의 규칙: 밖에 0.3 s 넘게 머물면 넘어짐), 속도가 실어 가는 자리, 무게 중심의 속도 · 가속(g), 글러브가 머리 · 서로에게 들어간 깊이. 원본 클립도 같은 잣대로 잼. 규칙을 어기면 종료 코드 1(요약의 `broken`): 넘어지면 언제나, 문법으로 쓴 클립은 디딘 발이 바닥에서 2 cm 넘게 뜨거나, 1 g 넘게 밀리거나, 바닥이 발바닥 밖에서 밀어야 할 때도. 옮긴 클립의 1 g 넘는 가속은 기록만
 - meta의 `shape`(`rig.py` shape): 쉬는 자세에서 신발마다 가장 낮은 점의 높이(`sole`), 머리 · 글러브에 맞춘 구(`balls`). 리타깃이 발을 바닥에 놓고 글러브를 머리에서 떼는 데 씀
 - `tools/mesh/runtime_qc.py` 런타임 QC: 같은 파일을 브라우저(`bench/mesh.html` · `mesh.ts`, `bench/mesh.mjs`가 그림, 안티에일리어싱 없음)와 `splats.py` render로 같은 정사영 카메라 · 자세(석상 · 머리 · rest · 가드 · 스트레이트 · 허리 비틀기 · 발끝 서기)에서 그려 픽셀 대조(윤곽 IoU, 같은 색 비율, 2단계 안, PSNR), 무게 중심은 `rig.py`의 모든 자세에서 meta로 Python이 더한 값과 대조.
 - 원화: `tools/art/`(무손실 WebP). 인물마다 콘셉트 시트(정면을 뽑는 그림)와 턴어라운드 시트(옆 · 뒤). 아웃복서의 등은 콘셉트 시트의 뒷모습(팔이 몸에서 떨어져 있음)에서 얻습니다. `outboxer_sheet2.webp`는 2026-12-15에 다시 받은 아웃복서 시트로, `outboxer.webp`와 픽셀까지 같은 그림입니다(빌더는 쓰지 않음).
@@ -107,11 +108,12 @@ node tools/catalog/build.mjs <out>   # catalog/items.json의 출처를 <out>/dat
 ```sh
 node tools/catalog/film.mjs <out> [id,id]   # catalog/open/open.json의 films를 게임 런타임(정사영)으로 찍어 <out>/films/<id>.mp4 · .jpg · .json. id를 나눠 여러 개를 나란히 돌릴 수 있음
 node tools/catalog/open.mjs <out>           # <out>/index.html · data.json. 빠진 영상이 있으면 멈춤
+node tools/catalog/open_check.mjs           # 페이지의 저장 · 복원 · 제출을 흉내 낸 저장소로 시험(저장 실패, 느린 저장소, 닫힌 질문, 옛 답). 틀리면 종료 코드 1
 ```
 
 - `catalog/open/open.json` 묶음 · 질문(`why` · `facts` · `options`, 셋째 값이 true면 권장 · `multi` · `when`) · 영상의 정의. 영상의 splat과 클립은 커밋에 고정(`git:<커밋>`), git에 없던 클립은 `catalog/clips/open/`.
-- `catalog/film.html` · `film.ts` 찍는 무대. 한 영상의 칸은 모두 같은 가로 길이(m)와 같은 프레임이고, 파일 하나에 옆으로 붙여 담아 페이지에서 서로 어긋나지 않음. 영상은 git에 넣지 않음.
+- `catalog/film.html` · `film.ts` 찍는 무대. 한 영상의 칸은 모두 같은 가로 길이(m)와 같은 프레임이고, 파일 하나에 옆으로 붙여 담아 페이지에서 서로 어긋나지 않음. 영상은 git에 넣지 않음. `made`가 적힌 영상(런타임이 그릴 수 없는 시험)은 `film.mjs`가 건너뛰고, 적힌 명령으로 만듦.
 - `catalog/look.ts` 회색 · 살 늘어남 보기와 무게 중심 표시(`main.ts`와 `film.ts`가 같이 씀).
-- `catalog/open/index.html` 페이지. 답은 고를 때마다 `answers/<질문 id>`에, 제출하면 `submissions/s<시각>`에 한 벌로 남고 세션에 댓글로 알림.
+- `catalog/open/index.html` 페이지. 답은 고를 때마다 `answers/<질문 id>`에(저장하지 못한 답은 브라우저에 남았다가 다시 열 때 저장됨), 제출하면 `submissions/s<시각>`에 한 벌로 남고 세션에 댓글로 알림.
 
 인계 문서: `docs/handoff.md`.

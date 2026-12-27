@@ -24,7 +24,12 @@ down and planted as it says itself (`down` in every frame: a foot that pivots tu
 that steps is off the floor and carries nothing), and nothing holds its clock. For it one more measure:
   pushed   where the floor must push him for his centre to move as it does (centre - acceleration * height / g: the
            pendulum's law, src/motion.ts `carry`): inside the soles that are down, the floor can do it; outside, he
-           would tip. And how far that point is from where the clip says the floor pushes (`press`)"""
+           would tip. And how far that point is from where the clip says the floor pushes (`press`)
+The rules, and the exit code 1 when one is broken (`broken` in the summary):
+  any clip       he does not topple (outside the feet for at most TOPPLE frames, 0.3 s)
+  a written one  also: a foot that is down has its sole on the floor (within TOL), the centre is never pushed harder than
+                 1 g, and the floor always pushes from inside the soles that are down
+A clip taken over from pixel-boxer keeps that game's speeds, over 1 g; that is written down, not judged."""
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'mesh'))
 import numpy as np, cv2
@@ -182,6 +187,17 @@ def summary(rows, src, clip, dt):
     S['held_frames'] = int(sum(r['held'] for r in src))
     return S
 
+def broken(S, written):
+    """The rules (above) the clip breaks, in words."""
+    out = [f'topples: outside the feet for {S["margin"]["longest_outside"]} frames together (at most {TOPPLE})'] if S['topples'] else []
+    if not written: return out
+    for s in 'LR':
+        low = S['foot' + s]['lowest_cm']
+        if low and (low[0] < -100 * TOL or low[1] > 100 * TOL): out.append(f'foot {s} is down with its sole {low[0]} to {low[1]} cm from the floor (at most {100 * TOL:.0f})')
+    if S['push_over_1g_frames']: out.append(f'pushed at {S["push_g"]} g, over 1 g in {S["push_over_1g_frames"]} frames')
+    if S['pushed']['outside_frames']: out.append(f'the floor would have to push from outside the soles in {S["pushed"]["outside_frames"]} frames (by {-S["pushed"]["least_cm"]} cm at frame {S["pushed"]["at"]})')
+    return out
+
 def picture(M, FR, rows, src, ticks, events):
     """Frames of the clip: from the front and from the side (the centre of mass, and the floor under it), and the floor
     from above (front down): the soles that are down and their hull, the centre (red), where its speed carries it
@@ -216,7 +232,7 @@ if __name__ == '__main__':
         sc = dict(events=clip['events']); dn = [f.get('down', [True, True]) for f in clip['frames']]
         src = [dict(down=dict(L=bool(d[0]), R=bool(d[1])), planted=dict(L=bool(d[0]), R=bool(d[1])), held=False) for d in dn]
     else: sc = json.load(open(src_at)); src = source(sc)
-    FR, rows, BL = measure(M, clip, src); S = summary(rows, src, clip, dt); S['balls_m'] = BL
+    FR, rows, BL = measure(M, clip, src); S = summary(rows, src, clip, dt); S['balls_m'] = BL; S['broken'] = broken(S, src_at == '-')
     print(f'{name} {clip["id"]} ({tag}): {len(rows)} frames, scale {clip["scale"]}, balance {clip.get("balance", "written")}')
     for k, v in S.items(): print('  ', k, v)
     num = lambda x: None if x is None else round(float(x), 4)
@@ -230,3 +246,4 @@ if __name__ == '__main__':
     # (the frames to look at: the guard, the worst of the weight, and each blow as it lands)
     ticks = sorted({0, S['margin']['at']} | {e['tick'] for e in sc['events'] if e['type'] in ('hit', 'block', 'graze', 'whiff', 'parry', 'lands')} | {len(rows) * 5 // 8})
     cv2.imwrite(os.path.join(out, f'clip_{name}_{tag}.jpg'), picture(M, FR, rows, src, ticks, sc['events']), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    print(f'{name} {clip["id"]}: ' + ('NOT held: ' + '; '.join(S['broken']) if S['broken'] else 'the rules held')); sys.exit(1 if S['broken'] else 0)

@@ -222,7 +222,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
       el.querySelector('[data-save]')!.addEventListener('click', () => save(key, {}));
       for (const b of el.querySelectorAll<HTMLButtonElement>('.verdict button')) b.addEventListener('click', () => {
         const cur = verdicts.get(key)?.verdict;
-        save(key, { verdict: cur === b.dataset.v ? null : b.dataset.v! });
+        save(key, { verdict: cur === b.dataset.v && kept.get(key) !== 'failed' ? null : b.dataset.v! });     // (pressed again after a refused write: written again, not taken back)
       });
     }
     renderVerdicts();
@@ -382,13 +382,15 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   let db: DB | null = null, canWrite = false;
   const verdicts = new Map<string, Verdict>();
   const writing = new Map<string, Promise<void>>();
+  const kept = new Map<string, 'saving' | 'failed'>();      // (a verdict on the page that the store does not have)
   function dbSay(s: string) { $('dbstate').textContent = s; }
   function renderVerdicts() {
     for (const el of document.querySelectorAll<HTMLElement>('.vcard')) {
       const d = verdicts.get(el.dataset.key!);
       for (const b of el.querySelectorAll<HTMLButtonElement>('.verdict button')) { b.setAttribute('aria-pressed', String(d?.verdict === b.dataset.v)); b.disabled = !canWrite; }
       el.querySelector<HTMLButtonElement>('[data-save]')!.disabled = !canWrite;
-      el.querySelector('.saved')!.textContent = d ? `저장됨 ${d.at} · ${d.scene.fighter} · 프레임 ${d.scene.frame} · ${VIEWS[d.scene.view]?.label ?? d.scene.view} · ${MODES.find(([k]) => k === d.scene.mode)?.[1] ?? d.scene.mode}` : '';
+      const k = kept.get(el.dataset.key!);
+      el.querySelector('.saved')!.textContent = k === 'saving' ? '저장 중…' : k === 'failed' ? '저장하지 못했습니다. 저장을 다시 눌러 주세요.' : d ? `저장됨 ${d.at} · ${d.scene.fighter} · 프레임 ${d.scene.frame} · ${VIEWS[d.scene.view]?.label ?? d.scene.view} · ${MODES.find(([k]) => k === d.scene.mode)?.[1] ?? d.scene.mode}` : '';
     }
     renderItems();
   }
@@ -401,10 +403,14 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
       item: itId, variant: vId, verdict: 'verdict' in change ? change.verdict ?? null : prev?.verdict ?? null, memo: (inp?.value ?? prev?.memo ?? '').trim().slice(0, 400),
       scene: { fighter: st.fighter, frame: Math.floor(st.frame), view: st.view, mode: st.mode }, at: stamp(),
     };
-    if (prev && prev.verdict === body.verdict && prev.memo === body.memo) return;
+    if (prev && prev.verdict === body.verdict && prev.memo === body.memo && !kept.has(key)) return;
     const run = (writing.get(key) ?? Promise.resolve()).then(async () => {
-      try { await db!.doc(`verdicts/${key}`).set(body as unknown as Record<string, unknown>); delete st.drafts[key]; }
-      catch (e) {
+      const last = () => verdicts.get(key) === body;         // (not pressed again meanwhile)
+      try {
+        await db!.doc(`verdicts/${key}`).set(body as unknown as Record<string, unknown>);
+        if (last()) { kept.delete(key); delete st.drafts[key]; dbSay('판정은 이 페이지의 저장소에 남고, 다음 작업을 시작할 때 읽습니다.'); renderVerdicts(); }
+      } catch (e) {
+        if (last()) kept.set(key, 'failed');
         const code = (e as { code?: string }).code;
         if (code === 'invalid_argument') { canWrite = false; dbSay('이 화면에서는 판정을 저장할 수 없습니다(쓰기 권한 없음).'); }
         else dbSay('저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
@@ -412,7 +418,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
       }
     });
     writing.set(key, run);
-    verdicts.set(key, body); renderVerdicts();
+    kept.set(key, 'saving'); verdicts.set(key, body); renderVerdicts();
   }
   async function connect() {
     const c = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
@@ -423,11 +429,11 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     if (!db) { clearTimeout(slow); dbSay('이 화면에서는 판정 저장소를 쓸 수 없습니다. 버튼은 꺼져 있습니다.'); renderVerdicts(); return; }
     canWrite = true;
     db.collection('verdicts').onSnapshot((s) => {
-      verdicts.clear();
-      for (const d of s.docs) if (d.exists) verdicts.set(d.id, d.data() as unknown as Verdict);
+      for (const k of [...verdicts.keys()]) if (!kept.has(k)) verdicts.delete(k);
+      for (const d of s.docs) if (d.exists && !kept.has(d.id)) verdicts.set(d.id, d.data() as unknown as Verdict);
       if (!s.metadata.fromCache) { clearTimeout(slow); dbSay('판정은 이 페이지의 저장소에 남고, 다음 작업을 시작할 때 읽습니다.'); }
       renderVerdicts();
-    }, (e) => { clearTimeout(slow); dbSay(`판정 저장소 연결이 끊겼습니다(${e.code}). 새로 열어 주세요.`); });
+    }, (e) => { clearTimeout(slow); canWrite = false; renderVerdicts(); dbSay(`판정 저장소 연결이 끊겼습니다(${e.code}). 새로 열어 주세요.`); });
   }
 
   // ── input ──────────────────────────────────────────────────────────────────────────────────────────────────────────

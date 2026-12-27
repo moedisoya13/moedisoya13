@@ -66,23 +66,24 @@
 
 | 인물 | 키 | kg | splat | 몸 / 머리 IoU | 구멍(문턱 0.01 %) | 살 가장 나쁜 늘어남 / 눌림 | 훅 스텝 방향 |
 |---|---|---|---|---|---|---|---|
-| infighter | 1.80 | 107.3 | 61,270 | .988~.991 / .974~.979 | 0.0046 % | 2.21 / 3.90 % | 69° |
-| outboxer | 1.98 | 64.5 | 58,459 | .981~.985 / .955~.974 | 0.0028 % | 1.74 / 3.93 % | 119° |
-| boss | 1.98 (임시) | 108.3 | 58,384 | .986~.990 / .951~.970 | 0.0063 % | 3.48 / 5.47 % | 72° |
-| swarmer | 1.98 | 82.4 | 60,510 | ≥ .985 / ≥ .979 | 0.0036 % | 1.83 / 3.36 % | 96° |
-| slugger | 1.80 | 111.5 | 56,343 | ≥ .985 / ≥ .979 | 0.0033 % | 3.16 / 4.82 % | 52° |
+| infighter | 1.80 | 107.3 | 61,270 | .988~.991 / .974~.979 | **0.0122 %** | 2.21 / 3.90 % | 69° |
+| outboxer | 1.98 | 64.5 | 58,459 | .981~.985 / .955~.974 | **0.0104 %** | 1.74 / 3.93 % | 119° |
+| boss | 1.98 (임시) | 108.3 | 58,384 | .986~.990 / .951~.970 | **0.0587 %** | 3.48 / 5.47 % | 72° |
+| swarmer | 1.98 | 82.4 | 60,510 | ≥ .985 / ≥ .979 | **0.0143 %** | 1.83 / 3.36 % | 96° |
+| slugger | 1.80 | 111.5 | 56,343 | ≥ .985 / ≥ .979 | **0.0171 %** | 3.16 / 4.82 % | 52° |
 
+- 구멍: 2026-12-27에 잣대를 고침(뒤에 몸이 비치는 3 mm 넘는 틈도 셈). 문턱 0.01 %는 그대로이고, **다섯 모두 넘는다**. 옛 잣대로는 0.0028~0.0063 %였다. 까닭은 splat이 뼈를 네 개만 담는 것: 여덟 개로 시험하면(`tools/mesh/bones_try.py`) 0.0034~0.0089 %로 모두 문턱 안. 배포본은 아직 네 개이고, 고칠지는 질문 `tears`.
 - 동작은 1-2-3 하나. 문법으로 쓴 것 `public/clips/1-2-3_new_<이름>.json`(다섯, 허리 45°), pixel-boxer에서 옮긴 것 `1-2-3_<이름>.json`(infighter · outboxer, 최대 5.9 / 7.4 g).
-- 물리(문법 클립): 넘어짐 없음, 압력점은 늘 발바닥 안, 가속 ≤ 0.36 g. 훅 스텝 뒤 6프레임 동안 무게 중심이 디딘 발 밖 25~33 cm(0.3초 규칙 안).
+- 물리(문법 클립): 넘어짐 없음, 압력점은 늘 발바닥 안, 가속 ≤ 0.36 g. 발을 뗄 때마다(주먹마다 두 번, 한 번에 길어야 6프레임, 합 29프레임) 무게 중심이 디딘 발 밖으로 나가고 최대 25~34 cm(swarmer는 잽 뒤 프레임 40, 나머지는 훅이 닿기 7프레임 전인 69; 0.3초 규칙 안).
 - 런타임과 Python: 다섯 인물 IoU ≥ 0.9994, 무게 중심 차 0.0 mm.
 
 ## 5. 미결
 
-질문 27개가 미결 카탈로그에 있고, 원본은 `paqgs-boxer/catalog/open/open.json`이다(질문 · 이유 · 수치 · 선택지 · 권장 · 비교 영상의 정의). 답은 그 아티팩트의 저장소에 있다(§7의 3).
+질문 31개가 미결 카탈로그에 있고, 원본은 `paqgs-boxer/catalog/open/open.json`이다(질문 · 이유 · 수치 · 선택지 · 권장 · 비교 영상의 정의). 답은 그 아티팩트의 저장소에 있다(§7의 3).
 
-- 인물 모델: `infighter-glb` `outboxer-glb` `boss-model` `boss-height` `weight` `gloves` `head-rim`
-- 살과 어깨: `waist` `shoulder` `stretch` `skin-next`
-- 동작과 물리: `grammar` `boss-guard` `hook-step` `balance` `next-action` `opponent` `judge` `grade`
+- 인물 모델: `infighter-glb` `outboxer-glb` `boss-model` `boss-height` `weight` `gloves` `head-rim` `head-size`
+- 살과 어깨: `waist` `shoulder` `stretch` `tears` `skin-next` `skin-baseline`
+- 동작과 물리: `grammar` `boss-guard` `hook-step` `balance` `step-length` `next-action` `opponent` `judge` `grade`
 - 칠과 빛: `flatten` `shadow` `tags`
 - 다음 순서와 자료: `order` `rigged-fbx` `motion-source` `ring` `cleanup`
 
@@ -107,11 +108,13 @@ python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 �
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
-python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 약 12분, 인물끼리 병렬로)
+python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 1~3분, 스스로 네 갈래로 나눠 돎)
+python3 -I tools/mesh/bones_try.py <이름> <clip.json> <out> 8    # 시험: splat이 뼈를 8개 담으면 구멍이 얼마인지
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>
 node tools/catalog/build.mjs <out>                         # 변형 비교 카탈로그
 node tools/catalog/film.mjs <out> [id,id]                  # 너비를 맞춘 비교 영상 (한 장 약 0.3초; id를 나눠 세 개쯤 병렬로)
-node tools/catalog/open.mjs <out>                          # 미결 카탈로그 (영상이 있어야 함)
+node tools/catalog/open.mjs <out>                          # 미결 카탈로그 (영상이 있어야 함; tears 영상 둘은 bones_try.py로)
+node tools/catalog/open_check.mjs                          # 미결 카탈로그 페이지의 저장 · 제출 시험
 ```
 
 새 인물을 넣는 순서: GLB를 `tools/art/`에 → 카드 작성 → `model.py` 시트를 눈으로 확인 → `splats.py` → `author.mjs` → QC 네 가지 → 카탈로그 항목.
@@ -122,12 +125,13 @@ node tools/catalog/open.mjs <out>                          # 미결 카탈로그
 
 1. 이 문서와 `pixel-boxer/docs/pending.md`의 마지막 두 절을 읽는다. `git fetch origin claude/sleepy-keller-dbzjs7` 뒤 그 브랜치에서 일한다.
 2. **버전 동기화**: HEAD, `npm run typecheck`, §2의 아티팩트 판이 맞는지 확인하고, 다르면 무엇이 다른지 먼저 말한다.
-3. **답 읽기**: 미결 카탈로그의 저장소에서 `submissions`(문서 id `s<시각>`, 제출할 때마다 하나: `{at, build, answers: {<질문>: {choice: [선택지 id], memo}}, open: [답 없는 질문]}`)와 `answers`(문서 id = 질문 id, 고를 때마다 저장: `{choice, memo, at}`)를 읽는다. 자유 메모는 id `free`. 가장 늦은 제출이 기준이고, `answers`에 더 늦은 답이 있으면 제출 전의 답이라고 밝히고 사용자에게 확인한다. 변형 비교 카탈로그의 `verdicts`와 댓글도 본다. 미결 카탈로그를 `mcp__claude-artifacts__watch`로 등록한다: 하지 않으면 "제출"은 카탈로그를 만든 이전 세션만 깨운다(답은 어느 쪽이든 저장소에 남음). 읽은 답은 `pending.md`에 적고 커밋한다.
+3. **답 읽기**: 미결 카탈로그의 저장소에서 `submissions`(문서 id `s<시각>`, 제출할 때마다 하나: `{at, build, answers: {<질문>: {choice: [선택지 id], memo}}, open: [답 없는 질문], closed: [앞의 답 때문에 닫힌 질문]}`)와 `answers`(문서 id = 질문 id, 고를 때마다 저장: `{choice, memo, at}`)를 읽는다. 자유 메모는 id `free`. 가장 늦은 제출이 기준이고, `answers`에 더 늦은 답이 있으면 제출 전의 답이라고 밝히고 사용자에게 확인한다. 변형 비교 카탈로그의 `verdicts`와 댓글도 본다. 미결 카탈로그를 `mcp__claude-artifacts__watch`로 등록한다: 하지 않으면 "제출"은 카탈로그를 만든 이전 세션만 깨운다(답은 어느 쪽이든 저장소에 남음). 읽은 답은 `pending.md`에 적고 커밋한다.
 4. **브리핑**: 답이 있는 것은 정해진 것으로, 없는 것은 미결로 나누어 한국어로 짧게.
 5. **가벼운 자체 점검 1회**: 에이전트 하나, 높은 effort. 사용자의 개시 프롬프트가 곧 승인이다. 고치지 않고 찾기만 한다. 볼 것:
    - 버그: `src/`(`splat.ts` `rig.ts` `motion.ts` `retarget.ts`), `tools/motion/`, `tools/mesh/`(`glb.py` `model.py` `splats.py`와 QC), 카탈로그 도구
    - 진행: 여섯 단계 계획과 실제 상태가 맞는지, 문서의 수치가 산출물과 맞는지, 빠진 미결이 있는지
    - 찾은 것마다 파일:줄, 재현 방법, 심각도. 오래 걸리는 QC(`holes_qc`)는 다시 돌리지 않고 의심되는 곳만 좁게 잰다.
+   - **2026-12-27에 끝남.** 재현된 10건은 모두 고침(`pending.md`의 "점검에서 나온 것을 고친 결과").
    - 메인 세션은 재현된 것만 받아 `pending.md`에 적고 보고한다.
 6. 사용자의 답(`order`)에 따라 다음 단계를 제안하고, 승인을 받아 시작한다.
 

@@ -30,12 +30,12 @@ nav a b{font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;marg
 h2{font-size:clamp(26px,3.6vw,36px);line-height:1.15;margin:56px 0 0;padding-bottom:12px;border-bottom:3px solid var(--ink)}
 .q{display:grid;gap:20px 36px;padding:30px 0 34px;border-bottom:1px solid var(--line)}
 @media(min-width:900px){.q{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.q.plain{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.q.off{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:899px){.q{gap:8px}.q:not(.plain)>.ask{display:contents}.film{order:1;margin:6px 0}.ask fieldset,.ask .memo,.ask .state{order:2;margin-top:0}}
+@media(max-width:899px){.q{gap:8px}.q:not(.plain)>.ask{display:contents}.film{order:1;margin:6px 0}.ask fieldset,.ask .clear,.ask .memo,.ask .state{order:2;margin-top:0}.ask .clear{justify-self:start}}
 .q h3{font-size:clamp(19px,2.2vw,23px);line-height:1.35;margin:0 0 8px;text-wrap:balance}
 .why{margin:0 0 10px}
 .facts{margin:0 0 4px;padding:0;list-style:none;color:var(--mute);font-size:14px}
 .facts li{padding:1px 0}
-.q.off .film,.q.off fieldset,.q.off .memo,.q.off .why,.q.off .facts,.q.off .state{display:none}
+.q.off .film,.q.off fieldset,.q.off .clear,.q.off .memo,.q.off .why,.q.off .facts,.q.off .state{display:none}
 .offsay{color:var(--mute);margin:0}
 .q:not(.off) .offsay{display:none}
 fieldset{border:0;margin:14px 0 0;padding:0;display:grid;gap:8px}
@@ -64,6 +64,8 @@ textarea{display:block;width:100%;font-size:16px;line-height:1.5;padding:10px 12
 .spd{display:flex}
 .spd button{border:1px solid var(--line);background:none;min-height:44px;min-width:50px;margin-left:-1px}
 .spd button[aria-pressed=true]{background:var(--panel);font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}
+.clear{min-height:44px;padding:0 2px;border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.clear[hidden]{display:none}
 .cap{font-size:13px;color:var(--mute);margin:6px 0 0;font-variant-numeric:tabular-nums}
 video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 .end{padding-top:8px;padding-bottom:40px}
@@ -114,11 +116,12 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let D = null;                                              // data.json: groups, questions, films
-const ans = new Map();                                     // question id -> { choice: [option ids], memo }
-const get = (id) => ans.get(id) ?? { choice: [], memo: '' };
+const ans = new Map();                                     // question id -> { choice: [option ids], memo, t: when changed (ms), saved: the store has it }
+const get = (id) => ans.get(id) ?? { choice: [], memo: '', t: 0, saved: false };
 const LS = 'paqgs-open-answers';
 
 // ── films: one file holds every pane side by side, so they never drift; each pane is drawn from its part of the picture
+const scale = (ps) => (ps.every((p) => p.wide === ps[0].wide) ? `칸마다 가로 ${ps[0].wide.toFixed(2)} m로 같은 축척` : `가로: ${ps.map((p) => `${p.label} ${p.wide.toFixed(2)} m`).join(', ')} (축척이 다름)`);
 const seen = new IntersectionObserver((es) => es.forEach((e) => e.target.film?.near(e.isIntersecting)), { rootMargin: '250px 0px' });
 const wide = new ResizeObserver((es) => es.forEach((e) => e.target.film?.fit()));
 function player(host, list, bare) {
@@ -133,7 +136,7 @@ function player(host, list, bare) {
   host.append(v); if (list.length > 1) host.append(tabs); host.append(panes); if (!bare) host.append(ctl, cap);
   const paint = (src) => { [...panes.children].forEach((p, k) => p.firstChild.getContext('2d').drawImage(src, k * F.w, 0, F.w, F.h, 0, 0, F.w, F.h)); };
   const frame = () => Math.min(F.n - 1, Math.floor(v.currentTime * 30 + 0.01));
-  const tell = () => { if (!scrubbing) sc.value = frame(); cap.textContent = (F.still ? '가드에서 한 바퀴' : `동작 프레임 ${F.first + frame()}`) + ` · 칸마다 가로 ${F.panes[0].wide.toFixed(2)} m로 같은 축척`; };
+  const tell = () => { if (!scrubbing) sc.value = frame(); cap.textContent = (F.still ? '가드에서 한 바퀴' : `동작 프레임 ${F.first + frame()}`) + ` · ${scale(F.panes)}`; };
   const step = () => { if (loaded === F.id && v.readyState >= 2) { paint(v); tell(); } };
   const tick = () => { step(); if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(tick); else if (!v.paused) requestAnimationFrame(tick); };
   const label = () => { pp.textContent = v.paused ? '재생' : '멈춤'; };
@@ -181,9 +184,10 @@ function draw() {
         i.onchange = () => { const c = [...fs.querySelectorAll('input:checked')].map((x) => x.value); put(q.id, { choice: c }); };
         l.append(i, el('span', '', text)); if (star) l.append(el('i', '', '권장')); fs.append(l);
       }
+      const c = el('button', 'clear', '고른 것 지우기'); c.type = 'button'; c.id = `c-${q.id}`; c.onclick = () => { put(q.id, { choice: [] }); fs.querySelector('input').focus(); };
       const m = el('textarea', 'memo'); m.id = `m-${q.id}`; m.rows = 1; m.maxLength = 1000; m.placeholder = '메모 (선택)'; m.setAttribute('aria-label', `${q.title} 메모`); memo(m, q.id);
       const s = el('div', 'state'); s.id = `s-${q.id}`; s.setAttribute('aria-live', 'polite');
-      if (q.films) { T.className = 'film'; P.append(...head, fs, m, s); } else { T.append(...head); P.append(fs, m, s); }
+      if (q.films) { T.className = 'film'; P.append(...head, fs, c, m, s); } else { T.append(...head); P.append(fs, c, m, s); }
       A.append(T, P); $('main').append(A);
       if (q.films) player(T, q.films);
     }
@@ -192,7 +196,7 @@ function draw() {
 }
 const timers = new Map();
 function memo(t, id) {
-  t.oninput = () => { const a = get(id); ans.set(id, { ...a, memo: t.value }); keep(); clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => put(id, {}), 900)); };
+  t.oninput = () => { ans.set(id, { ...get(id), memo: t.value, t: Date.now(), saved: false }); keep(); clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => put(id, {}), 900)); };
   t.onblur = () => { if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); put(id, {}); } };
 }
 /** what is on screen follows the answers (a field being typed in is left alone) */
@@ -200,50 +204,84 @@ function paintAnswers() {
   for (const q of D.questions) {
     const a = get(q.id), box = $(`q-${q.id}`); box.classList.toggle('off', hidden(q));
     for (const i of box.querySelectorAll('fieldset input')) i.checked = a.choice.includes(i.value);
+    $(`c-${q.id}`).hidden = !a.choice.length;
     const m = $(`m-${q.id}`); if (m !== document.activeElement && m.value !== a.memo) m.value = a.memo;
   }
   const m = $('m-free'); if (m !== document.activeElement && m.value !== get('free').memo) m.value = get('free').memo;
   const L = live(), n = L.filter(answered).length;
   $('count').textContent = `답 ${n} / ${L.length}`; $('prog').style.width = `${(100 * n) / L.length}%`;
   for (const g of D.groups) { const k = L.filter((q) => q.group === g.id); $(`n-${g.id}`).textContent = `${k.filter(answered).length}/${k.length}`; }
-  $('next').disabled = n === L.length; $('fill').disabled = n === L.length;
+  $('next').disabled = n === L.length; $('fill').disabled = n === L.length && !filled.length;
+  $('fill').textContent = filled.length ? `권장으로 채운 ${filled.length}개 되돌리기` : '답 없는 항목을 권장으로 채우기';
   $('send').disabled = busy || (n === 0 && !get('free').memo && ![...ans.values()].some((a) => a.memo));
 }
 
-// ── keeping: every answer is a document of the page's store (answers/<question>); without the store, this browser only
-let db = null, busy = false, fresh = false;
-const lines = new Map(), waiting = new Map();
+// ── keeping: every answer is a document of the page's store (answers/<question>) and a copy in this browser. One the
+//    store has not taken yet (no store, a lost connection, a refused write, a note typed just before leaving) stays marked
+//    in this browser, and goes to the store the next time the page reaches it.
+let db = null, busy = false, fresh = false, filled = [];
+let reached; const answeredOnce = new Promise((r) => { reached = r; });   // the store has told its answers, or there is none
+const lines = new Map();
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const tell = (id, s) => { const e = $(`s-${id}`); if (e) e.textContent = s; };
 function keep() { try { localStorage.setItem(LS, JSON.stringify([...ans])); } catch { /* this browser keeps nothing */ } }
+/** answers kept elsewhere (this browser, the page before its update) taken in, before the store has answered; from an
+    older page they carry no time, and give way to whatever the store has */
+function take(list) {
+  for (const [id, a] of list ?? []) {
+    const b = { choice: [...(a?.choice ?? [])], memo: a?.memo ?? '', t: a?.t ?? 0, saved: a?.saved ?? false };
+    if (!(b.choice.length || b.memo || b.t) || (ans.has(id) && get(id).t >= b.t)) continue;
+    ans.set(id, b); if (!b.saved) tell(id, '아직 이 브라우저에만 있습니다');
+  }
+}
 function put(id, change) {
-  const a = { ...get(id), ...change }; ans.set(id, a); keep(); paintAnswers();
-  const s = $(`s-${id}`); timers.delete(id);
-  if (!db) { s.textContent = '이 브라우저에만 저장됨'; waiting.set(id, true); return Promise.resolve(false); }
-  waiting.set(id, true); s.textContent = '저장 중…';
+  if (change.choice) filled = filled.filter((x) => x !== id);
+  ans.set(id, { ...get(id), ...change, t: Date.now(), saved: false }); keep(); timers.delete(id); paintAnswers();
+  return write(id);
+}
+function write(id) {
+  if (!db || !fresh) { tell(id, '아직 이 브라우저에만 있습니다'); return Promise.resolve(false); }
+  tell(id, '저장 중…');
   const run = (lines.get(id) ?? Promise.resolve()).then(async () => {
-    const b = get(id), body = { choice: b.choice, memo: b.memo.trim(), at: stamp() };
-    try { await db.doc(`answers/${id}`).set(body); waiting.delete(id); s.textContent = `저장됨 ${body.at}`; return true; }
-    catch (e) { s.textContent = '저장하지 못했습니다. 제출할 때 다시 저장합니다.'; return false; }
+    const b = get(id), body = { choice: b.choice, memo: b.memo.trim(), at: stamp(), t: b.t };
+    if (b.saved || !db) return b.saved;
+    try { await db.doc(`answers/${id}`).set(body); }
+    catch { tell(id, '저장하지 못했습니다. 답은 이 브라우저에 있고, 제출하거나 다시 열 때 또 저장합니다.'); return false; }
+    if (get(id).t === b.t) { ans.set(id, { ...get(id), saved: true }); keep(); tell(id, `저장됨 ${body.at}`); }     // (changed meanwhile: its own write follows)
+    return true;
   });
   lines.set(id, run); return run;
 }
+const unsaved = () => [...ans].filter(([, a]) => !a.saved && (a.choice.length || a.memo.trim() || a.t)).map(([id]) => id);
 async function connect() {
   const c = window.claude, say = $('dbsay');
-  let mine = []; try { mine = JSON.parse(localStorage.getItem(LS) ?? '[]'); } catch { /* none */ }
-  if (!c?.use) { for (const [k, v] of mine) if (!ans.has(k)) ans.set(k, v); paintAnswers(); say.textContent = '저장소가 없는 화면입니다. 답은 이 브라우저에만 남으니, 글로 복사해 채팅에 붙여 주세요.'; return; }
+  const none = (s) => { say.textContent = s; reached(); };
+  if (!c?.use) return none('저장소가 없는 화면입니다. 답은 이 브라우저에만 남으니, 글로 복사해 채팅에 붙여 주세요.');
   const slow = setTimeout(() => { say.textContent = '저장소가 아직 답하지 않습니다. 먼저 고르셔도 연결되면 저장합니다.'; }, 10000);
   let d = null; try { d = await c.use('db'); } catch { /* not here */ }
-  if (!d) { clearTimeout(slow); for (const [k, v] of mine) if (!ans.has(k)) ans.set(k, v); paintAnswers(); say.textContent = '이 화면에서는 저장소를 쓸 수 없습니다. 글로 복사해 채팅에 붙여 주세요.'; return; }
+  if (!d) { clearTimeout(slow); return none('이 화면에서는 저장소를 쓸 수 없습니다. 답은 이 브라우저에만 남으니, 글로 복사해 채팅에 붙여 주세요.'); }
   db = d;
   db.collection('answers').onSnapshot((s) => {
-    if (s.metadata.fromCache && s.empty) return;
-    for (const x of s.docs) if (x.exists && !waiting.has(x.id) && !timers.has(x.id)) { const b = x.data(); ans.set(x.id, { choice: [...(b.choice ?? [])], memo: b.memo ?? '' }); const t = $(`s-${x.id}`); if (t && b.at) t.textContent = `저장됨 ${b.at}`; }
-    if (!s.metadata.fromCache) {
-      clearTimeout(slow); say.textContent = '답은 이 페이지의 저장소에 남습니다.';
-      if (!fresh) { fresh = true; for (const id of [...waiting.keys()]) put(id, {}); }           // (picked before the store answered)
+    if (s.metadata.fromCache && !fresh) return;            // (what this device remembers may be older than the store)
+    const has = new Set();
+    for (const x of s.docs) {
+      if (!x.exists) continue;
+      const b = x.data(), a = get(x.id), t = b.t ?? 1; has.add(x.id);      // (1: from the page before answers had a time)
+      if (!a.saved && a.t > t) continue;                   // (changed here since: ours is on its way)
+      if (a.saved && a.t > t) continue;                    // (an echo of an older write)
+      if (timers.has(x.id)) continue;
+      ans.set(x.id, { choice: [...(b.choice ?? [])], memo: b.memo ?? '', t, saved: true }); if (b.at) tell(x.id, `저장됨 ${b.at}`);
     }
-    paintAnswers();
-  }, (e) => { clearTimeout(slow); db = null; say.textContent = `저장소 연결이 끊겼습니다(${e.code}). 페이지를 새로 열어 주세요.`; });
+    if (!s.metadata.fromCache && !fresh) {
+      clearTimeout(slow); fresh = true;
+      for (const [id, a] of ans) if (a.saved && !has.has(id)) ans.set(id, { ...a, saved: false });      // (the store lost it, or never had it)
+      const mine = unsaved().filter((id) => !timers.has(id)), back = mine.filter((id) => get(id).choice.length || get(id).memo.trim()).length;
+      say.textContent = back ? `이 브라우저에만 있던 답 ${back}개를 되찾아 저장했습니다. 답은 이 페이지의 저장소에 남습니다.` : '답은 이 페이지의 저장소에 남습니다.';
+      Promise.all(mine.map(write)).then((r) => { if (r.includes(false)) say.textContent = '이 브라우저에만 있는 답을 저장하지 못했습니다. 제출하거나 다시 열 때 또 저장합니다.'; });
+      reached();
+    }
+    keep(); paintAnswers();
+  }, (e) => { clearTimeout(slow); db = null; fresh = false; reached(); say.textContent = `저장소 연결이 끊겼습니다(${e.code}). 고르신 답은 이 브라우저에 남아 있습니다. 페이지를 새로 열면 이어서 저장합니다.`; });
 }
 
 // ── sending
@@ -257,14 +295,18 @@ function text() {
 const cut = (s, n) => { const e = new TextEncoder(); if (e.encode(s).length <= n) return s; while (e.encode(s).length > n - 60) s = s.slice(0, -40); return s + '…\n(전체는 저장소 submissions에)'; };
 $('send').onclick = async () => {
   const say = (t) => { $('barsay').textContent = t; };
-  const btn = $('send'); busy = true; btn.disabled = true; say('저장하고 보내는 중…');
+  const btn = $('send'); busy = true; btn.disabled = true; say('저장된 답을 확인하는 중…');
   for (const id of [...timers.keys()]) { clearTimeout(timers.get(id)); put(id, {}); }
-  for (const id of [...waiting.keys()]) if (db) put(id, {});
-  await Promise.all(lines.values());
+  // (an answer the store already has must not go out as unanswered: nothing is sent before the store has told its answers)
+  await Promise.race([answeredOnce, new Promise((r) => setTimeout(r, 20000))]);
+  if (db && !fresh) { busy = false; paintAnswers(); say('저장소가 아직 답하지 않아 제출하지 않았습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+  say('저장하고 보내는 중…');
+  if (db) await Promise.all(unsaved().map(write));
   let saved = false, sent = false;
   if (db) try {
-    const o = {}; for (const [k, a] of ans) if (a.choice.length || a.memo.trim()) o[k] = { choice: a.choice, memo: a.memo.trim() };
-    await db.doc(`submissions/s${Date.now()}`).set({ at: stamp(), build: D.commit, answers: o, open: live().filter((q) => !answered(q)).map((q) => q.id) }); saved = true;
+    const o = {}, shut = []; for (const id of [...live().map((q) => q.id), 'free']) { const a = get(id); if (a.choice.length || a.memo.trim()) o[id] = { choice: a.choice, memo: a.memo.trim() }; }
+    for (const q of D.questions) if (hidden(q) && (answered(q) || get(q.id).memo.trim())) shut.push(q.id);          // (answered, then closed by another answer: named, not sent as answers)
+    await db.doc(`submissions/s${Date.now()}`).set({ at: stamp(), build: D.commit, answers: o, open: live().filter((q) => !answered(q)).map((q) => q.id), closed: shut }); saved = true;
   } catch { /* told below */ }
   if (saved) try {
     const c = await window.claude.use('comments');
@@ -274,7 +316,11 @@ $('send').onclick = async () => {
   say(sent ? `제출했습니다 (${stamp()}). 세션에 알렸습니다.` : saved ? `제출했습니다 (${stamp()}). 새 세션이 시작할 때 읽습니다.` : '제출하지 못했습니다. 아래에서 글로 복사해 채팅에 붙여 주세요.');
 };
 $('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = '복사했습니다'; } catch { b.textContent = '복사하지 못했습니다'; } setTimeout(() => { b.textContent = '내 답을 글로 복사'; }, 2500); };
-$('fill').onclick = () => { for (const q of live()) if (!answered(q)) { const c = q.options.filter((o) => o[2]).map((o) => o[0]); if (c.length) put(q.id, { choice: c }); } };
+$('fill').onclick = () => {
+  if (filled.length) { for (const id of [...filled]) put(id, { choice: [] }); filled = []; paintAnswers(); return; }
+  const did = []; for (const q of live()) if (!answered(q)) { const c = q.options.filter((o) => o[2]).map((o) => o[0]); if (c.length) { put(q.id, { choice: c }); did.push(q.id); } }
+  filled = did; paintAnswers();
+};
 $('next').onclick = () => { const L = live().filter((q) => !answered(q)); const y = 80, q = L.find((q) => $(`q-${q.id}`).getBoundingClientRect().top > y) ?? L[0]; $(`q-${q.id}`).scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
 
 // ── start (what was typed comes back after an update of the page)
@@ -284,8 +330,8 @@ async function start(old) {
   try { const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status); D = await r.json(); } catch { $('built').textContent = '자료를 불러오지 못했습니다. 페이지를 새로 열어 주세요.'; return; }
   $('built').textContent = `질문 ${D.questions.length}개, 비교 영상 ${Object.keys(D.films).length}개. ${D.built} 만듦, 저장소 ${D.commit}.`;
   player($('hero'), [['lineup', '다섯 인물']], true);
-  draw(); for (const [k, v] of old?.ans ?? []) ans.set(k, v);
-  paintAnswers(); if (old?.y) scrollTo(0, old.y); else if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
+  draw(); let mine = []; try { mine = JSON.parse(localStorage.getItem(LS) ?? '[]'); } catch { /* none */ }
+  take(mine); take(old?.ans); paintAnswers(); if (old?.y) scrollTo(0, old.y); else if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
   connect();
 }
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

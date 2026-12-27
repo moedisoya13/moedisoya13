@@ -11,7 +11,8 @@
              range: [a, b], size: [w, h] }; a pane's own wide / yaw / pitch / at ... go before the film's.
      clip: 'git:<commit>:<path>' or a path in paqgs-boxer ({f}: the fighter); splats: 'git:<commit>' (public/splats of it)
      follow: the camera keeps to `at` frame by frame (else it holds at its middle over the range); spin: degrees turned over the film
-     rest: standing with his arms down, not in the clip */
+     rest: standing with his arms down, not in the clip
+     made: the command that makes this film instead of this file (a trial the runtime cannot draw); it is passed over here */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -26,7 +27,7 @@ if (!outArg) { console.error('usage: node tools/catalog/film.mjs <out> [id,id,..
 const out = resolve(outArg), SS = 2;                                  // (drawn twice as large, then halved: smooth edges)
 const git = (...a) => execFileSync('git', a, { cwd: REPO, maxBuffer: 1 << 28 });
 const { films, defaults } = JSON.parse(readFileSync(join(HERE, 'catalog/open/open.json'), 'utf8'));
-const pick = only ? films.filter((f) => only.split(',').includes(f.id)) : films;
+const pick = films.filter((f) => !f.made && (!only || only.split(',').includes(f.id)));
 mkdirSync(join(out, 'films'), { recursive: true });
 
 const server = await createServer({ root: HERE, configFile: false, logLevel: 'warn', server: { port: 5230 + (process.pid % 700), strictPort: false, host: '127.0.0.1', hmr: false } });
