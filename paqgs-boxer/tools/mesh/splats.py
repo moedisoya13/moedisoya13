@@ -33,10 +33,14 @@ BEND, RMIN = 0.001, 0.003
 # hook (as it lands and 9 frames before, ten close-ups at 1 mm) torn / outside the outline: 128 / 315 px without, 267 / 224
 # at 0.2, 82 / 254 at 0.1, 54 / 58 at 0.05 (14 % more splats)
 BOW = 0.05
+# ... and from one place to the next it grows by at most this much of the way between (even_radius). On the boss's guard and hook
+# wind-up, with `fill`: outside the outline 346 px without, 202 at 1 (1 % more splats), 134 at 0.5 (7 % more); torn 0, 0, 9
+GROW = 1.0
 # centres at least this many radii apart (each its own; normals more than 73 degrees apart do not count, so the two faces
-# of an ear or a curl both get theirs): every point of the surface then lies within about 0.7 R of a centre, where the
-# disc is solid to 0.85 R (its edge is dithered from there to R)
-SPACING = 0.7
+# of an ear or a curl both get theirs): where the radius is even, every point of the surface then lies within about 0.7 R of
+# a centre, where the disc is solid to 0.85 R (its edge is dithered from there to R). Where it is not, a small disc keeps a
+# large one's centre away from a place it does not reach itself: `fill` puts discs on what no disc covers to COVER of its R
+SPACING, COVER = 0.7, 0.85
 CUT = (0.72, 0.28)  # the disc is cut at r^2 > 0.72 + 0.28 * dither (as src/splat.ts)
 SINK = 1.5          # a fragment sinks by this many spacings at the disc's edge (r = 1)
 DIRS = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1) if (i, j, k) != (0, 0, 0)], float)
@@ -66,6 +70,14 @@ def bent_radius(B, Rv):
     V, N = B['V'], B['N']; U, W = frames(N); R = Rv[:, None]; at = lambda P: weights_at(B, P, N); C = at(V)
     bend = np.max([np.abs(at(V + a * R) + at(V - a * R) - 2 * C).sum(1) for a in (U, W, unit(U + W), unit(U - W))], 0) / 2
     return np.clip(Rv * np.sqrt(BOW / np.maximum(bend, BOW)), RMIN, None)
+
+def even_radius(B, Rv):
+    """`Rv`, growing over the surface by at most GROW of the way gone, so that a corner next to a bend is not given a
+    region's disc that reaches over it (a fingertip's side), and neighbours are near one size (see SPACING)."""
+    V, F = B['V'], B['F']; E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); L = GROW * np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1); R = Rv.copy()
+    while True:
+        P = R.copy(); np.minimum.at(R, E[:, 0], P[E[:, 1]] + L); np.minimum.at(R, E[:, 1], P[E[:, 0]] + L)
+        if (P - R).max() < 1e-6: return R
 
 def radius(B, t, b):
     """At points of the surface: the corners' radii blended, at most the region's there (so a radius is at most 8 texels)."""
@@ -106,7 +118,19 @@ def place(B, over=4, seed=0):
     alive = np.ones(n, bool); keep = []
     for k in rng.permutation(n):
         if alive[k]: keep.append(k); alive[G.indices[G.indptr[k]:G.indptr[k + 1]]] = False
-    k = np.array(keep); return t[k], b[k]
+    k = np.array(keep); return fill(B, t[k], b[k], rng)
+
+def fill(B, t, b, rng, over=24, near=16):
+    """The centres `t`, `b` and more, where the surface lies outside every disc's solid part: looked for at `over` random
+    points a disc (area-weighted by the density wanted); each point found open gets a disc unless one just put covers it."""
+    V, F = B['V'], B['F']; X, N = on_surface(B, t, b); R = radius(B, t, b); dens = areas(V, F) / B['Rv'][F].mean(1) ** 2; n = over * len(t)
+    t2 = rng.choice(len(F), n, p=dens / dens.sum()); u = rng.random((n, 2)); r = np.sqrt(u[:, 0])
+    b2 = np.stack([1 - r, r * (1 - u[:, 1]), r * u[:, 1]], 1).astype(np.float32); Q, M = on_surface(B, t2, b2)
+    d, i = cKDTree(X).query(Q, near, workers=-1); open_ = ~((d < COVER * R[i]) & ((N[i] * M[:, None]).sum(-1) > 0.3)).any(1)
+    t2, b2, Q, M = t2[open_], b2[open_], Q[open_], M[open_]; S = radius(B, t2, b2); tree = cKDTree(Q); alive = np.ones(len(Q), bool); keep = []
+    for k in range(len(Q)):
+        if alive[k]: j = np.array(tree.query_ball_point(Q[k], COVER * S[k])); alive[j[(M[j] @ M[k]) > 0.3]] = False; keep.append(k)
+    return np.concatenate([t, t2[keep]]), np.concatenate([b, b2[keep]])
 
 def frames(N):
     """Two tangent axes for each normal."""
@@ -288,7 +312,7 @@ def build(name, cache=None):
     or body.py's."""
     import model
     if model.card(name):
-        B = from_model(name, cache); B['Rv'] = bent_radius(B, vertex_radius(B)); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+        B = from_model(name, cache); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
         return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
     B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
     Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
