@@ -16,10 +16,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 개발을 멈춘 커밋 | `168d0b8`(12-19의 인물 · 클립은 `c142092`). 그 뒤: 점검에서 나온 QC · 도구 고침(`8c4b358`), 뼈 8개 형식(`a2440fe`), 원판 크기와 빈틈 채우기(`87fd28a`). **지금 배포본의 splat · 클립은 `87fd28a`**. swarmer의 splat은 `model.py`가 바뀌기 전 것이라 이번에 0.03 mm 움직였고 클립도 다시 구움(차이 최대 0.012°). 나머지 넷의 클립은 그대로 |
+| 개발을 멈춘 커밋 | `168d0b8`(12-19의 인물 · 클립은 `c142092`). 그 뒤: 점검에서 나온 QC · 도구 고침(`8c4b358`), 뼈 8개 형식(`a2440fe`), 원판 크기와 빈틈 채우기(`87fd28a`). **지금 배포본의 splat · 클립은 `87fd28a`**. 그 뒤: 3단계 빛 시제품(`4ee9221`: `tools/mesh/flat.py` · `light.py`, `proto/light/`, `src/splat.ts`의 `loadMeshLight`; 배포본은 건드리지 않음)과 카탈로그 항목(`7be4f2b`). swarmer의 splat은 `model.py`가 바뀌기 전 것이라 이번에 0.03 mm 움직였고 클립도 다시 구움(차이 최대 0.012°). 나머지 넷의 클립은 그대로 |
 | HEAD | `git log -1`이 이 문서를 마지막으로 고친 커밋이거나 그 뒤 |
-| 미결 카탈로그 (새) | "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`, https://claude.ai/artifact/63RtmDpHCvMMBj8DgHc3WV , 판 `1798421544-c29c`(12-28 갱신, 질문 30 · 영상 33, 31편은 새 splat으로 다시 찍음), 빌드 `b3ae9c1`. 저장소 `db`(`answers`, `submissions`)와 `comments`. 12-28 갱신 직전까지 답 0 |
-| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, 판 `1798421020-bd56`(12-28 갱신), 항목 7개(맨 위: 뼈 4개와 8개, '확대' 시점). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
+| 미결 카탈로그 (새) | "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`, https://claude.ai/artifact/63RtmDpHCvMMBj8DgHc3WV , 판 `1798421544-c29c`(12-28 갱신, 질문 30 · 영상 33, 31편은 새 splat으로 다시 찍음), 빌드 `b3ae9c1`. 저장소 `db`(`answers`, `submissions`)와 `comments`. 답 30 / 30(제출 `s1798494420137`). 댓글 1(페이지가 올린 제출 요약, 손으로 보낸 것 아님) |
+| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798498287-d091`(12-28 갱신), 항목 8개(맨 위: `light` 칠 걷어내기 · 그림자 두 가지, 그다음 뼈 4개와 8개). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
 | `npm run typecheck` | 통과 |
 
 사용자의 다른 "미결 카탈로그 …" 아티팩트는 다른 프로젝트의 것이다. 건드리지 않는다.
@@ -57,7 +57,7 @@
 | 0 | 지시 기록, 변형 QC 기준선 | 끝남 |
 | 1 | 공용 리그, 리깅된 FBX 읽기 | 공용 리그(조종 22관절 + root, 변형 뼈 40)는 다섯 인물에서 동작. 리깅된 FBX는 아직 못 받음 |
 | 2 | 깨지지 않는 살 | twist · 손가락 · 견갑 뼈, 늘어나는 splat(형식 3, 뼈 여덟: 찢어짐이 다섯 모두 문턱 안), 어깨 리듬, 훅 길, 허리 장전까지 됨. 남은 것은 살의 늘어남 · 눌림(§5 `skin-next`) |
-| 3 | 칠 평탄화, 빛 그림자 시제품 | 시작 전. 머리 포함 전체로 정해짐 |
+| 3 | 칠 평탄화, 빛 그림자 시제품 | **시제품을 카탈로그에 올리고 판정 대기**. 칠은 "어두운 그늘만 걷고 붓 결은 남김", 그림자는 만화 · 붓질 두 가지(빛에서 두 단계), 부위 다섯(피부 · 트렁크 · 글러브 · 신발 · 머리칼). 빛 파일은 `proto/light/`(배포본의 splat에 맞춘 것), 끄면 배포본과 같은 그림. 드리운 그림자는 없음 |
 | 4 | 액션 문법을 데이터로, Kinect식 관절 입력 | 시작 전. 문법 자체는 `src/motion.ts`에 코드로 있음 |
 | 5 | 전신 동역학, 타격 카드, 반복 QC 한 줄 | 시작 전 |
 | 6 | 새 기반에서 다시 굽고 보고 | 시작 전 |
@@ -81,13 +81,17 @@
 
 ## 5. 미결
 
-질문 30개가 미결 카탈로그에 있고, 원본은 `paqgs-boxer/catalog/open/open.json`이다(질문 · 이유 · 수치 · 선택지 · 권장 · 비교 영상의 정의). 답은 그 아티팩트의 저장소에 있다(§7의 3).
+**미결 카탈로그의 질문 30개는 모두 답을 받았다**(제출 `s1798494420137`, 12-29 06:47, 빌드 `b3ae9c1`). 답의 표와 읽은 방법은 `pixel-boxer/docs/pending.md`의 "미결 카탈로그 제출 … 답 30 / 30"에 있다. 질문의 원본은 `paqgs-boxer/catalog/open/open.json`(그대로 둠: 답이 페이지 저장소에 남아 있음).
 
-- 인물 모델: `infighter-glb` `outboxer-glb` `boss-model` `boss-height` `weight` `gloves` `head-rim` `head-size`
-- 살과 어깨: `waist` `shoulder` `stretch` `skin-next` `skin-baseline`
-- 동작과 물리: `grammar` `boss-guard` `hook-step` `balance` `step-length` `next-action` `opponent` `judge` `grade`
-- 칠과 빛: `flatten` `shadow` `tags`
-- 다음 순서와 자료: `order` `rigged-fbx` `motion-source` `ring` `cleanup`
+답에서 나온 작업 순서:
+1. **3단계 칠과 빛**: 시제품을 변형 비교 카탈로그의 맨 위 항목 `light`에 올림(지금 칠 / 걷어낸 칠 / + 만화 그림자 / + 붓질 그림자, 다섯 명). **판정 대기**: 걷어낸 칠을 채택할지, 그림자를 넣을지와 만화 · 붓질 중 무엇인지. 판정 전까지 배포본(`public/splats`)은 그대로. 채택되면: 걷어낸 칠을 배포 아틀라스로, 굽음과 부위를 splat 형식에 넣거나 곁 파일로 배포, 다른 몸이 드리우는 그림자와 그리는 시간 측정.
+2. 모델 다시 세우기: boss 키 2.06 m, outboxer 약 75 kg, 머리칼 splat 더 잘게. 글러브는 모두 복싱 글러브, 디자인은 원화: 저장소의 원화(`tools/art`)에서 먼저 찾고, 모델 파일이 필요하면 요청.
+3. 살 기준선: 지금 45° 클립의 수치를 파일로 저장하고 나빠지면 QC가 멈추게(허리를 55°로 바꾸기 **전에**).
+4. 1-2-3 다시 쓰기: 허리 55°(swarmer만 45°), boss 가드는 손을 벌림, outboxer 훅을 길게(팔꿈치 각을 키움), 더 먼 곳에서 시작해 스텝을 늘림. 메모 "위력 없는 훅 모션 audit.": 훅이 왜 힘없어 보이는지(주먹 속도, 허리 · 골반 회전, 체중 이동)를 재서 보고하고 고칠 안을 냄.
+5. 다음 동작(4단계): 발놀림(앞뒤 · 옆 · 연속 스텝)과 막기. 영상은 사용자가 보냄. 상대와 판정은 5단계에서 새 몸으로.
+6. 쓰지 않는 옛 파일의 지울 목록을 만들어 승인 요청(승인 전에는 지우지 않음).
+
+받기로 한 자료: 리깅된 FBX, 동작 영상(막고 있지 않음).
 
 이번에 카탈로그를 만들며 새로 안 것:
 - boss의 가드는 앞에서 보면 두 손이 눈을 가린다(`boss-guard`).
@@ -113,8 +117,11 @@ python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4
 python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 1~3분, 스스로 네 갈래로 나눠 돎)
 python3 -I tools/mesh/bones_try.py <이름> <clip.json> <out> 8    # 시험: splat이 뼈를 K개 담으면 구멍이 얼마인지(형식 3을 정할 때 씀)
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>
+python3 -I tools/mesh/flat.py <이름> <out> [캐시]          # 칠에서 그늘 걷기: 부위 · 재질 수, 피부 밝기의 폭, 비교 시트 flat_<이름>.jpg (약 1분)
+python3 -I tools/mesh/light.py <이름> proto/light [캐시]    # 빛 시제품 파일: 배포본과 같은 splat이 다시 나오는지 확인한 뒤 걷어낸 칠 · 굽음 · 부위 (약 1분 15초)
 node tools/catalog/build.mjs <out>                         # 변형 비교 카탈로그
 node tools/catalog/film.mjs <out> [id,id]                  # 너비를 맞춘 비교 영상 (한 장 약 0.3초; id를 나눠 세 개쯤 병렬로)
+node tools/catalog/film.mjs <out> all <films.json>         # 다른 영상 목록으로(빛: pane에 light · own · shade). FILM_KEEP=1이면 프레임 파일을 남김
 node tools/catalog/open.mjs <out>                          # 미결 카탈로그 (영상이 있어야 함)
 node tools/catalog/open_check.mjs                          # 미결 카탈로그 페이지의 저장 · 제출 시험
 ```

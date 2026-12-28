@@ -2,7 +2,8 @@
 
 A model's texture carries its painter's light: the muscles' lines, the facets, the dark under the arms. Lit again in the
 game that shade would be there twice, and where the body turns it would be on the wrong side. This file reads the
-surface as parts of one own colour each and gives the paint again with the shade taken out of it, two ways:
+surface as parts of one own colour each and gives the paint again with the shade taken out of it. `dark` is the one
+the light prototype uses (tools/mesh/light.py; chosen 2026-12-29); `flat` is kept as a view of the parts' own colours:
 
   dark   the broad shade taken out and the deep lines eased, the brush's grain kept; the face only half way, and
          without parts (its shade is drawn soft, and its lines are the face)
@@ -15,8 +16,9 @@ How the parts are found (on the mesh's vertices, each with its texture's colour)
   2. a part goes into the neighbour it shares most of its edge with when the two lean the same way: so shade and shine
      go into the skin they lie on, and a red figure on dark trunks, edged by the trunks, stays;
      (the neighbours that lean its way count together: skin is painted in facets, each edged by several);
-     shade is darker, leans more and a little aside, and is let in so while it is small (a blush, the shadow under
-     a muscle: a head of red hair over a face is not); a part more than DEEP times darker than that neighbour is its
+     shade is darker, leans more (or is very dark: DIM) and a little aside, and is let in so while it is small (a
+     blush, the shadow under a muscle: a head of red hair over a face is not); a lit patch all within one large part
+     of the body's skin is that part's light (LIGHT); a part more than DEEP times darker than that neighbour is its
      own thing (hair, dark trunks) unless it is small (a crease); what does not lean (white, grey, black) joins only when nearly as light;
   3. parts of nearly one colour are one material (the face's skin, the trunk's, the legs').
 On the head the face and the hair are never joined: fair hair and lit skin are one colour, so each class of colours is
