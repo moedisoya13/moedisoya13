@@ -7,9 +7,8 @@ export function patch(mat: THREE.ShaderMaterial, grad: boolean) {
   const rep = (s: string, a: string, b: string) => { if (!s.includes(a)) throw new Error('셰이더에서 바꿀 자리를 찾지 못함: ' + a); return s.split(a).join(b); };
   let vs = mat.vertexShader, fs = mat.fragmentShader;
   vs = rep(vs, 'uniform float uScale;', 'uniform float uScale; uniform float uGrad; varying vec2 vS;');
-  vs = rep(vs, 'skinWeight + skinGradU', 'skinWeight + skinGradU * uGrad');
-  vs = rep(vs, 'skinWeight + skinGradV', 'skinWeight + skinGradV * uGrad');
-  vs = rep(vs, 'vec4 wp = meshSplatWorld(M, au, av);', `vec4 wp = meshSplatWorld(M, au, av);
+  vs = rep(vs, 'wu = w + gu, wv = w + gv;', 'wu = w + gu * uGrad, wv = w + gv * uGrad;');
+  vs = rep(vs, 'vec4 wp = meshSplatWorld(au, av);', `vec4 wp = meshSplatWorld(au, av);
 { float r0 = uR * uScale; vec3 eu = au / (length(axU) * r0), ev = av / (length(axV) * r0);
   float a = dot(eu, eu), b = dot(eu, ev), c = dot(ev, ev), m = 0.5 * (a + c), d = sqrt(max(0.25 * (a - c) * (a - c) + b * b, 0.0));
   vS = vec2(sqrt(m + d), sqrt(max(m - d, 0.0))); }`);

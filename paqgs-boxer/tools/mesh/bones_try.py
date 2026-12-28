@@ -1,42 +1,27 @@
-"""A trial, not shipped: what the holes (holes_qc.py) would be if a splat carried more bones than the four it has now.
-The weights are read off the skin where the disc's centre and the ends of its axes lie, for the K bones that weigh most
-there, and rounded as the file rounds them; no motion is looked at. (Four bones are too few where many meet: there the
-disc moves a little otherwise than the skin under it, and the skin opens.) A splat would take 20 + 4 K bytes: 36 -> 52.
+"""What the holes (holes_qc.py) would be if a splat carried K bones: the trial that led to format 3 (2026-12-28: eight, for
+the four of format 2). The weights are read off the skin where the disc's centre and the ends of its axes lie, for the K
+bones that weigh most there; no motion is looked at. (Four bones are too few where many meet: there the disc moves a
+little otherwise than the skin under it, and the skin opens.) A splat takes 20 + 4 K bytes: 36 with four, 52 with eight.
   python3 -I tools/mesh/bones_try.py <name> <clip.json> <out> <K>
       -> the share of holes over holes_qc's 30 pictures, in <out>/bones_<name>_<K>.json
-  python3 -I tools/mesh/bones_try.py <name> <clip.json> <out> <K> film <first> <last> <metres across>
-      -> <out>/films/tears.mp4, .jpg, .json: the largest tear of the shipped splats close up, frame by frame, as shipped
-         and with K bones; and tears-marked.*, the same with the holes painted (films of catalog/open/open.json)"""
+  python3 -I tools/mesh/bones_try.py <name> <clip.json> <out> <K> film <first> <last> <metres across> [splats dir=public/splats]
+      -> <out>/films/tears.mp4, .jpg, .json: the largest tear of the splats in <splats dir> close up, frame by frame, as
+         they are and with K bones; and tears-marked.*, the same with the holes painted (films of catalog/open/open.json,
+         made of the format 2 splats of c142092)"""
 import os, sys, json, gzip, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np, cv2
 from multiprocessing import Pool
-from scipy.spatial import cKDTree
 import splats, holes_qc as H
 from figure import Cam, raster
 from deform_qc import frames_of
 
 SIZE, SS, GROUND, MARK = (480, 540), 2, 138, (255, 0, 255)
 
-def weights_at(B, Q, N, near=16):
-    """The skin's weights (every bone's) at the surface point nearest to each of Q that faces as N does."""
-    V, F, Wv = B['V'], B['F'], B['Wv']; tri = V[F]; n = splats.unit(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])); _, k = cKDTree(tri.mean(1)).query(Q, near)
-    best = np.full(len(Q), np.inf); out = np.zeros((len(Q), Wv.shape[1]))
-    for f in k.T:
-        a, b, c = tri[f, 0], tri[f, 1], tri[f, 2]; v0, v1, v2 = b - a, c - a, Q - a; dot = lambda p, q: (p * q).sum(1)
-        d00, d01, d11, d20, d21 = dot(v0, v0), dot(v0, v1), dot(v1, v1), dot(v2, v0), dot(v2, v1); den = np.maximum(d00 * d11 - d01 * d01, 1e-18)
-        w1, w2 = (d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den; u = np.clip(np.stack([1 - w1 - w2, w1, w2], 1), 0, 1); u /= u.sum(1, keepdims=True)
-        e = np.linalg.norm((tri[f] * u[..., None]).sum(1) - Q, axis=1) + np.where(dot(n[f], N) > 0.3, 0, 1); m = e < best       # (a metre off if it faces another way)
-        best[m] = e[m]; out[m] = (Wv[F[f]] * u[..., None]).sum(1)[m]
-    return out
-
-def with_bones(B, S, K):
-    """The splats with K bones each."""
-    R = S['R'][:, None]; N = np.cross(S['U'], S['W']); at = lambda P: weights_at(B, P, N)
-    C = at(S['X']); E = [at(S['X'] + s * S[a] * R) for a in 'UW' for s in (1, -1)]; top = np.argsort(-(2 * C + sum(E)), 1)[:, :K]
-    own = lambda A: (lambda w: w / np.maximum(w.sum(1, keepdims=True), 1e-9))(np.take_along_axis(A, top, 1)); byte = lambda g: np.clip(np.round(g * 127), -127, 127) / 127
-    e = [own(x) for x in E]
-    return dict(S, bone=top, w=np.round(own(C) * 255) / 255, gU=byte((e[0] - e[1]) / 2), gV=byte((e[2] - e[3]) / 2))
+def trial(B, S, K):
+    """The splats with K bones each (splats.py with_bones), rounded as the file rounds them."""
+    T = splats.with_bones(B, S, K); byte = lambda g: np.clip(np.round(g * 127), -127, 127) / 127
+    return dict(T, w=np.round(T['w'] * 255) / 255, gU=byte(T['gU']), gV=byte(T['gV']))
 
 def look(SS_, V, X, U, W, cam):
     """A picture of the moved splats and its holes: colour, covered, bare, torn, specks, the mesh's triangles, its pixels."""
@@ -74,9 +59,9 @@ def frame(job):
 
 if __name__ == '__main__':
     name, clip, out, K = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]); os.makedirs(out, exist_ok=True); cv2.setNumThreads(1)
-    base = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'public', 'splats', f'splats_{name}'); meta = json.load(open(base + '.json'))
+    src = sys.argv[9] if len(sys.argv) > 9 else os.path.join(os.path.dirname(os.path.dirname(HERE)), 'public', 'splats'); base = os.path.join(src, f'splats_{name}'); meta = json.load(open(base + '.json'))
     S, atlas = splats.unpack_splats(meta, gzip.decompress(open(base + '.bin.gz', 'rb').read()), open(base + '_atlas.webp', 'rb').read())
-    B = splats.from_model(name, out); SK = with_bones(B, S, K); poses = H.picks(clip)
+    B = splats.from_model(name, out); SK = trial(B, S, K); poses = H.picks(clip)
     with Pool(4) as pool:                                          # (forked: the splats are shared)
         if len(sys.argv) <= 5:
             bare, torn, specks, px = (int(x) for x in sum(pool.imap(count, poses))); judged = 100 * (bare + torn) / px
@@ -91,5 +76,5 @@ if __name__ == '__main__':
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *src, '-filter_complex', f'[0:v]scale={w}:{h}:flags=area[a];[1:v]scale={w}:{h}:flags=area[b];[a][b]hstack=inputs=2,format=yuv420p[v]', '-map', '[v]',
                         '-c:v', 'libx264', '-crf', '21', '-preset', 'slow', '-g', '15', '-movflags', '+faststart', '-an', to + '.mp4'], check=True)
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', to + '.mp4', '-frames:v', '1', '-q:v', '4', to + '.jpg'], check=True)
-        json.dump(dict(w=w, h=h, n=z - a + 1, first=a, still=False, panes=[dict(label='지금 (뼈 4개)', wide=wide), dict(label=f'시험 (뼈 {K}개)', wide=wide)]), open(to + '.json', 'w'), ensure_ascii=False)
+        json.dump(dict(w=w, h=h, n=z - a + 1, first=a, still=False, panes=[dict(label=f'뼈 {S["bone"].shape[1]}개', wide=wide), dict(label=f'시험 (뼈 {K}개)', wide=wide)]), open(to + '.json', 'w'), ensure_ascii=False)
     shutil.rmtree(tmp); print('  written:', os.path.join(out, 'films', 'tears.mp4'), 'and tears-marked.mp4')

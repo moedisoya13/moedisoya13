@@ -46,7 +46,7 @@ def deformed(meta, statue, rots):
 
 def posed(meta, S, pose):
     """The splats' centres and axes (figure coordinates) moved as the runtime moves them. A model's fighter: by all its
-    bones (deform bones included), each end of a splat's axes by its weights there (format 2: plus their change along
+    bones (deform bones included), each end of a splat's axes by its weights there (formats 2, 3: plus their change along
     the axis), over their sum."""
     if pose == 'statue': return S['X'], S['U'], S['W']
     if 'deform' in meta:

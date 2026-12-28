@@ -247,6 +247,9 @@ export function splatMesh(asset: SplatAsset, skeleton: THREE.Skeleton, scale: nu
 // Format 2 (meta `v` 2, 36 bytes a splat: tools/mesh/model.py's fighters) adds after the weights each bone's weight
 // change over one radius along U and along V (int8 x4 each, / 127), and the meta lists the `deform` bones (src/rig.ts
 // sets them from the control bones); the splats' bone indices count the control bones and then the deform bones.
+// Format 3 (`v` 3, 52 bytes a splat) is format 2 with eight bones: the bones, weights and both changes are x8, the bones
+// that weigh most over the disc first. (With four, a disc where many bones meet moved a little otherwise than the skin
+// under it, and the skin tore open: tools/mesh/holes_qc.py.)
 /** a deform bone (tools/mesh/model.py): not animated; each frame set from the control bones by its rule. twist: at its
  *  limb's joint, the limb's swing from its bind and `t` of its twist about its own length; curl: a finger bone turned
  *  toward the palm by `curl` (a quaternion [x, y, z, w]) times how closed the fist is; girdle: the shoulder blade, riding
@@ -288,13 +291,13 @@ export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz')
         fetched(`${base}splats_${name}${bin}`).then((r) => r.arrayBuffer()).then(inflate),
         fetched(`${base}splats_${name}_atlas.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
       ]);
-      const n = meta.n, each = (meta.v ?? 1) >= 2 ? 36 : 28;
+      const n = meta.n, v = meta.v ?? 1, K = v >= 3 ? 8 : 4, each = 20 + K * (v >= 2 ? 4 : 2);
       if (buf.byteLength !== n * each) throw new Error(`splats ${name}: ${buf.byteLength} bytes for ${n} splats (${each} each)`);
       let off = 0;
       const take = (bytes: number) => { const o = off; off += bytes; return buf.slice(o, o + bytes); };
       const pos = new Uint16Array(take(n * 6)), axes = new Int8Array(take(n * 6)), uv = new Uint16Array(take(n * 4)), map = new Int8Array(take(n * 4));
-      const si = new Uint8Array(take(n * 4)), sw = new Uint8Array(take(n * 4));
-      const gu = each === 36 ? new Int8Array(take(n * 4)) : new Int8Array(n * 4), gv = each === 36 ? new Int8Array(take(n * 4)) : new Int8Array(n * 4);
+      const si = new Uint8Array(take(n * K)), sw = new Uint8Array(take(n * K));
+      const gu = v >= 2 ? new Int8Array(take(n * K)) : new Int8Array(n * K), gv = v >= 2 ? new Int8Array(take(n * K)) : new Int8Array(n * K);
       const axU = new Int8Array(n * 3), axV = new Int8Array(n * 3);
       for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { axU[i * 3 + a] = axes[i * 6 + a]; axV[i * 3 + a] = axes[i * 6 + 3 + a]; }
       const g = new THREE.InstancedBufferGeometry();
@@ -305,10 +308,12 @@ export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz')
       g.setAttribute('axV', new THREE.InstancedBufferAttribute(axV, 3, true));
       g.setAttribute('atlasAt', new THREE.InstancedBufferAttribute(uv, 2, false));
       g.setAttribute('atlasMap', new THREE.InstancedBufferAttribute(map, 4, true));
-      g.setAttribute('skinIndex', new THREE.InstancedBufferAttribute(si, 4, false));
-      g.setAttribute('skinWeight', new THREE.InstancedBufferAttribute(sw, 4, true));
-      g.setAttribute('skinGradU', new THREE.InstancedBufferAttribute(gu, 4, true));
-      g.setAttribute('skinGradV', new THREE.InstancedBufferAttribute(gv, 4, true));
+      // the bones by fours: the first four, and format 3's other four (skinIndex2 ...)
+      for (const [key, a, unit] of [['skinIndex', si, false], ['skinWeight', sw, true], ['skinGradU', gu, true], ['skinGradV', gv, true]] as const) {
+        const all = new THREE.InstancedInterleavedBuffer(a, K);
+        g.setAttribute(key, new THREE.InterleavedBufferAttribute(all, 4, 0, unit));
+        if (K === 8) g.setAttribute(key + '2', new THREE.InterleavedBufferAttribute(all, 4, 4, unit));
+      }
       g.instanceCount = n;
       const t = new THREE.Texture(img);
       t.colorSpace = THREE.NoColorSpace;                                // (filtered as stored, decoded in the shader: as the QC)
@@ -334,24 +339,31 @@ uniform highp sampler2D boneTexture;
 uniform vec3 uLo; uniform vec3 uSpan; uniform float uR; uniform float uScale;
 attribute vec3 center; attribute vec3 axU; attribute vec3 axV; attribute vec4 skinIndex; attribute vec4 skinWeight;
 attribute vec4 skinGradU; attribute vec4 skinGradV;
+#ifdef BONES8
+attribute vec4 skinIndex2; attribute vec4 skinWeight2; attribute vec4 skinGradU2; attribute vec4 skinGradV2;
+#endif
 mat4 boneMat(const in float i) {
   int size = textureSize(boneTexture, 0).x, j = int(i) * 4, x = j % size, y = j / size;
   return mat4(texelFetch(boneTexture, ivec2(x, y), 0), texelFetch(boneTexture, ivec2(x + 1, y), 0), texelFetch(boneTexture, ivec2(x + 2, y), 0), texelFetch(boneTexture, ivec2(x + 3, y), 0));
 }
-mat4 blend(const in mat4 B0, const in mat4 B1, const in mat4 B2, const in mat4 B3, const in vec4 w) {
-  return (B0 * w.x + B1 * w.y + B2 * w.z + B3 * w.w) / (w.x + w.y + w.z + w.w);
+// four bones' part in where the centre c and the axes' ends u, v go: summed by their weights (the weights' sums in .w)
+void carry(const in vec4 bone, const in vec4 w, const in vec4 gu, const in vec4 gv, const in vec4 c, const in vec4 u, const in vec4 v, inout vec4 C, inout vec4 U, inout vec4 V) {
+  vec4 wu = w + gu, wv = w + gv;
+  for (int k = 0; k < 4; k++) { mat4 B = boneMat(bone[k]); C += w[k] * (B * c); U += wu[k] * (B * u); V += wv[k] * (B * v); }
 }
 // the corner of the disc moved with the skin under it (as the Python QC moves it: splats.py posed): its centre by the
 // blend of its bones; the ends of its axes by the same bones with the weights they have there (the centre's and their
 // change along the axis: zero in format 1), so the disc stretches and turns as the skin does. au, av: the moved axes.
-vec4 meshSplatWorld(out mat4 M, out vec3 au, out vec3 av) {
-  mat4 B0 = boneMat(skinIndex.x), B1 = boneMat(skinIndex.y), B2 = boneMat(skinIndex.z), B3 = boneMat(skinIndex.w);
-  M = blend(B0, B1, B2, B3, skinWeight);
-  vec3 c = uLo + center * uSpan; float r = uR * uScale;
-  vec3 C = (M * vec4(c, 1.0)).xyz;
-  au = (blend(B0, B1, B2, B3, skinWeight + skinGradU) * vec4(c + axU * r, 1.0)).xyz - C;
-  av = (blend(B0, B1, B2, B3, skinWeight + skinGradV) * vec4(c + axV * r, 1.0)).xyz - C;
-  return vec4(C + au * position.x + av * position.y, 1.0);
+vec4 meshSplatWorld(out vec3 au, out vec3 av) {
+  vec3 at = uLo + center * uSpan; float r = uR * uScale;
+  vec4 c = vec4(at, 1.0), u = vec4(at + axU * r, 1.0), v = vec4(at + axV * r, 1.0), C = vec4(0.0), U = vec4(0.0), V = vec4(0.0);
+  carry(skinIndex, skinWeight, skinGradU, skinGradV, c, u, v, C, U, V);
+#ifdef BONES8
+  // (most splats need no more than four: the fifth and on are nothing there)
+  if (dot(skinWeight2, vec4(1.0)) + dot(abs(skinGradU2) + abs(skinGradV2), vec4(1.0)) > 0.0) carry(skinIndex2, skinWeight2, skinGradU2, skinGradV2, c, u, v, C, U, V);
+#endif
+  C /= C.w; au = U.xyz / U.w - C.xyz; av = V.xyz / V.w - C.xyz;
+  return vec4(C.xyz + au * position.x + av * position.y, 1.0);
 }`;
 
 const MESH_VS = /* glsl */ `
@@ -361,8 +373,8 @@ attribute vec2 atlasAt; attribute vec4 atlasMap;
 varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
 #include <fog_pars_vertex>
 void main() {
-  mat4 M; vec3 au, av;
-  vec4 wp = meshSplatWorld(M, au, av);
+  vec3 au, av;
+  vec4 wp = meshSplatWorld(au, av);
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   // the splat's own sink (metres away from the eye at r = 1), as window depth here
@@ -402,7 +414,7 @@ void main() {
 const MESH_DEPTH_VS = /* glsl */ `
 ${MESH_SKIN_VS}
 varying vec2 vUv;
-void main() { mat4 M; vec3 au, av; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * meshSplatWorld(M, au, av); }`;
+void main() { vec3 au, av; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * meshSplatWorld(au, av); }`;
 
 export interface MeshSplatUniforms { uFlash: { value: number }; uLit: { value: number }; uScale: { value: number } }
 
@@ -414,14 +426,15 @@ export function meshSplatMesh(asset: MeshSplatAsset, skeleton: THREE.Skeleton, s
   const span = new THREE.Vector3(m.hi[0] - m.lo[0], m.hi[1] - m.lo[1], m.hi[2] - m.lo[2]).multiplyScalar(scale);
   const shared = { boneTexture: { value: skeleton.boneTexture }, uLo: { value: lo }, uSpan: { value: span }, uR: { value: m.R * scale }, uScale: { value: 1 } };
   const u = { uFlash: { value: 0 }, uLit: { value: 0 }, uScale: shared.uScale } satisfies MeshSplatUniforms;
+  const defines: Record<string, string> = (m.v ?? 1) >= 3 ? { BONES8: '' } : {};
   const mat = new THREE.ShaderMaterial({
-    vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide,
+    defines, vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, ...u, uSink: { value: m.sink },
       uAtlas: { value: asset.atlas }, uAtlasSize: { value: new THREE.Vector2(m.atlas[0], m.atlas[1]) }, uJmax: { value: m.jmax },
       uCut: { value: new THREE.Vector2(m.cut[0], m.cut[1]) }, uKeyDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() } },
   });
   mat.userData.u = u;
-  const depth = new THREE.ShaderMaterial({ vertexShader: MESH_DEPTH_VS, fragmentShader: DEPTH_FS, uniforms: shared, side: THREE.DoubleSide });
+  const depth = new THREE.ShaderMaterial({ defines, vertexShader: MESH_DEPTH_VS, fragmentShader: DEPTH_FS, uniforms: shared, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(asset.geometry, mat);
   mesh.customDepthMaterial = depth;
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.matrixAutoUpdate = false;
