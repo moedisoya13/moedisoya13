@@ -2,16 +2,19 @@
    runtime (catalog/film.ts) through a flat camera: every pane of a film is filmed at the same width in metres and the
    same frame, and the panes stand side by side in one file, so the page plays them as one.
 
-     node tools/catalog/film.mjs <out> [id,id,...]
+     node tools/catalog/film.mjs <out> [id,id,...|all] [films.json]      (films.json: another file of films, as open.json's)
        -> <out>/films/<id>.mp4 (H.264, 30 frames a second: one clip frame a picture, so half speed), <out>/films/<id>.jpg (its first picture)
           and <out>/films/<id>.json: its size, panes, first clip frame, frames, metres across
    Several runs with different ids may go side by side.
+   FILM_KEEP=1: the frames as they were drawn stay in <out>/frames/<id>/<pane>_<frame>.jpg (two panes drawn alike are the same bytes).
 
-   A film: { id, panes: [{ label, f, clip, splats, grad, mode, lit, com, ...shot }], wide, at, off, yaw, pitch, follow, spin,
+   A film: { id, panes: [{ label, f, clip, splats, grad, mode, lit, com, light, own, shade, key, cel, ...shot }], wide, at, off, yaw, pitch, follow, spin,
              range: [a, b], size: [w, h] }; a pane's own wide / yaw / pitch / at ... go before the film's.
      clip: 'git:<commit>:<path>' or a path in paqgs-boxer ({f}: the fighter); splats: 'git:<commit>' (public/splats of it)
      follow: the camera keeps to `at` frame by frame (else it holds at its middle over the range); spin: degrees turned over the film
      rest: standing with his arms down, not in the clip
+     light: a folder of the light prototype's files (tools/mesh/light.py; in paqgs-boxer), with own (the paint without its
+            shade) and shade ('cel' | 'brush'); key: where the key light is, cel: the shade's four numbers (src/splat.ts uCel)
      made: the command that makes this film instead of this file (a trial the runtime cannot draw); it is passed over here */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -22,11 +25,11 @@ import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), REPO = resolve(HERE, '..');
-const [outArg, only] = process.argv.slice(2);
+const [outArg, only0, from] = process.argv.slice(2), only = only0 === 'all' ? undefined : only0;
 if (!outArg) { console.error('usage: node tools/catalog/film.mjs <out> [id,id,...]'); process.exit(2); }
 const out = resolve(outArg), SS = 2;                                  // (drawn twice as large, then halved: smooth edges)
 const git = (...a) => execFileSync('git', a, { cwd: REPO, maxBuffer: 1 << 28 });
-const { films, defaults } = JSON.parse(readFileSync(join(HERE, 'catalog/open/open.json'), 'utf8'));
+const { films, defaults } = JSON.parse(readFileSync(from ? resolve(from) : join(HERE, 'catalog/open/open.json'), 'utf8'));
 const pick = films.filter((f) => !f.made && (!only || only.split(',').includes(f.id)));
 mkdirSync(join(out, 'films'), { recursive: true });
 
@@ -43,6 +46,7 @@ await pg.route('**/film/**', async (route) => {
   const u = new URL(route.request().url()), at = decodeURIComponent(u.pathname);
   let m, body;
   if ((m = at.match(/\/film\/splats\/splats_(\w+)@([0-9a-f]+)(\..*|_atlas\.webp)$/))) body = git('show', `${m[2]}:paqgs-boxer/public/splats/splats_${m[1]}${m[3]}`);
+  else if ((m = at.match(/\/film\/light\/([^/]+)\/(light_\w+(\.bin\.gz|_paint\.webp))$/))) body = readFileSync(resolve(HERE, decodeURIComponent(m[1]), m[2]));
   else if (at === '/film/clip') { const s = decodeURIComponent(u.search.slice(1)); body = s.startsWith('git:') ? git('show', s.slice(4)) : readFileSync(join(HERE, s)); }
   else return route.abort();
   await route.fulfill({ body, contentType: at.endsWith('.webp') ? 'image/webp' : at.endsWith('.gz') ? 'application/octet-stream' : 'application/json' });
@@ -55,7 +59,8 @@ for (const film of pick) {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   for (const [k, p0] of film.panes.entries()) {
     const p = { ...film, ...p0 }, src = (p.clip ?? defaults.clip).replaceAll('{f}', p.f), commit = (p.splats ?? defaults.splats).replace(/^git:/, '');
-    const pane = { splats: `${p.f}@${commit}`, clip: `/film/clip?${encodeURIComponent(src)}`, grad: p.grad, mode: p.mode, lit: p.lit, com: p.com };
+    const pane = { splats: `${p.f}@${commit}`, clip: `/film/clip?${encodeURIComponent(src)}`, grad: p.grad, mode: p.mode, lit: p.lit, com: p.com,
+      light: p.light ? `/film/light/${encodeURIComponent(encodeURIComponent(p.light))}/light_${p.f}` : undefined, own: p.own, shade: p.shade, key: p.key, cel: p.cel };
     for (let i = 0; i < n; i++) {
       const frame = p.still ?? a + i;
       const shot = { w: w * SS, h: h * SS, wide: p.wide / (p.scale ?? 1), at: p.at, off: p.off, yaw: (p.yaw ?? 0) + (p.spin ? (p.spin * i) / n : 0), pitch: p.pitch ?? 5, frame, rest: p.rest, hold: p.follow ? undefined : p.hold ?? [a, z] };
@@ -71,7 +76,7 @@ for (const film of pick) {
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-frames:v', '1', '-q:v', '4', join(out, 'films', `${film.id}.jpg`)], { stdio: 'inherit' });
   // (one file a film, so several runs can film side by side)
   writeFileSync(join(out, 'films', `${film.id}.json`), JSON.stringify({ w, h, n, first: a, still: !!film.rest, panes: film.panes.map((p) => ({ label: p.label, wide: +((p.wide ?? film.wide)).toFixed(2) })) }));
-  rmSync(dir, { recursive: true, force: true });
+  if (!process.env.FILM_KEEP) rmSync(dir, { recursive: true, force: true });
   console.log(`${film.id}: ${N} x ${n} frames, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 await b.close(); await server.close();

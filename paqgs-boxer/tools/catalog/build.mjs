@@ -4,11 +4,15 @@
 
      node tools/catalog/build.mjs <out> [site=on|off]
        -> <out>/index.html, <out>/assets/*.js (site=off: not rebuilt), <out>/data/catalog.json,
-          <out>/data/clips/<item>/<variant>/<fighter>.json, <out>/data/splats/splats_<fighter>.<blob>.json · .bin.gz.b64.txt · _atlas.webp
+          <out>/data/clips/<item>/<variant>/<fighter>.json, <out>/data/splats/splats_<fighter>.<blob>.json · .bin.gz.b64.txt · _atlas.webp,
+          <out>/data/light/<blob>/light_<fighter>_paint.webp · .bin.gz.b64.txt (variants with `light`)
 
    A variant's splats are named by the blob of their meta (the runtime keeps loaded splats by name, and two variants may
    show the same fighter from two commits). Their binary goes as the stored gzip in base64 text (.bin.gz.b64.txt: the
    page's host serves text, not .bin); the page decodes it and the runtime's loader inflates it as ever.
+   A variant's `light` ({ from, own, shade }): the light prototype's files for its splats (tools/mesh/light.py; `from`: their
+   folder in paqgs-boxer or 'git:<commit>:<folder>'), and how it is lit: own (the paint without its painter's shade), shade
+   ('cel' | 'brush'). The files are made for one build of the splats: the page refuses them on others (their sizes).
    Per frame, from the clip's own turns (each bone's local quaternion, multiplied down from the root; three.js axes):
      armL / armR: how far the upper arm is behind its girdle (deg; asin(-(R.clav^T d1)_z), d1 the upper arm's line, as
                   src/motion.ts rangesHeld measures it), waist: the chest's heading less the pelvis's (deg).        */
@@ -48,6 +52,17 @@ function splats(spec, f) {
   return { name, meta: splatsDone.get(name) };
 }
 
+/** the light prototype's files of a fighter, written once; their path in the page without the endings */
+const lightDone = new Set();
+function light(from, f) {
+  const src = (e) => from.startsWith('git:') ? git('show', `${from.slice(4)}/light_${f}${e}`) : readFileSync(join(HERE, from, `light_${f}${e}`));
+  const bin = src('.bin.gz'), tag = execFileSync('git', ['hash-object', '--stdin'], { input: bin }).toString().trim().slice(0, 7), at = `data/light/${tag}/light_${f}`;
+  if (!lightDone.has(at)) {
+    put(join(out, at + '.bin.gz.b64.txt'), bin.toString('base64')); put(join(out, at + '_paint.webp'), src('_paint.webp')); lightDone.add(at);
+  }
+  return at;
+}
+
 const Q = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
   2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
 const DEG = 180 / Math.PI, r1 = (x) => Math.round(x * 10) / 10;
@@ -79,6 +94,7 @@ for (const it of items) {
   const I = { ...it, variants: [] };
   for (const v of it.variants) {
     const V = { id: v.id, label: v.label, note: v.note, flag: v.flag ?? {}, grad: v.grad ?? true, made: v.made ?? null, per: {} };
+    if (v.light) V.lit = { own: !!v.light.own, shade: v.light.shade };
     for (const f of it.fighters) {
       const bytes = source(v.clip, f), clip = JSON.parse(bytes.toString()), sp = splats(v.splats, f);
       const at = `data/clips/${it.id}/${v.id}/${f}.json`;
@@ -86,7 +102,7 @@ for (const it of items) {
       const { m, most } = measure(sp.meta, clip);
       const events = (clip.events ?? []).filter((e) => e.type === 'lands' || e.type === 'punch').map((e) => ({ t: e.tick, name: e.name, type: e.type }));
       const blows = (clip.blows ?? []).map((b) => ({ name: b.name, hand: b.hand, from: b.from, lands: b.lands, fastest: b.fastest, path: b.path, elbow: b.elbow }));
-      V.per[f] = { clip: at, splats: sp.name, v: sp.meta.v ?? 1, frames: clip.frames.length, fps: clip.fps, events, blows, said: clip.said ?? null, metrics: m, most };
+      V.per[f] = { clip: at, splats: sp.name, light: v.light ? light(v.light.from, f) : undefined, v: sp.meta.v ?? 1, frames: clip.frames.length, fps: clip.fps, events, blows, said: clip.said ?? null, metrics: m, most };
       console.log(`${it.id}/${v.id}/${f}: ${clip.frames.length} frames; upper arms behind their girdles at most ${most.armL[0]} (L, ${most.armL[1]}) / ${most.armR[0]} (R, ${most.armR[1]}) deg, waist ${most.waist[0]} deg (${most.waist[1]})`);
     }
     I.variants.push(V);
@@ -96,7 +112,7 @@ for (const it of items) {
 // (every file's size, for the page's progress while it loads them)
 built.sizes = {};
 const walk = (d, rel) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name), r = `${rel}/${e.name}`; if (e.isDirectory()) walk(p, r); else built.sizes[r] = statSync(p).size; } };
-walk(join(data, 'splats'), 'data/splats'); walk(join(data, 'clips'), 'data/clips');
+walk(join(data, 'splats'), 'data/splats'); walk(join(data, 'clips'), 'data/clips'); if (lightDone.size) walk(join(data, 'light'), 'data/light');
 put(join(data, 'catalog.json'), JSON.stringify(built));
 console.log(`${built.items.length} items, ${splatsDone.size} splat sets -> ${data}`);
 

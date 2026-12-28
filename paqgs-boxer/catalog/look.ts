@@ -1,6 +1,11 @@
 // How the catalogues look at a fighter (catalog/main.ts, catalog/film.ts): the runtime's splat material with their own
 // views added (grey, the skin's strain, the discs held rigid), the floor, and the centre of mass drawn over the feet.
 import * as THREE from 'three';
+import { SHADES, PART_COLOURS } from '../src/splat';
+
+/** how a variant or a pane is lit (the light prototype, where its files are loaded): the paint without its painter's
+ *  shade, and the shade from the key light in two steps (clean, or broken into strokes) */
+export interface Lit { own?: boolean; shade?: 'cel' | 'brush' }
 
 /** the catalogue's own views of the runtime's material: grey, the skin's strain, and the discs held rigid (format 1) */
 export function patch(mat: THREE.ShaderMaterial, grad: boolean) {
@@ -24,11 +29,19 @@ if (uMode > 1.5) { float rr = clamp((vS.x - 1.3) / 0.6, 0.0, 1.0), bb = clamp((0
 }
 
 /** what is drawn: the paint, grey under a key light, or the skin's strain (grey, red where it stretches, blue where it is squeezed) */
-export const MODES: [string, string][] = [['paint', '칠'], ['gray', '회색'], ['strain', '살 늘어남']];
-export function setMode(mat: THREE.ShaderMaterial, mode: string) {
-  const m = MODES.findIndex(([k]) => k === mode);
-  (mat.uniforms.uMode as { value: number }).value = m;
-  (mat.uniforms.uLit as { value: number }).value = m === 0 ? 0 : 1.3;
+export const MODES: [string, string][] = [['paint', '칠'], ['gray', '회색'], ['strain', '살 늘어남'], ['parts', '부위']];
+/** `lit`: the light prototype's settings for this material (paint: as set; grey: the same shade on grey; parts: the
+ *  parts in their colours, where the material has them) */
+export function setMode(mat: THREE.ShaderMaterial, mode: string, lit?: Lit) {
+  const u = mat.uniforms as Record<string, { value: number | THREE.Vector3[] }>, has = 'uShade' in u;
+  const shade = !has || mode === 'strain' ? 0 : mode === 'parts' ? SHADES.parts : lit?.shade ? SHADES[lit.shade] : 0;
+  u.uMode.value = mode === 'gray' ? 1 : mode === 'strain' ? 2 : 0;
+  u.uLit.value = mode === 'strain' || (mode === 'gray' && !shade) ? 1.3 : 0;
+  if (has) {
+    u.uOwn.value = mode === 'paint' && lit?.own ? 1 : 0; u.uShade.value = shade;
+    const tint = mat.userData.shadows ??= (u.uShadow.value as THREE.Vector3[]).map((v) => v.clone());
+    (u.uShadow.value as THREE.Vector3[]).forEach((v, k) => (mode === 'parts' ? v.set(...PART_COLOURS[k]) : v.copy(tint[k])));
+  }
 }
 
 export function floorOf(scene: THREE.Scene, c: THREE.Vector3) {

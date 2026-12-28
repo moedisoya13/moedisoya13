@@ -222,7 +222,8 @@ def pack(masks, slack=1.3):
 
 def bake(B, t, b, rings=2):
     """The splats' patches drawn into one atlas. Returns the atlas (BGR), and per splat its centre in it and its 2x2 map
-    (texels a unit of the disc's axes), with the patches."""
+    (texels a unit of the disc's axes), with the patches. `B['layers']` (names to paints, as paint_of's): the same
+    patches drawn with those paints too, into B['atlases'] (the same places: another paint, the surface's normals)."""
     V, F = B['V'], B['F']; X, N = on_surface(B, t, b); R = radius(B, t, b); T = region(B, X[:, 2], TEXEL); U, W = frames(N); lab, lay = patches(X, N, R, T, U, W); ax = np.array([L['a'] for L in lay])
     Nt = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C = V[F].mean(1)
     # each triangle's patch: that of the nearest splat facing its way; then grown by `rings` rings over shared corners
@@ -246,16 +247,22 @@ def bake(B, t, b, rings=2):
     # the paint at every texel that sees the surface, in one go
     tid = np.concatenate([q['tid'][q['tid'] >= 0] for q in P]); bc = np.concatenate([q['bc'][q['tid'] >= 0] for q in P])
     paint_ = paint_of(B); col = np.concatenate([paint_(tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
-    Wa, Ha, at = pack([q['mask'] for q in P]); atlas = np.zeros((Ha, Wa, 3), np.uint8); s = 0
+    Wa, Ha, at = pack([q['mask'] for q in P])
     uvc = np.zeros((len(X), 2)); J = np.zeros((len(X), 2, 2))
-    for p, q in enumerate(P):
-        c = q['cam']; h, w = c.h, c.w; hit = q['tid'] >= 0; tile = np.zeros((h, w, 3), np.uint8); tile[hit] = col[s:s + hit.sum()]; s += hit.sum()
-        if hit.any() and not hit[q['mask']].all():   # texels off the surface (past the outline) take the nearest one on it
-            _, near = cv2.distanceTransformWithLabels((~hit).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-            src = np.zeros(near.max() + 1, int); ys, xs = np.nonzero(hit); src[near[ys, xs]] = ys * w + xs; tile = tile.reshape(-1, 3)[src[near]].reshape(h, w, 3)
-        x0, y0, tr = at[p]; mk = q['mask']; m = lab == p; uv = c.uv(X[m]); Jm = jacobian(c, U[m], W[m], R[m])
-        if tr: tile, mk, uv, Jm = tile.transpose(1, 0, 2), mk.T, uv[:, ::-1], Jm[:, ::-1]
-        dst = atlas[y0:y0 + mk.shape[0], x0:x0 + mk.shape[1]]; dst[mk] = tile[mk]; uvc[m] = uv + [x0, y0]; J[m] = Jm
+    def drawn(col):
+        atlas = np.zeros((Ha, Wa, 3), np.uint8); s = 0
+        for p, q in enumerate(P):
+            c = q['cam']; h, w = c.h, c.w; hit = q['tid'] >= 0; tile = np.zeros((h, w, 3), np.uint8); tile[hit] = col[s:s + hit.sum()]; s += hit.sum()
+            if hit.any() and not hit[q['mask']].all():   # texels off the surface (past the outline) take the nearest one on it
+                _, near = cv2.distanceTransformWithLabels((~hit).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+                src = np.zeros(near.max() + 1, int); ys, xs = np.nonzero(hit); src[near[ys, xs]] = ys * w + xs; tile = tile.reshape(-1, 3)[src[near]].reshape(h, w, 3)
+            x0, y0, tr = at[p]; mk = q['mask']; m = lab == p; uv = c.uv(X[m]); Jm = jacobian(c, U[m], W[m], R[m])
+            if tr: tile, mk, uv, Jm = tile.transpose(1, 0, 2), mk.T, uv[:, ::-1], Jm[:, ::-1]
+            dst = atlas[y0:y0 + mk.shape[0], x0:x0 + mk.shape[1]]; dst[mk] = tile[mk]; uvc[m] = uv + [x0, y0]; J[m] = Jm
+        return atlas
+    atlas = drawn(col)
+    if B.get('layers'):
+        B['atlases'] = {k: drawn(np.concatenate([f(tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)) for k, f in B['layers'].items()}
     print(f'  atlas {Wa} x {Ha} ({Wa * Ha / 1e6:.2f} M texels; the discs take {sum(q["mask"].sum() for q in P) / (Wa * Ha):.0%})')
     return atlas, uvc, J, lab, ax, U, W, R
 
@@ -307,12 +314,14 @@ def unpack_splats(meta, data, webp):
     atlas = cv2.imdecode(np.frombuffer(webp, np.uint8), cv2.IMREAD_COLOR)
     return dict(X=X, U=UR / R[:, None], W=WR / R[:, None], R=R, uv=uv / 16.0, J=J.reshape(n, 2, 2) / 127 * meta['jmax'], bone=bone.astype(int), w=w / 255.0, **g), atlas
 
-def build(name, cache=None):
+def build(name, cache=None, layers=None):
     """The splats of a fighter: a model's (a card in tools/characters: from_model, eight bones a splat with their weights' changes: format 3)
-    or body.py's."""
+    or body.py's. `layers`: for a model, a function of B giving more paints to draw into the same atlas places (bake)."""
     import model
     if model.card(name):
-        B = from_model(name, cache); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+        B = from_model(name, cache); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B)
+        if layers: B['layers'] = layers(B)
+        atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
         return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
     B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
     Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)

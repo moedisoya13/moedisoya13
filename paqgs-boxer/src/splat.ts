@@ -264,7 +264,9 @@ export interface MeshSplatMeta {
   /** the lowest point of each shoe as he rests (m), and the head and the gloves as balls in their bones' own frames */
   shape?: { sole: Record<string, number>; balls: Record<string, { bone: string; c: [number, number, number]; r: number }> };
 }
-export interface MeshSplatAsset { format: 'mesh'; meta: MeshSplatMeta; geometry: THREE.InstancedBufferGeometry; atlas: THREE.Texture }
+/** the light prototype's own files for a fighter (tools/mesh/light.py): the paint without its painter's shade */
+export interface MeshLight { paint: THREE.Texture; bend: THREE.DataTexture }
+export interface MeshSplatAsset { format: 'mesh'; meta: MeshSplatMeta; geometry: THREE.InstancedBufferGeometry; atlas: THREE.Texture; light?: MeshLight }
 
 const meshAssets = new Map<string, MeshSplatAsset>();
 const meshLoading = new Map<string, Promise<MeshSplatAsset>>();
@@ -278,6 +280,13 @@ async function inflate(buf: ArrayBuffer): Promise<ArrayBuffer> {
   const b = new Uint8Array(buf);
   if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;                    // (a server that sent it gzip-encoded: inflated already)
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+function atlasTexture(img: ImageBitmap) {
+  const t = new THREE.Texture(img);
+  t.colorSpace = THREE.NoColorSpace;                                  // (filtered as stored, decoded in the shader: as the QC)
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
+  return t;
 }
 
 /** Load a model's splats from `base` (once; concurrent calls share the load). `bin`: the splats' file's ending (gzip or
@@ -315,10 +324,7 @@ export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz')
         if (K === 8) g.setAttribute(key + '2', new THREE.InterleavedBufferAttribute(all, 4, 4, unit));
       }
       g.instanceCount = n;
-      const t = new THREE.Texture(img);
-      t.colorSpace = THREE.NoColorSpace;                                // (filtered as stored, decoded in the shader: as the QC)
-      t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
-      const a: MeshSplatAsset = { format: 'mesh', meta, geometry: g, atlas: t };
+      const a: MeshSplatAsset = { format: 'mesh', meta, geometry: g, atlas: atlasTexture(img) };
       meshAssets.set(name, a);
       return a;
     })();
@@ -326,6 +332,28 @@ export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz')
     p.catch(() => meshLoading.delete(name));
   }
   return p;
+}
+
+const LIGHT_WIDE = 2048;
+/** The light prototype's files for loaded splats (tools/mesh/light.py; `at`: their path without the endings, as
+ *  '/light/light_boss'): the paint without its painter's shade, and per splat the surface's bend under the disc and its
+ *  part. A material made of the asset after this can be lit (meshSplatMesh: uOwn, uShade); until then it draws as ever. */
+export async function loadMeshLight(asset: MeshSplatAsset, at: string, bin = '.bin.gz'): Promise<MeshLight> {
+  if (asset.light) return asset.light;
+  const [buf, img] = await Promise.all([
+    fetched(`${at}${bin}`).then((r) => r.arrayBuffer()).then(inflate),
+    fetched(`${at}_paint.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
+  ]);
+  const n = asset.meta.n;
+  if (buf.byteLength !== n * 7) throw new Error(`light ${at}: ${buf.byteLength} bytes for ${n} splats (7 each)`);
+  if (img.width !== asset.meta.atlas[0] || img.height !== asset.meta.atlas[1]) throw new Error(`light ${at}: the paint is not the atlas's size`);
+  // (a texture, two texels a splat, read by the splat's number: with the eight bones' the splats have fourteen
+  //  attributes of the sixteen WebGL 2 promises, and a browser may keep some of those)
+  const H = Math.ceil((n * 2) / LIGHT_WIDE), px = new Uint8Array(LIGHT_WIDE * H * 4), src = new Uint8Array(buf);
+  for (let i = 0; i < n; i++) px.set(src.subarray(i * 7, i * 7 + 7), i * 8);
+  const bend = new THREE.DataTexture(px, LIGHT_WIDE, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  bend.minFilter = THREE.NearestFilter; bend.magFilter = THREE.NearestFilter; bend.needsUpdate = true;
+  return (asset.light = { paint: atlasTexture(img), bend });
 }
 
 export function meshSplatAsset(name: string): MeshSplatAsset {
@@ -366,11 +394,22 @@ vec4 meshSplatWorld(out vec3 au, out vec3 av) {
   return vec4(C.xyz + au * position.x + av * position.y, 1.0);
 }`;
 
+/** the bend's numbers are stored over this (tools/mesh/light.py BEND) */
+const LIGHT_BEND = 2.0;
+/** how the light prototype shades (uShade): none (the paint as it is), two steps with a clean edge, two steps with the
+ *  edge broken into strokes, or the parts in their own colours (a view for checking them) */
+export const SHADES = { none: 0, cel: 1, brush: 2, parts: 3 } as const;
+
 const MESH_VS = /* glsl */ `
 ${MESH_SKIN_VS}
 uniform float uSink; uniform vec2 uAtlasSize; uniform float uJmax;
 attribute vec2 atlasAt; attribute vec4 atlasMap;
 varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
+#ifdef LIGHT
+uniform highp sampler2D uBend;
+vec4 s8(const in vec4 t) { vec4 v = t * 255.0; return (v - 256.0 * step(127.5, v)) / 127.0; }   // (signed bytes, over 127)
+varying vec2 vBend; varying vec3 vAs; varying vec3 vBs; varying vec3 vRest; varying float vPart;
+#endif
 #include <fog_pars_vertex>
 void main() {
   vec3 au, av;
@@ -386,12 +425,38 @@ void main() {
   vTex = (atlasAt / 16.0 + vec2(dot(atlasMap.xy, m), dot(atlasMap.zw, m))) / uAtlasSize;
   vN = normalize(cross(au, av));
   vEye = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : cameraPosition - wp.xyz;
+#ifdef LIGHT
+  // the surface's bend under the disc (tools/mesh/light.py): its normal leans from the disc's by p along the first axis
+  // and q along the second, each a plane over the disc. Moved with the disc: the axes' duals carry the lean.
+  float r0 = uR * uScale; vec3 a = au / (length(axU) * r0), b = av / (length(axV) * r0), nu = normalize(cross(a, b)); float det = dot(a, cross(b, nu));
+  vAs = cross(b, nu) / det; vBs = cross(nu, a) / det;
+  int id = gl_InstanceID * 2; ivec2 it = ivec2(id % ${LIGHT_WIDE}, id / ${LIGHT_WIDE});
+  vec4 bendA = s8(texelFetch(uBend, it, 0)), bendB = s8(texelFetch(uBend, it + ivec2(1, 0), 0));       // p0 px py q0; qx qy, the part
+  vBend = ${LIGHT_BEND.toFixed(1)} * vec2(bendA.x + dot(bendA.yz, position.xy), bendA.w + dot(bendB.xy, position.xy));
+  vRest = uLo / uScale + center * uSpan / uScale + (axU * position.x + axV * position.y) * uR / uScale;   // (where it is on the statue, metres)
+  vPart = bendB.z * 127.0;
+#endif
   #include <fog_vertex>
 }`;
 
 const MESH_FS = /* glsl */ `
 uniform sampler2D uAtlas; uniform vec2 uCut; uniform float uFlash; uniform float uLit; uniform vec3 uKeyDir;
 varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
+#ifdef LIGHT
+uniform sampler2D uPaint; uniform float uOwn; uniform float uShade; uniform vec4 uCel; uniform vec3 uShadow[6];
+varying vec2 vBend; varying vec3 vAs; varying vec3 vBs; varying vec3 vRest; varying float vPart;
+float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// strokes fixed to the statue's surface: long one way (down and aside), in two sizes; -1..1
+float strokes(vec3 p) {
+  vec3 q = vec3(dot(p, vec3(0.80, -0.35, 0.49)), dot(p, vec3(0.42, 0.90, -0.04)), dot(p, vec3(-0.43, 0.24, 0.87)));
+  return (vnoise(q * vec3(120.0, 15.0, 120.0)) - 0.5) * 1.4 + (vnoise(q * vec3(330.0, 44.0, 330.0) + 11.0) - 0.5) * 0.6;
+}
+#endif
 #include <common>
 #include <fog_pars_fragment>
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -401,10 +466,27 @@ void main() {
   if (r2 > uCut.x + uCut.y * ign(gl_FragCoord.xy)) discard;   // the Gaussian cut where it has faded, the fade dithered
   gl_FragDepth = gl_FragCoord.z + vDz * r2;                     // sunk with the distance from the centre: the nearer centre wins
   vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
+#ifdef LIGHT
+  if (uOwn > 0.5) col = toLinear(textureLod(uPaint, vTex, 0.0).rgb);   // (the paint without its painter's shade)
+#endif
   // the paint carries its light; uLit adds the key light's turn for a scene that wants it (0: as painted)
   vec3 n = normalize(vN);
   if (dot(n, vEye) < 0.0) n = -n;
   col *= 1.0 + uLit * (dot(n, uKeyDir) * 0.5 - 0.1);
+#ifdef LIGHT
+  // the light prototype: shade in two steps from the key light, by the surface's own normal under the disc (the disc's,
+  // leant by its bend); uCel: where the edge lies (the normal's cosine to the light), half its width, how far strokes
+  // move it, how much darker the strokes' own grain makes the shade
+  if (uShade > 0.5) {
+    int k = int(clamp(vPart, 0.0, 5.0) + 0.5);
+    if (uShade > 2.5) col = uShadow[k];
+    else {
+      float d = dot(normalize(n + vBend.x * vAs + vBend.y * vBs), uKeyDir) - uCel.x, g = uShade > 1.5 ? strokes(vRest) : 0.0;
+      float lit = smoothstep(-uCel.y, uCel.y, d + uCel.z * g);
+      col *= mix(uShadow[k] * (1.0 + uCel.w * g), vec3(1.0), lit);
+    }
+  }
+#endif
   col = mix(col, vec3(0.02), uFlash);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -417,6 +499,11 @@ varying vec2 vUv;
 void main() { vec3 au, av; vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * meshSplatWorld(au, av); }`;
 
 export interface MeshSplatUniforms { uFlash: { value: number }; uLit: { value: number }; uScale: { value: number } }
+/** the shade's colour on each part (what the paint is multiplied by in shadow; tools/mesh/flat.py TAGS' order: skin,
+ *  trunks, gloves, shoes, hair, other) */
+export const SHADOWS: [number, number, number][] = [[0.40, 0.25, 0.29], [0.34, 0.34, 0.47], [0.36, 0.31, 0.42], [0.36, 0.36, 0.46], [0.52, 0.42, 0.50], [0.40, 0.34, 0.42]];
+/** the parts' own colours in the parts view (uShade = SHADES.parts) */
+export const PART_COLOURS: [number, number, number][] = [[0.83, 0.42, 0.19], [0.03, 0.10, 0.62], [0.60, 0.03, 0.03], [0.08, 0.50, 0.08], [0.78, 0.58, 0.02], [0.30, 0.30, 0.30]];
 
 /** A painted-mesh splat character drawn on `skeleton` (whose inverses were taken in the statue's pose, at the world origin). */
 export function meshSplatMesh(asset: MeshSplatAsset, skeleton: THREE.Skeleton, scale = 1) {
@@ -427,9 +514,13 @@ export function meshSplatMesh(asset: MeshSplatAsset, skeleton: THREE.Skeleton, s
   const shared = { boneTexture: { value: skeleton.boneTexture }, uLo: { value: lo }, uSpan: { value: span }, uR: { value: m.R * scale }, uScale: { value: 1 } };
   const u = { uFlash: { value: 0 }, uLit: { value: 0 }, uScale: shared.uScale } satisfies MeshSplatUniforms;
   const defines: Record<string, string> = (m.v ?? 1) >= 3 ? { BONES8: '' } : {};
+  // (the light prototype, where its files are loaded: off until uOwn or uShade is set, and the picture is the shipped one)
+  const lit: Record<string, THREE.IUniform> = asset.light ? { uPaint: { value: asset.light.paint }, uBend: { value: asset.light.bend }, uOwn: { value: 0 }, uShade: { value: 0 }, uCel: { value: new THREE.Vector4(0.12, 0.03, 0.42, 0.22) },
+    uShadow: { value: SHADOWS.map((c) => new THREE.Vector3(...c)) } } : {};
+  if (asset.light) defines.LIGHT = '';
   const mat = new THREE.ShaderMaterial({
     defines, vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, ...u, uSink: { value: m.sink },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, ...u, ...lit, uSink: { value: m.sink },
       uAtlas: { value: asset.atlas }, uAtlasSize: { value: new THREE.Vector2(m.atlas[0], m.atlas[1]) }, uJmax: { value: m.jmax },
       uCut: { value: new THREE.Vector2(m.cut[0], m.cut[1]) }, uKeyDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() } },
   });

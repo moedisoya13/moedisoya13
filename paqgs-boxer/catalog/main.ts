@@ -3,19 +3,20 @@
 // per variant (adopt, hold, redo, a note) kept in the page's store (the artifact's `db`, collection `verdicts`, one
 // document per item and variant), which is read back before the next round of work.
 import * as THREE from 'three';
-import { loadMeshSplats } from '../src/splat';
+import { loadMeshSplats, loadMeshLight } from '../src/splat';
 import { Rig } from '../src/rig';
-import { patch, setMode, floorOf, comMarks, MODES } from './look';
+import { patch, setMode, floorOf, comMarks, MODES, type Lit } from './look';
 
 type MetricKey = 'armL' | 'armR' | 'waist';
 interface Per {
   clip: string; splats: string; v: number; frames: number; fps: number;
+  light?: string;                                                      // (the light prototype's files for these splats, without their endings)
   events: { t: number; name: string; type: string }[];
   blows: { name: string; hand: string; from: number; lands: number; fastest: number; path: number; elbow: number }[];
   said: Record<string, number> | null;
   metrics: Record<MetricKey, number[]>; most: Record<MetricKey, [number, number]>;
 }
-interface Variant { id: string; label: string; note: string; flag: Record<string, string>; grad: boolean; made: string | null; per: Record<string, Per> }
+interface Variant { id: string; label: string; note: string; flag: Record<string, string>; grad: boolean; made: string | null; per: Record<string, Per>; lit?: Lit }
 interface Item { id: string; title: string; date: string; commit: string; what: string; look: string; ask?: string; focus: [number, number] | null; view: string; fighters: string[]; variants: Variant[]; notes: string[]; aim?: Aim }
 /** an item's close-up (the view 'close'): the bone the camera keeps to, how far off it (m), the metres across a pane, the way it looks */
 interface Aim { at: string; off: [number, number, number]; wide: number; yaw: number; pitch: number }
@@ -66,7 +67,8 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   }
   const BIN = '.bin.gz.b64.txt';                                         // (tools/catalog/build.mjs)
   const clips = new Map<string, Clip>();
-  const loadedSplats = new Set<string>();
+  const loadedSplats = new Set<string>(), loadedLight = new Set<string>();
+  const LIGHT = ['_paint.webp', BIN];
 
   // ── the renderer: one canvas, a pane per variant ─────────────────────────────────────────────────────────────────────
   const cv = $<HTMLCanvasElement>('cv'), stage = $('stage');
@@ -333,6 +335,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
       const p = v.per[st.fighter];
       if (!clips.has(p.clip) && !got.has(p.clip)) need.push(p.clip);
       if (!loadedSplats.has(p.splats)) for (const e of ['.json', BIN, '_atlas.webp']) { const u = `data/splats/splats_${p.splats}${e}`; if (!got.has(u) && !need.includes(u)) need.push(u); }
+      if (p.light && !loadedLight.has(p.light)) for (const e of LIGHT) { const u = p.light + e; if (!got.has(u) && !need.includes(u)) need.push(u); }
     }
     const total = need.reduce((s, u) => s + (cat!.sizes[u] ?? 0), 0);
     let have = 0;
@@ -344,6 +347,8 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
       for (const u of need) if (u.startsWith('data/clips/')) { clips.set(u, JSON.parse(new TextDecoder().decode(got.get(u)!))); got.delete(u); }
       const assets = await Promise.all(it.variants.map((v) => loadMeshSplats(v.per[st.fighter].splats, 'data/splats/', BIN)));
       for (const v of it.variants) { const s = v.per[st.fighter].splats; loadedSplats.add(s); for (const e of ['.json', BIN, '_atlas.webp']) got.delete(`data/splats/splats_${s}${e}`); }
+      // (the light prototype's files, before the materials are made: a material made of splats that have them can be lit)
+      for (const [i, v] of it.variants.entries()) { const l = v.per[st.fighter].light; if (!l) continue; await loadMeshLight(assets[i], l, BIN); loadedLight.add(l); for (const e of LIGHT) got.delete(l + e); }
       if (my !== token) return;
       panes = it.variants.map((v, i) => {
         const per = v.per[st.fighter], key = `${it.id}/${v.id}/${st.fighter}`;
@@ -358,7 +363,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
         const m = comMarks(scene);
         const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
         const p: Pane = { v, per, rig, scene, cam, centre, shown: -1, ...m };
-        setMode(rig.mat, st.mode);
+        setMode(rig.mat, st.mode, v.lit);
         return p;
       });
       box.hidden = true;
@@ -374,7 +379,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
 
   function renderViews() {
     $('views').innerHTML = Object.entries(VIEWS).filter(([k]) => k !== 'close' || item()?.aim).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.view}">${v.label}</button>`).join('');
-    $('modes').innerHTML = MODES.map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.mode}">${t}</button>`).join('');
+    $('modes').innerHTML = MODES.filter(([k]) => k !== 'parts' || item()?.variants.some((v) => v.lit)).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.mode}">${t}</button>`).join('');
     $('speeds').innerHTML = SPEEDS.map((s) => `<button type="button" data-s="${s}" aria-pressed="${s === st.speed}">${s}×</button>`).join('');
     $('strainkey').hidden = st.mode !== 'strain';
   }
@@ -451,7 +456,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   $('loopbtn').addEventListener('click', () => { if (!item()?.focus) return; st.loop = !st.loop; $('loopbtn').setAttribute('aria-pressed', String(st.loop)); dirty = true; });
   $('speeds').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-s]'); if (b) { st.speed = +b.dataset.s!; renderViews(); } });
   $('views').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; look(b.dataset.k!); renderViews(); dirty = true; });
-  $('modes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.mode = b.dataset.k!; panes.forEach((p) => setMode(p.rig.mat, st.mode)); renderViews(); dirty = true; });
+  $('modes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.mode = b.dataset.k!; panes.forEach((p) => setMode(p.rig.mat, st.mode, p.v.lit)); renderViews(); dirty = true; });
   $('zin').addEventListener('click', () => { st.zoom = Math.max(0.25, st.zoom * 0.8); dirty = true; });
   $('zout').addEventListener('click', () => { st.zoom = Math.min(2.5, st.zoom * 1.25); dirty = true; });
   $('legend').addEventListener('click', (e) => {

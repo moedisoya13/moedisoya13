@@ -207,7 +207,7 @@ def analyse(B):
 
 def paints(B, P=None):
     """The fighter's paint again: {'dark', 'flat', 'tags'} as functions of points of the surface (triangles and their
-    barycentric coordinates), as B['colour'] is (BGR, 8 bits)."""
+    barycentric coordinates), as B['colour'] is (BGR, 8 bits); and 'ids', the points' tags (TAGS' places)."""
     P = P or analyse(B); F, base = B['F'], B['colour']
     part, mat, own, cen, hold, low, zone = P['part'], P['mat'], P['own'], P['cen'], P['hold'], P['low'], P['zone']
     def at(t, b):
@@ -224,7 +224,7 @@ def paints(B, P=None):
         c, Y, O, Yo, lp, known, head, sel = at(t, b); lo = lp / Yo; d = Y / np.maximum(lp, 1e-4)
         lo2 = np.where(lo < 1, lo ** 0.15, lo ** 0.6); d2 = np.where(d < 1, 1 - 0.3 * np.tanh((1 - d ** 0.8) / 0.3), d ** 0.8)
         def toned(O, Yo, Y2):
-            s = Y / Yo; wc = 0.5 * np.clip(2 * s, 0, 1)
+            s = Y / Yo; wc = 0.5 * np.clip(2 * s, 0, 1) + 0.5 * np.clip((s - 1.5) / 1.5, 0, 1)   # (a light on a dark part keeps its own hue: a dark colour's is not known well)
             way = (1 - wc)[:, None] * O / Yo[:, None] + wc[:, None] * c / np.maximum(Y, 1e-4)[:, None]; way /= (way @ LUM)[:, None]; return way * Y2[:, None]
         out = np.where(known[:, None], toned(O, Yo, Yo * lo2 * d2), c)
         # the face: no parts (a blush has no edge to cut along). What leans as the skin does is brought half way to the
@@ -243,11 +243,13 @@ def paints(B, P=None):
         return bgr8(np.where(known[:, None], O * (Y2 / Yo)[:, None], c))
     def tags(t, b):
         c, Y, O, Yo, lp, known, head, sel = at(t, b); return TAG_BGR[np.where(known, P['tag'][sel], 5)]
-    return dict(dark=dark, flat=flat, tags=tags), P
+    def ids(t, b):
+        c, Y, O, Yo, lp, known, head, sel = at(t, b); return np.where(known, P['tag'][sel], 5)
+    return dict(dark=dark, flat=flat, tags=tags, ids=ids), P
 
-def normals(B):
+def normals(B, texture=True):
     """The surface's own way at a point (the mesh's smooth normal, turned by the model's normal texture where it has
-    one), as a paint: three.js axes, -1..1 as 0..255 (BGR holds z, y, x: the page reads x, y, z)."""
+    one and `texture`), as a paint: three.js axes, -1..1 as 0..255 (BGR holds z, y, x: the page reads x, y, z)."""
     from figure import texcol
     import splats
     M = B['M']; V, F, N, UV, nrm = B['V'], B['F'], B['N'], M['UV'], M.get('nrm')
@@ -256,7 +258,7 @@ def normals(B):
     T = (e1 * u2[:, 1:] - e2 * u1[:, 1:]) * inv[:, None]; Bt = (e2 * u1[:, :1] - e1 * u2[:, :1]) * inv[:, None]    # dP/du, dP/dv (v from the bottom)
     def at(t, b):
         n = splats.unit((N[F[t]] * b[..., None]).sum(1))
-        if nrm is not None:
+        if nrm is not None and texture:
             m = texcol((UV[t] * b[..., None]).sum(1), nrm)[:, ::-1] / 255.0 * 2 - 1
             tt = T[t] - n * (T[t] * n).sum(1, keepdims=True); bb = Bt[t] - n * (Bt[t] * n).sum(1, keepdims=True)
             good = ok[t] & (np.linalg.norm(tt, axis=1) > 1e-9) & (np.linalg.norm(bb, axis=1) > 1e-9)
