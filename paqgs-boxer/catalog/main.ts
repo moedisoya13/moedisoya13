@@ -17,7 +17,7 @@ interface Per {
   metrics: Record<MetricKey, number[]>; most: Record<MetricKey, [number, number]>;
 }
 interface Variant { id: string; label: string; note: string; flag: Record<string, string>; grad: boolean; made: string | null; per: Record<string, Per>; lit?: Lit }
-interface Item { id: string; title: string; date: string; commit: string; what: string; look: string; ask?: string; focus: [number, number] | null; view: string; fighters: string[]; variants: Variant[]; notes: string[]; aim?: Aim }
+interface Item { com?: boolean; id: string; title: string; date: string; commit: string; what: string; look: string; ask?: string; focus: [number, number] | null; view: string; fighters: string[]; variants: Variant[]; notes: string[]; aim?: Aim }
 /** an item's close-up (the view 'close'): the bone the camera keeps to, how far off it (m), the metres across a pane, the way it looks */
 interface Aim { at: string; off: [number, number, number]; wide: number; yaw: number; pitch: number }
 interface Catalog { built: string; commit: string; items: Item[]; sizes: Record<string, number> }
@@ -90,7 +90,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     const f = (clips.get(p.per.clip) as Clip).frames[i];
     p.rig.frame(f.move, f.q);
     const c = p.rig.centreOfMass(tmp);
-    p.com.visible = p.ring.visible = p.line.visible = !!c;
+    p.com.visible = p.ring.visible = p.line.visible = !!c && item()?.com !== false;      // (an item about the paint: no marks over it)
     if (c) {
       p.com.position.copy(c); p.ring.position.set(c.x, 0.001, c.z);
       p.line.position.set(c.x, 0, c.z); p.line.scale.set(1, c.y, 1);

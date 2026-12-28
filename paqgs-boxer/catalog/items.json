@@ -1,6 +1,34 @@
 {
-  "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령.",
+  "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령. light: 빛 시제품 파일({ from: 폴더 또는 'git:<커밋>:<폴더>', own: 걷어낸 칠, shade: 'cel' | 'brush' }). com: false면 무게 중심 표시를 끔.",
   "items": [
+    {
+      "id": "light",
+      "title": "칠 걷어내기 · 그림자 두 가지 (3단계 시제품)",
+      "date": "2026-12-28",
+      "commit": "4ee9221",
+      "what": "칠에 그려져 있던 어두운 그늘만 걷어내고(붓 결 · 하이라이트 · 무늬 · 얼굴 선은 남김), 그늘은 빛에서 새로 만듦: 빛을 받는 쪽과 그늘 쪽 두 단계. 그림자 경계는 두 가지: 만화(깨끗한 경계)와 붓질(경계가 붓 자국으로 끊기고 그늘 안에 결이 있음). 그늘 색은 부위(피부 · 트렁크 · 글러브 · 신발 · 머리칼)마다 따로. splat과 동작은 배포본 그대로이고, 빛 파일만 더해짐(한 명에 1.0~1.4 MB). 다른 몸이 드리우는 그림자는 이 시제품에 없음.",
+      "look": "\"확대\" 시점에서 가슴 · 배 · 팔: '지금 칠'은 몸을 돌려도 그늘이 살에 붙어 따라 돌고, 그림자 변형은 그늘이 빛 쪽(오른쪽 위 앞)에 맞춰 바뀜. 프레임을 넘기거나 화면을 끌어 돌려 보면 차이가 잘 보임. 얼굴은 '앞' 시점에서. '회색'으로 바꾸면 그림자 모양만, '부위'로 바꾸면 부위 나눔이 보임.",
+      "ask": "① 걷어낸 칠을 채택할지(‘걷어낸 칠’에 채택 또는 다시), ② 그림자를 넣을지, 넣는다면 만화와 붓질 중 무엇인지(해당 변형에 채택) 판정해 주세요. 그림자를 넣지 않으려면 두 그림자 변형에 '다시'나 메모를 남겨 주세요.",
+      "focus": null,
+      "view": "close",
+      "com": false,
+      "aim": { "at": "chest", "off": [0, 0.04, 0], "wide": 0.95, "yaw": 25, "pitch": 4 },
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "now", "label": "지금 칠", "note": "배포본 그대로: 그늘이 칠에 그려져 있음", "clip": "git:87fd28a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:87fd28a"},
+        {"id": "own", "label": "걷어낸 칠", "note": "어두운 그늘만 걷음, 빛 없음", "clip": "git:87fd28a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:87fd28a", "light": {"from": "git:4ee9221:paqgs-boxer/proto/light", "own": true}},
+        {"id": "cel", "label": "+ 만화 그림자", "note": "두 단계, 깨끗한 경계", "clip": "git:87fd28a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:87fd28a", "light": {"from": "git:4ee9221:paqgs-boxer/proto/light", "own": true, "shade": "cel"}},
+        {"id": "brush", "label": "+ 붓질 그림자", "note": "두 단계, 붓 자국 경계", "clip": "git:87fd28a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:87fd28a", "light": {"from": "git:4ee9221:paqgs-boxer/proto/light", "own": true, "shade": "brush"}}
+      ],
+      "notes": [
+        "피부 밝기의 폭(밝은 10 %와 어두운 10 % 사이, 사진의 stop 단위): boss 2.08 → 0.79, slugger 2.06 → 0.82, swarmer 1.81 → 0.73, infighter 1.30 → 0.51, outboxer 1.36 → 0.47. 0이면 완전히 평평한 색.",
+        "splat은 배포본을 다시 구워 바이트까지 같은지 확인한 뒤 그 자리에 맞춰 만듦. 빛 파일을 실어도 끄면 배포본과 같은 그림(다섯 명, 프레임 파일이 바이트까지 같음).",
+        "그림자 경계가 원판마다 계단지지 않게, 원판 밑 표면의 굽음을 원판마다 6개 숫자로 실음. 원판의 방향이 표면의 방향에서 벗어난 각(평균): 13.6~15.0° → 6.1~7.1°.",
+        "용량: 걷어낸 칠은 지금 칠을 대신하므로 늘지 않음(0.70~0.99 MB, 지금 0.70~1.01 MB). 굽음과 부위가 한 명에 0.33~0.37 MB 더해짐.",
+        "그리는 시간은 재지 않음. 머리칼 · 손가락처럼 가는 곳은 그림자 경계가 잘게 끊김.",
+        "부위 나눔의 알려진 흠: 눈썹 · 눈 · 입 선은 '기타', infighter 신발과 트렁크 단의 작은 조각 몇 개가 피부, slugger 트렁크 뒤의 조각 하나가 기타."
+      ]
+    },
     {
       "id": "bones8",
       "title": "찢어진 틈 메우기: splat마다 뼈 8개",
