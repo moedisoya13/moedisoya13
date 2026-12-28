@@ -10,7 +10,11 @@ posed offsets taken in the posed skin's plane, so a curve is not a stretch): s1 
 length (rigid splats tear apart there), s2 under 0.6 skin pushed together (it folds; splats pile up). Reported as shares
 of the surface (by area), per control bone the skin mostly moves with, and the worst frame. The same per triangle is
 kept as `tri_*` for reference only: a sliver triangle's own stretch is large for tiny moves and says nothing about holes.
-Variants (the skinning): lbs (twist bones on), lbs-notwist (each limb turns as one bone), dq (dual quaternions)."""
+Variants (the skinning): lbs (twist bones on), lbs-notwist (each limb turns as one bone), dq (dual quaternions).
+The baseline (tools/mesh/deform_baseline.json; decided 2026-12-29: the numbers of the 45-degree 1-2-3 clips, the shipped
+skinning `lbs`): after the variants, `save` writes this fighter's shares (mean and worst frame, stretched and squeezed)
+there; `check` compares with them and ends with exit code 1 when any is worse (more than the last digit kept: 0.0001
+of a percent). A motion that must be worse is a decision: the baseline is saved again only when that is approved."""
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np, cv2
@@ -18,6 +22,7 @@ import model, rig
 from figure import surface, texcol
 
 LIMITS = dict(stretch=1.7, squeeze=0.6)
+BASELINE = os.path.join(HERE, 'deform_baseline.json'); KEPT = ('stretched_mean', 'stretched_max', 'squeezed_mean', 'squeezed_max'); SLACK = 1e-6
 VARIANTS = {'lbs': dict(dq=False, twist=True), 'lbs-notwist': dict(dq=False, twist=False), 'dq': dict(dq=True, twist=True)}
 
 def qmat(q):
@@ -112,7 +117,8 @@ def close(M, P, p1, p2, title):
     return np.hstack(tiles)
 
 if __name__ == '__main__':
-    name, clips, out = sys.argv[1], sys.argv[2].split(','), sys.argv[3]; variants = sys.argv[4:] or list(VARIANTS); os.makedirs(out, exist_ok=True)
+    name, clips, out = sys.argv[1], sys.argv[2].split(','), sys.argv[3]; flags = [a for a in sys.argv[4:] if a in ('save', 'check')]
+    variants = [a for a in sys.argv[4:] if a not in flags] or list(VARIANTS); os.makedirs(out, exist_ok=True)
     M = model.build(name, out); V3 = model.three(M['V']); F = M['F']; pt = Patches(M); own = owners(M)
     poses = [(f'pose:{k}', {b: rig.from_euler(v) for b, v in r.items()}, None) for k, r in rig.POSES.items()] + frames_of(clips)
     res = {}; rows = []
@@ -139,3 +145,15 @@ if __name__ == '__main__':
         rows.append(close(M, worst[2], worst[3], worst[4], f'{vn} {worst[1]}'))
     json.dump(res, open(os.path.join(out, f'deform_{name}.json'), 'w'))
     cv2.imwrite(os.path.join(out, f'deform_{name}.jpg'), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    if flags:
+        if 'lbs' not in res: print('the baseline is of the shipped skinning: run the variant lbs'); sys.exit(2)
+        base = json.load(open(BASELINE)) if os.path.exists(BASELINE) else {}; now = {k: round(res['lbs']['summary'][k], 8) for k in KEPT}
+        if 'check' in flags:
+            if name not in base: print(f'  {name}: no baseline saved'); sys.exit(1)
+            worse = [k for k in KEPT if now[k] > base[name][k] + SLACK]
+            for k in KEPT: print(f'  {name} {k:15s} {100 * now[k]:.4f} % (baseline {100 * base[name][k]:.4f} %)' + ('  WORSE' if k in worse else ''))
+            if worse: print(f'  {name}: the skin is worse than the baseline ({", ".join(worse)})'); sys.exit(1)
+            print(f'  {name}: within the baseline')
+        if 'save' in flags:
+            base[name] = dict(now, clips=[os.path.basename(c) for c in clips], worst=res['lbs']['summary']['worst'])
+            json.dump(dict(sorted(base.items())), open(BASELINE, 'w'), indent=1); open(BASELINE, 'a').write('\n'); print(f'  {name}: baseline saved -> {BASELINE}')

@@ -51,7 +51,7 @@ T자세 GLB 인물(`tools/art/swarmer.glb` · `slugger.glb` · `infighter.glb` �
 ```sh
 python3 -I tools/mesh/model.py <이름> <out>        # 관절 · 변형 뼈 · 가중치(<out>/model_<이름>.npz에 저장해 다시 씀; 메시 · 카드에서 나온 관절 · `model.py` · `rig.py`가 바뀌면 새로 셈), 손가락 길이 · 무게를 찍고 T자세(관절 점) · rest · 가드 · 스트레이트 <out>/model_<이름>.jpg
 python3 -I tools/mesh/splats.py <이름> <out>       # 형식 3 splat(뼈 여덟과 가중치 기울기)과 QC, 위와 같은 <out>
-python3 -I tools/mesh/deform_qc.py <이름> <클립.json>[,<클립.json>...] <out> [lbs|lbs-notwist|dq ...]   # 살의 늘어남 · 눌림 <out>/deform_<이름>.json · .jpg (기록만, 기준선보다 나빠지지 않게)
+python3 -I tools/mesh/deform_qc.py <이름> <클립.json>[,<클립.json>...] <out> [lbs|lbs-notwist|dq ...]   # 살의 늘어남 · 눌림 <out>/deform_<이름>.json · .jpg. 끝에 `check`: `tools/mesh/deform_baseline.json`(45° 1-2-3의 평균 · 가장 나쁜 프레임, 늘어남 · 눌림 네 수치)보다 하나라도 나쁘면 종료 코드 1, `save`: 이 인물의 기준선을 다시 저장(승인받은 때만)
 python3 -I tools/mesh/holes_qc.py <이름> <클립.json> <out> [splats 폴더=public/splats]   # 구멍 문턱: 확대 30장에서 구멍(splat이 없는 픽셀 + 앞쪽 살이 3 mm 넘게 벌어져 3 cm 넘게 뒤가 비치는 픽셀) ≤ 메시 픽셀의 0.01 %(넘으면 종료 코드 1) <out>/holes_<이름>.jpg · .json. 몸 윤곽 밖으로 3 mm 넘게 나온 splat 픽셀도 적음(문턱 없음, 그림에서 하늘색)
 python3 -I tools/mesh/bones_try.py <이름> <클립.json> <out> <K>   # 시험: splat 하나가 뼈를 K개 담으면 구멍이 얼마인지(배포본은 12-28부터 8개). 뒤에 `film 60 80 0.24`를 붙이면 지금과 나란히 찍은 확대 영상 <out>/films/tears.mp4 · tears-marked.mp4
 ```

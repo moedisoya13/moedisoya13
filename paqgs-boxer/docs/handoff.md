@@ -86,7 +86,7 @@
 답에서 나온 작업 순서:
 1. **3단계 칠과 빛**: 시제품을 변형 비교 카탈로그의 맨 위 항목 `light`에 올림(지금 칠 / 걷어낸 칠 / + 만화 그림자 / + 붓질 그림자, 다섯 명). **판정 대기**: 걷어낸 칠을 채택할지, 그림자를 넣을지와 만화 · 붓질 중 무엇인지. 판정 전까지 배포본(`public/splats`)은 그대로. 채택되면: 걷어낸 칠을 배포 아틀라스로, 굽음과 부위를 splat 형식에 넣거나 곁 파일로 배포, 다른 몸이 드리우는 그림자와 그리는 시간 측정.
 2. 모델 다시 세우기: boss 키 2.06 m, outboxer 약 75 kg, 머리칼 splat 더 잘게. 글러브는 모두 복싱 글러브, 디자인은 원화: 저장소의 원화(`tools/art`)에서 먼저 찾고, 모델 파일이 필요하면 요청.
-3. 살 기준선: 지금 45° 클립의 수치를 파일로 저장하고 나빠지면 QC가 멈추게(허리를 55°로 바꾸기 **전에**).
+3. 살 기준선: **끝남**(`tools/mesh/deform_baseline.json`, `deform_qc.py … lbs check`). 지금 클립은 통과하고, 허리 55° 클립(`catalog/clips/open/55_outboxer.json`)은 네 수치 모두 나빠져 멈춤(가장 나쁜 프레임 늘어남 1.74 → 1.96 %, 눌림 3.93 → 4.07 %). **허리 55°로 다시 쓰면 이 QC가 멈추므로, 그때 기준선을 55°의 수치로 다시 저장할지 사용자에게 물어야 함.**
 4. 1-2-3 다시 쓰기: 허리 55°(swarmer만 45°), boss 가드는 손을 벌림, outboxer 훅을 길게(팔꿈치 각을 키움), 더 먼 곳에서 시작해 스텝을 늘림. 메모 "위력 없는 훅 모션 audit.": 훅이 왜 힘없어 보이는지(주먹 속도, 허리 · 골반 회전, 체중 이동)를 재서 보고하고 고칠 안을 냄.
 5. 다음 동작(4단계): 발놀림(앞뒤 · 옆 · 연속 스텝)과 막기. 영상은 사용자가 보냄. 상대와 판정은 5단계에서 새 몸으로.
 6. 쓰지 않는 옛 파일의 지울 목록을 만들어 승인 요청(승인 전에는 지우지 않음).
@@ -114,6 +114,7 @@ python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 �
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
+python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 45° 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
 python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 1~3분, 스스로 네 갈래로 나눠 돎)
 python3 -I tools/mesh/bones_try.py <이름> <clip.json> <out> 8    # 시험: splat이 뼈를 K개 담으면 구멍이 얼마인지(형식 3을 정할 때 씀)
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>

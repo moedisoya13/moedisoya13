@@ -1,0 +1,52 @@
+{
+ "boss": {
+  "stretched_mean": 0.02068367,
+  "stretched_max": 0.03478415,
+  "squeezed_mean": 0.0343788,
+  "squeezed_max": 0.05466757,
+  "clips": [
+   "1-2-3_new_boss.json"
+  ],
+  "worst": "1-2-3:66"
+ },
+ "infighter": {
+  "stretched_mean": 0.01490215,
+  "stretched_max": 0.02214904,
+  "squeezed_mean": 0.02565822,
+  "squeezed_max": 0.03899815,
+  "clips": [
+   "1-2-3_new_infighter.json"
+  ],
+  "worst": "1-2-3:67"
+ },
+ "outboxer": {
+  "stretched_mean": 0.01270999,
+  "stretched_max": 0.01738617,
+  "squeezed_mean": 0.02746195,
+  "squeezed_max": 0.03925769,
+  "clips": [
+   "1-2-3_new_outboxer.json"
+  ],
+  "worst": "1-2-3:67"
+ },
+ "slugger": {
+  "stretched_mean": 0.02266236,
+  "stretched_max": 0.03157852,
+  "squeezed_mean": 0.03215718,
+  "squeezed_max": 0.04816163,
+  "clips": [
+   "1-2-3_new_slugger.json"
+  ],
+  "worst": "1-2-3:67"
+ },
+ "swarmer": {
+  "stretched_mean": 0.01365859,
+  "stretched_max": 0.01840365,
+  "squeezed_mean": 0.02310613,
+  "squeezed_max": 0.03362545,
+  "clips": [
+   "1-2-3_new_swarmer.json"
+  ],
+  "worst": "1-2-3:67"
+ }
+}
