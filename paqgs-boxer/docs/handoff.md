@@ -89,7 +89,9 @@
 3. 살 기준선: **끝남**(`tools/mesh/deform_baseline.json`, `deform_qc.py … lbs check`). 지금 클립은 통과하고, 허리 55° 클립(`catalog/clips/open/55_outboxer.json`)은 네 수치 모두 나빠져 멈춤(가장 나쁜 프레임 늘어남 1.74 → 1.96 %, 눌림 3.93 → 4.07 %). **허리 55°로 다시 쓰면 이 QC가 멈추므로, 그때 기준선을 55°의 수치로 다시 저장할지 사용자에게 물어야 함.**
 4. 1-2-3 다시 쓰기: 허리 55°(swarmer만 45°), boss 가드는 손을 벌림, outboxer 훅을 길게(팔꿈치 각을 키움), 더 먼 곳에서 시작해 스텝을 늘림. 메모 "위력 없는 훅 모션 audit.": 훅이 왜 힘없어 보이는지(주먹 속도, 허리 · 골반 회전, 체중 이동)를 재서 보고하고 고칠 안을 냄.
 5. 다음 동작(4단계): 발놀림(앞뒤 · 옆 · 연속 스텝)과 막기. 영상은 사용자가 보냄. 상대와 판정은 5단계에서 새 몸으로.
-6. 쓰지 않는 옛 파일의 지울 목록을 만들어 승인 요청(승인 전에는 지우지 않음).
+6. 쓰지 않는 옛 파일의 지울 목록: 만들어 `pending.md`의 "지울 목록"에 적음. **승인 대기**(승인 전에는 지우지 않음).
+
+훅 audit(`tools/motion/blow_audit.py`)의 결과와 고칠 안, 글러브 원화 확인(slugger · swarmer만 저장소에 있음; boss · infighter · outboxer는 요청해야 함)도 `pending.md`의 같은 날짜 절에 있다. 요점: 지금 훅은 몸통이 닿기 6프레임 전에 다 돌고 멈춘 뒤 팔만으로 닿는다(닿는 순간 가슴 120 deg/s, 최고는 1310 deg/s). 원본은 닿는 순간에 가장 빨리 돈다.
 
 받기로 한 자료: 리깅된 FBX, 동작 영상(막고 있지 않음).
 
@@ -113,6 +115,7 @@ python3 -I tools/mesh/model.py <이름> <out>                # GLB → 뼈대 ·
 python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 대조 QC
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
+python3 -I tools/motion/blow_audit.py public/splats/splats_<이름>.json <clip.json>   # 주먹마다: 주먹 속도, 골반 · 가슴 회전과 시점, 몸통이 실어 준 몫, 운동량 (문턱 없음, 읽는 수치)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 45° 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
 python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 1~3분, 스스로 네 갈래로 나눠 돎)
