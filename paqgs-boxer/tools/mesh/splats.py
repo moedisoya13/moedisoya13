@@ -29,6 +29,10 @@ TEXEL = dict(body=0.0015, head=0.00075)
 # pixel wide at 2 mm a pixel); at most BEND (half a pixel there; 1.75 times the splats of the regions' radii alone),
 # down to RMIN. (Bent inward, the rim sinks into the surface and is hidden.)
 BEND, RMIN = 0.001, 0.003
+# a model's fighter: smaller too where the skin's weights bend within a disc (bent_radius): at most this much. On the boss's
+# hook (as it lands and 9 frames before, ten close-ups at 1 mm) torn / outside the outline: 128 / 315 px without, 267 / 224
+# at 0.2, 82 / 254 at 0.1, 54 / 58 at 0.05 (14 % more splats)
+BOW = 0.05
 # centres at least this many radii apart (each its own; normals more than 73 degrees apart do not count, so the two faces
 # of an ear or a curl both get theirs): every point of the surface then lies within about 0.7 R of a centre, where the
 # disc is solid to 0.85 R (its edge is dithered from there to R)
@@ -53,6 +57,15 @@ def vertex_radius(B):
     d = V[E[:, 1]] - V[E[:, 0]]; k = np.maximum(((N[E[:, 1]] - N[E[:, 0]]) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0)
     kv = np.zeros(len(V)); np.maximum.at(kv, E[:, 0], k); np.maximum.at(kv, E[:, 1], k)
     return np.clip(np.sqrt(2 * BEND / np.maximum(kv, 1e-6)), RMIN, region(B, V[:, 2], RADIUS))
+
+def bent_radius(B, Rv):
+    """`Rv`, less where the skin's weights bend within a disc: a disc is carried by its centre and the ends of its axes, so
+    it stays flat where the skin under it folds or fans out, and its rim stands off. The bend is how far the weights
+    halfway along an axis are from the middle of its ends' (summed over the bones); it goes as the radius squared, so
+    the radius is what brings it to BOW."""
+    V, N = B['V'], B['N']; U, W = frames(N); R = Rv[:, None]; at = lambda P: weights_at(B, P, N); C = at(V)
+    bend = np.max([np.abs(at(V + a * R) + at(V - a * R) - 2 * C).sum(1) for a in (U, W, unit(U + W), unit(U - W))], 0) / 2
+    return np.clip(Rv * np.sqrt(BOW / np.maximum(bend, BOW)), RMIN, None)
 
 def radius(B, t, b):
     """At points of the surface: the corners' radii blended, at most the region's there (so a radius is at most 8 texels)."""
@@ -275,7 +288,7 @@ def build(name, cache=None):
     or body.py's."""
     import model
     if model.card(name):
-        B = from_model(name, cache); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+        B = from_model(name, cache); B['Rv'] = bent_radius(B, vertex_radius(B)); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
         return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
     B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
     Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
