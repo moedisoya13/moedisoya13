@@ -16,7 +16,9 @@ interface Per {
   metrics: Record<MetricKey, number[]>; most: Record<MetricKey, [number, number]>;
 }
 interface Variant { id: string; label: string; note: string; flag: Record<string, string>; grad: boolean; made: string | null; per: Record<string, Per> }
-interface Item { id: string; title: string; date: string; commit: string; what: string; look: string; ask?: string; focus: [number, number] | null; view: string; fighters: string[]; variants: Variant[]; notes: string[] }
+interface Item { id: string; title: string; date: string; commit: string; what: string; look: string; ask?: string; focus: [number, number] | null; view: string; fighters: string[]; variants: Variant[]; notes: string[]; aim?: Aim }
+/** an item's close-up (the view 'close'): the bone the camera keeps to, how far off it (m), the metres across a pane, the way it looks */
+interface Aim { at: string; off: [number, number, number]; wide: number; yaw: number; pitch: number }
 interface Catalog { built: string; commit: string; items: Item[]; sizes: Record<string, number> }
 interface Clip { frames: { move: number[]; q: number[][] }[] }
 interface Verdict { item: string; variant: string; verdict: string | null; memo: string; scene: { fighter: string; frame: number; view: string; mode: string }; at: string }
@@ -26,7 +28,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const VIEWS: Record<string, { label: string; yaw: number; pitch: number }> = {
     front: { label: '앞', yaw: 0, pitch: 6 }, q34: { label: '3/4', yaw: 38, pitch: 10 }, side: { label: '옆', yaw: -90, pitch: 6 },
-    back: { label: '뒤', yaw: 180, pitch: 10 }, top: { label: '위', yaw: 180, pitch: 72 },
+    back: { label: '뒤', yaw: 180, pitch: 10 }, top: { label: '위', yaw: 180, pitch: 72 }, close: { label: '확대', yaw: 0, pitch: 0 },
   };
   const SPEEDS = [0.25, 0.5, 1];
   const METRICS: [MetricKey, string][] = [['armL', '앞손(왼)이 어깨대 뒤로 간 각'], ['armR', '뒷손(오른)이 어깨대 뒤로 간 각'], ['waist', '허리 꼬임 (가슴 − 골반)']];
@@ -37,7 +39,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let cat: Catalog | null = null;
-  const st = { item: '', fighter: '', frame: 0, playing: !reduced, speed: 0.5, loop: true, view: 'back', mode: 'paint', yaw: 180, pitch: 10, zoom: 1, hidden: [] as string[], drafts: {} as Record<string, string> };
+  const st = { item: '', fighter: '', frame: 0, playing: !reduced, speed: 0.5, loop: true, view: 'back', mode: 'paint', yaw: 180, pitch: 10, zoom: 1, close: false, hidden: [] as string[], drafts: {} as Record<string, string> };
 
   // ── loading, with the bytes counted (the runtime's loader fetches by URL: those already here are handed over) ──────────
   const got = new Map<string, ArrayBuffer>();
@@ -125,13 +127,16 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     const yaw = (st.yaw * Math.PI) / 180, pitch = (st.pitch * Math.PI) / 180;
     // (far enough that a fighter fits: 2.3 m tall and 1.4 m across, whatever the pane's shape; the zoom on top)
     const t = Math.tan((15 * Math.PI) / 180), dist = st.zoom * Math.max(1.15 / t, 0.7 / (t * (pw / ph)));
+    const aim = st.close ? item()?.aim : undefined, c = new THREE.Vector3();
     show.forEach((p, i) => {
       poseTo(p, Math.min(Math.floor(st.frame), p.per.frames - 1));
+      let far = dist; c.copy(p.centre);
+      if (aim) { p.rig.root.updateMatrixWorld(true); p.rig.bone(aim.at).getWorldPosition(c).add(tmp.set(...aim.off)); far = (st.zoom * aim.wide) / (2 * t * (pw / ph)); }
       const x = (i % L.cols) * pw, y = H - (Math.floor(i / L.cols) + 1) * ph;
       renderer!.setViewport(x, y, pw, ph); renderer!.setScissor(x, y, pw, ph);
       p.cam.aspect = pw / ph; p.cam.updateProjectionMatrix();
-      p.cam.position.set(p.centre.x + dist * Math.sin(yaw) * Math.cos(pitch), p.centre.y + dist * Math.sin(pitch), p.centre.z + dist * Math.cos(yaw) * Math.cos(pitch));
-      p.cam.lookAt(p.centre);
+      p.cam.position.set(c.x + far * Math.sin(yaw) * Math.cos(pitch), c.y + far * Math.sin(pitch), c.z + far * Math.cos(yaw) * Math.cos(pitch));
+      p.cam.lookAt(c);
       renderer!.render(p.scene, p.cam);
     });
     if (show.length < L.cols * L.rows) { const x = (show.length % L.cols) * pw, y = H - (Math.floor(show.length / L.cols) + 1) * ph; renderer.setViewport(x, y, pw, ph); renderer.setScissor(x, y, pw, ph); renderer.clear(); }
@@ -153,6 +158,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
 
   // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
   const item = () => cat?.items.find((i) => i.id === st.item) ?? null;
+  const look = (k: string) => { st.view = k; st.yaw = VIEWS[k].yaw; st.pitch = VIEWS[k].pitch; const a = k === 'close' ? item()?.aim : undefined; st.close = !!a; if (a) { st.yaw = a.yaw; st.pitch = a.pitch; } };
   function fail(msg: string) { const e = $('err'); e.hidden = false; e.textContent = msg; }
 
   function renderItems() {
@@ -315,7 +321,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     st.item = it.id;
     st.fighter = fighter && it.fighters.includes(fighter) ? fighter : it.fighters.includes(st.fighter) ? st.fighter : it.fighters[0];
     if (changed) {
-      const v = VIEWS[it.view] ?? VIEWS.q34; st.view = it.view in VIEWS ? it.view : 'q34'; st.yaw = v.yaw; st.pitch = v.pitch;
+      look(it.view in VIEWS ? it.view : 'q34');
       st.hidden = []; st.loop = !!it.focus;
       if (it.focus) st.frame = it.focus[0];
     }
@@ -367,7 +373,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   }
 
   function renderViews() {
-    $('views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.view}">${v.label}</button>`).join('');
+    $('views').innerHTML = Object.entries(VIEWS).filter(([k]) => k !== 'close' || item()?.aim).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.view}">${v.label}</button>`).join('');
     $('modes').innerHTML = MODES.map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === st.mode}">${t}</button>`).join('');
     $('speeds').innerHTML = SPEEDS.map((s) => `<button type="button" data-s="${s}" aria-pressed="${s === st.speed}">${s}×</button>`).join('');
     $('strainkey').hidden = st.mode !== 'strain';
@@ -444,7 +450,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   $('frame').addEventListener('input', (e) => { st.frame = +(e.target as HTMLInputElement).value; st.playing = false; dirty = true; });
   $('loopbtn').addEventListener('click', () => { if (!item()?.focus) return; st.loop = !st.loop; $('loopbtn').setAttribute('aria-pressed', String(st.loop)); dirty = true; });
   $('speeds').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-s]'); if (b) { st.speed = +b.dataset.s!; renderViews(); } });
-  $('views').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.view = b.dataset.k!; st.yaw = VIEWS[st.view].yaw; st.pitch = VIEWS[st.view].pitch; renderViews(); dirty = true; });
+  $('views').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; look(b.dataset.k!); renderViews(); dirty = true; });
   $('modes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (!b) return; st.mode = b.dataset.k!; panes.forEach((p) => setMode(p.rig.mat, st.mode)); renderViews(); dirty = true; });
   $('zin').addEventListener('click', () => { st.zoom = Math.max(0.25, st.zoom * 0.8); dirty = true; });
   $('zout').addEventListener('click', () => { st.zoom = Math.min(2.5, st.zoom * 1.25); dirty = true; });
@@ -491,7 +497,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
     renderViews();
     await select(location.hash.slice(1) || s.item || cat.items[0].id, s.fighter);
     if (typeof s.frame === 'number' && s.item === st.item) { st.frame = s.frame; dirty = true; }
-    if (s.view && s.view in VIEWS && s.item === st.item) { st.view = s.view; st.yaw = VIEWS[s.view].yaw; st.pitch = VIEWS[s.view].pitch; renderViews(); dirty = true; }
+    if (s.view && s.view in VIEWS && s.item === st.item) { look(s.view); renderViews(); dirty = true; }
     connect();
   }
   requestAnimationFrame(loop);

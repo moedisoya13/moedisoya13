@@ -2,6 +2,30 @@
   "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령.",
   "items": [
     {
+      "id": "bones8",
+      "title": "찢어진 틈 메우기: splat마다 뼈 8개",
+      "date": "2026-12-28",
+      "commit": "87fd28a",
+      "what": "splat 하나가 담는 뼈를 4개에서 8개로 늘림(형식 3). 여러 뼈가 섞이는 겨드랑이 · 옆구리 · 어깨에서 원판이 밑의 살과 거의 똑같이 움직여, 뒤가 비치던 틈이 메워짐. 살이 접히는 곳은 원판을 작게 놓아 몸 밖으로 뾰족하게 튀어나오던 것을 줄이고, 아무 원판도 덮지 않던 자리는 채워 어두운 점을 절반 아래로 줄임. 칠과 동작은 그대로.",
+      "look": "\"확대\" 시점, 훅 장전(프레임 64~69): 가슴 아래 옆구리. 왼쪽은 주황색 조각처럼 뒤쪽 살이 비치고 옆구리 윤곽이 너덜너덜하며, 오른쪽은 이어짐. boss가 가장 잘 보이고, 나머지 네 명은 틈이 작아 거의 같아 보임.",
+      "ask": "틈이 메워졌는지, 새로 어색해진 곳이 없는지 판정해 주세요.",
+      "focus": [58, 78],
+      "view": "close",
+      "aim": { "at": "chest", "off": [-0.03, -0.01, 0.13], "wide": 0.42, "yaw": 0, "pitch": 0 },
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        { "id": "four", "label": "뼈 4개 (전)", "note": "형식 2, splat당 36바이트", "clip": "git:c142092:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:c142092" },
+        { "id": "eight", "label": "뼈 8개 (지금)", "note": "형식 3, splat당 52바이트", "clip": "git:87fd28a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:87fd28a" }
+      ],
+      "notes": [
+        "구멍과 찢어짐(holes_qc, 확대 30장, 문턱 0.01 %): boss 0.0587 → 0.0032 %, slugger 0.0171 → 0.0018 %, swarmer 0.0143 → 0.0044 %, infighter 0.0122 → 0.0020 %, outboxer 0.0104 → 0.0061 %. 다섯 모두 문턱 안.",
+        "몸 윤곽에서 3 mm 넘게 튀어나온 픽셀(같은 30장): boss 686 → 386, slugger 474 → 149, swarmer 1332 → 168, infighter 1685 → 452, outboxer 1211 → 236.",
+        "비용: splat 수 15~20 % 늘어남. 파일은 한 명에 2.05~2.42 MB → 2.38~2.76 MB. 그리는 시간은 그래픽 카드 없는 환경에서 boss 한 명을 크게 그릴 때 약 12 %, 작게 그릴 때 약 22 % 늘어남(실제 그래픽 카드에서는 재지 않음).",
+        "런타임과 Python 대조: 윤곽 IoU 0.9995 이상, 무게 중심 차 0.0 mm.",
+        "살의 늘어남 · 눌림은 메시의 일이라 그대로임(boss 3.48 / 5.47 %)."
+      ]
+    },
+    {
       "id": "boss",
       "title": "boss 추가",
       "date": "2026-12-19",
