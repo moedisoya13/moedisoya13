@@ -448,14 +448,17 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     [93, 0.839], [99, 0.879], [106, 0.855], [116, 0.9], [127, 0.86], [139, 0.89], [149, 0.855], [158, 0.875], [165, 0.875]] as Key[]).map(([t, y]) => [o + t, guard.h + (y - 0.875) / SOURCE.leg] as Key));
   // the shoulder line: the punching shoulder up with a blow at the head
   const tilt = track([[J - 5, 0], [J, 5], [J + 4, 5], [X - 4, 0], [X, -7], [X + 3, -7], [H - 6, 0], [H, 4], [H + 6, 4], [H + 20, 0]]);
-  const shrugL = track([[J - 5, 0], [J, 8], [J + 4, 8], [J + 11, 0], [H - 6, 0], [H, 6], [H + 8, 6], [H + 20, 0]]), shrugR = track([[X - 5, 0], [X, 10], [X + 4, 10], [X + 12, 0]]);
-  const clavL = track([[J - 4, 0], [J, 12], [J + 4, 12], [J + 11, 0]]), clavR = track([[X - 5, 0], [X, 14], [X + 4, 14], [X + 12, 0]]);
-  // the fists: out fastest as they land, a little through, and back to the guard (the jab's hand is back before the
-  // cross's is half way out: they go along one line and would meet on it; the cross's comes back under the hook); the hook's arm opens to its frame, is there three frames before it lands and stays in it until the chest has turned
+  const shrugL = track([[J - 5, 0], [J, 8], [J + 3, 8], [J + 9, 0], [H - 6, 0], [H, 6], [H + 8, 6], [H + 20, 0]]), shrugR = track([[X - 5, 0], [X, 10], [X + 4, 10], [X + 12, 0]]);
+  const clavL = track([[J - 4, 0], [J, 12], [J + 3, 12], [J + 9, 0]]), clavR = track([[X - 5, 0], [X, 14], [X + 4, 14], [X + 12, 0]]);
+  // the fists: out fastest as they land, a little through, and back to the guard (the jab's hand is back at its guard as the
+  // cross's leaves: later they meet, both crossing in front of his face; the cross's comes back under the hook); the hook's arm opens to its frame, is there three frames before it lands and stays in it until the chest has turned
   // through (it comes back to the guard as the chest comes back: before, the elbow is left behind the shoulder)
-  const jab = track([[J - 5, 0], [J, 1, 'in'], [J + 2, 1.06, 'out'], [J + 4, 1.04], [J + 11, 0]]), cross_ = track([[X - 5, 0], [X, 1, 'in'], [X + 4, 1.06, 'out'], [X + 12, 0]]);
+  const jab = track([[J - 5, 0], [J, 1, 'in'], [J + 2, 1.06, 'out'], [J + 3, 1.05], [J + 8, 0]]), cross_ = track([[X - 5, 0], [X, 1, 'in'], [X + 4, 1.06, 'out'], [X + 12, 0]]);
   const hook = track([[H - 8, 0], [H - 3, 1], [H + 8, 1], [H + 24, 0]]);
-  const outL = track([[J - 5, 0], [J, 0.75], [J + 11, 0], [H - 8, 0], [H - 4, 1.6], [H + 3, 1.6], [H + 20, 0]]), outR = track([[X - 5, 0], [X, 0.75], [X + 12, 0]]);
+  // (the guard opens as the jab's hand comes back and the cross's leaves: the lead glove's guard is carried across
+  // his face by the chest's turn, into the cross's way, and comes back wide of it)
+  const wide = track([[J + 3, 0], [J + 7, 0.45], [X - 1, 0.45], [X + 4, 0]]);
+  const outL = track([[J - 5, 0], [J, 0.75], [J + 9, 0], [H - 8, 0], [H - 4, 1.6], [H + 3, 1.6], [H + 20, 0]]), outR = track([[X - 5, 0], [X, 0.75], [X + 12, 0]]);
   // the feet turning on their balls: the rear one behind the cross, the front one under the hook and on through it
   const rearYaw = track([[X - 5, -48], [X, -12], [X + 3, -12], [H - 2, -48]]), rearHeel = track([[X - 5, 10], [X, 32], [X + 3, 32], [H - 2, 16], [H + 8, 22], [H + 24, 10]]);
   const frontYaw = track([[H - 5, -12], [H, -40, 'in'], [H + 6, -52, 'out'], [H + 19, -52], [H + 33, -12]]), frontHeel = track([[H - 6, 0], [H - 3, 10], [H, 14], [H + 14, 14], [H + 19, 0]]);
@@ -497,7 +500,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
       const hooking = t > H - 8.5, oL = outL(t), oR = outR(t), i = Math.max(0, Math.min(N - 1, Math.round(t)));
       return {
         pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: rise(t), over: C.com[i], press: C.press[i], foot: feet(t),
-        clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, spread: opts.spread ?? 0,
+        clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, spread: (opts.spread ?? 0) + wide(t),
         glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: straight } },
         pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
       };
