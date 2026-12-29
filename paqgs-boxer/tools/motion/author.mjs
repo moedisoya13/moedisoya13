@@ -2,16 +2,19 @@
    out as the runtime plays it (the same clip as tools/motion/bake.mjs writes), with what each blow does: how near its
    fist comes to the other man's head, how stretched the arm is as it lands, how straight the fist's path is, how fast.
 
-     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24] [rhythm=on|off] [waist=45]
+     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24] [rhythm=on|off] [waist=45] [as=steps|bounce] [elbow=100] [spread=0]
    rhythm off: the shoulder girdle left where the punches push it (src/motion.ts RHYTHM; for comparison)
    waist: how far the hook's load may twist the waist (degrees; RANGE.waist, 45, the top of a man's; more is drawn, not
-   measured), and the range rule's limit for it                                                                        */
+   measured), and the range rule's limit for it
+   as: steps is oneTwoHook (first and gaps are its beat); bounce is oneTwoHookBounce (pixel-boxer's feet and beat: first
+   and gaps are not read; elbow: the hook's elbow at most, degrees, for which the jab may land less stretched;
+   spread: the guard's gloves each moved apart, in (head's radius + glove's), for a man whose gloves hide his eyes)                                                                                              */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fighter, solve, oneTwoHook, steppedBlows, pendulumHeld, rangesHeld } from '../../src/motion.ts';
+import { fighter, solve, oneTwoHook, oneTwoHookBounce, steppedBlows, pendulumHeld, rangesHeld } from '../../src/motion.ts';
 import { quat } from '../../src/retarget.ts';
 
-const [metaAt, out, first = '34', gaps = '18,24', rhythm = 'on', waist = '45'] = process.argv.slice(2);
-const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhythm: rhythm !== 'off' }), W = oneTwoHook(F, +first, gaps.split(',').map(Number), { waist: +waist }),
+const [metaAt, out, first = '34', gaps = '18,24', rhythm = 'on', waist = '45', as = 'steps', elbow = '100', spread = '0'] = process.argv.slice(2);
+const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhythm: rhythm !== 'off' }), W = as === 'bounce' ? oneTwoHookBounce(F, { waist: +waist, elbow: +elbow, spread: +spread }) : oneTwoHook(F, +first, gaps.split(',').map(Number), { waist: +waist }),
   r = (x, n = 5) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 // (every attack steps, every step keeps the pendulum's law, and the body keeps to its ranges: an action that does not
 // is not baked)
@@ -36,7 +39,7 @@ const blows = W.blows.map(b => {
 writeFileSync(out, JSON.stringify({ id: W.name + '@new', name: W.name, fps: W.fps, model: meta.name, bones: meta.bones, scale: r(F.k), written: true, steps: W.steps, target: W.target.map(x => r(x)), said: W.said, blows,
   events: W.blows.map(b => ({ tick: b.lands, type: 'lands', name: b.name })), frames }));
 console.log(`${meta.name}: ${W.name}, ${frames.length} frames; the other man's head ${(W.target[2] * 100).toFixed(1)} cm ahead, ${(W.target[1] * 100).toFixed(1)} cm up; ` +
-  `steps of ${(W.said.stepJab * 100).toFixed(1)}, ${(W.said.stepCross * 100).toFixed(1)}, ${(W.said.stepHook * 100).toFixed(1)} cm (the hook's ${W.said.stepHookAngle.toFixed(0)} deg to the left of ahead), the chest turned ${W.said.turnCross.toFixed(0)} deg through behind the cross; hips lowered at most ${(Math.max(...S.map(s => s.drop)) * 100).toFixed(1)} cm, a leg short at most ${(Math.max(...S.map(s => s.short)) * 100).toFixed(1)} cm`);
+  (W.said.sharedStep ? `steps of ${(W.said.stepJab * 100).toFixed(1)} and ${(W.said.stepHook * 100).toFixed(1)} cm, the second leaving the floor as the cross lands and down before the hook` : `steps of ${(W.said.stepJab * 100).toFixed(1)}, ${(W.said.stepCross * 100).toFixed(1)}, ${(W.said.stepHook * 100).toFixed(1)} cm`) + ` (the hook's ${W.said.stepHookAngle.toFixed(0)} deg to the left of ahead), the chest turned ${W.said.turnCross.toFixed(0)} deg through behind the cross; hips lowered at most ${(Math.max(...S.map(s => s.drop)) * 100).toFixed(1)} cm, a leg short at most ${(Math.max(...S.map(s => s.short)) * 100).toFixed(1)} cm`);
 const spin = Math.max(...C.slice(1).map((c, t) => Math.abs(c.chest - C[t].chest) * W.fps)) * 180 / Math.PI;
 console.log(`  ranges: the upper arms at most ${G.arm.L[0].toFixed(0)} (left, frame ${G.arm.L[1]}) and ${G.arm.R[0].toFixed(0)} (right, frame ${G.arm.R[1]}) deg behind their girdles; ` +
   `the waist twisted at most ${G.twist[0].toFixed(0)} deg (frame ${G.twist[1]}; the hook's load winds the chest ${W.said.wind.toFixed(1)} deg further); the chest turns at most ${spin.toFixed(0)} deg/s`);

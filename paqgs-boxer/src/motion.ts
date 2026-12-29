@@ -45,8 +45,10 @@ export const RANGE = { behind: 45, waist: 45 };
 
 export type Side = 'L' | 'R';
 /** a glove: s 0 at the guard, 1 at `to`, round a bend if given: `by` (a point in the world) or `frame` (a point in the
- *  chest's frame from that shoulder's joint, x outward: it turns with the trunk, so the trunk carries the fist round) */
-export interface Glove { s: number; to: V3 | null; by?: V3 | null; frame?: V3 | null }
+ *  chest's frame from that shoulder's joint, x outward: it turns with the trunk, so the trunk carries the fist round).
+ *  `ride` (a point in the chest's frame from that shoulder's joint, x outward) in place of `to`: s 1 holds the glove at
+ *  that point of the chest, so the arm keeps its shape and the trunk's turn alone moves the fist */
+export interface Glove { s: number; to: V3 | null; by?: V3 | null; frame?: V3 | null; ride?: V3 | null }
 /** what the body is told for one frame */
 /** a foot: turned, its heel raised (turning on the ball), where its ball is over the floor and how high, and whether it is down */
 export interface Foot { yaw: number; heel: number; at: [number, number]; lift: number; down: boolean }
@@ -60,6 +62,9 @@ export interface Controls {
   clav: Record<Side, number>;                        // the shoulder pushed forward
   glove: Record<Side, Glove>;
   pole: Record<Side, V3>;                            // which way the elbow is from the line shoulder to fist
+  tilt?: number;                                     // the trunk bent to the side: the shoulder line tipped, left shoulder up
+  shrug?: Record<Side, number>;                      // the shoulder raised (on top of the shoulder's rhythm)
+  spread?: number;                                   // the guard's gloves each moved apart, in (head's radius + glove's)
 }
 export interface Solved {
   move: V3; local: Record<string, M3>; R: Record<string, M3>; P: Record<string, V3>;
@@ -103,8 +108,10 @@ export function solve(F: Fighter, c: Controls): Solved {
   }
   // the trunk, turned and tipped from the pelvis up; the head keeps looking ahead
   const d = c.chest - c.pelvis, hy = c.chest * 0.3;
-  R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(ry(c.pelvis + d * 0.3), rx(c.lean * 0.5));
-  R.spine2 = mul(ry(c.pelvis + d * 0.65), rx(c.lean * 0.8)); R.chest = mul(ry(c.chest), rx(c.lean));
+  // (the side bend goes up the spine as the twist does; the head stays level)
+  const tl = c.tilt ?? 0;
+  R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(mul(ry(c.pelvis + d * 0.3), rz(tl * 0.3)), rx(c.lean * 0.5));
+  R.spine2 = mul(mul(ry(c.pelvis + d * 0.65), rz(tl * 0.65)), rx(c.lean * 0.8)); R.chest = mul(mul(ry(c.chest), rz(tl)), rx(c.lean));
   R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14));
   // (the clavicle: the punch's push forward, and the shoulder's rhythm once the arm is known; see the gloves below)
   const girdle = (s: Side, yaw: number, lift: number) => { const sd = s === 'L' ? 1 : -1; R['clav' + s] = mul(R.chest, mul(ry(-sd * yaw), rz(sd * lift))); };
@@ -133,16 +140,20 @@ export function solve(F: Fighter, c: Controls): Solved {
       R['thigh' + s] = mul(fromCols(hinge, y1, cross(hinge, y1)), F.turn[s]); R['shin' + s] = mul(fromCols(hinge, y2, cross(hinge, y2)), F.turn[s]);
     }
     const place = (b: string) => { P[b] = b === 'hips' ? hips : add(P[T.parent[b]], app(R[T.parent[b]], off(b, T.parent[b]))); };
-    for (const s of ['L', 'R'] as Side[]) girdle(s, c.clav[s], 0);           // (each time from the punch's push alone)
+    for (const s of ['L', 'R'] as Side[]) girdle(s, c.clav[s], c.shrug?.[s] ?? 0);   // (each time from the punch's push alone)
     for (const b of T.bones) if (b !== 'root' && !/^(fore|hand)/.test(b)) place(b);
     // the gloves: at the guard (by his cheeks, his eyes over them: the lead one ahead, the rear one by the jaw) or on
     // the way to where they are sent
     const hc = add(P.head, app(R.head, F.head.c)), g = ry(c.chest * 0.5), far = F.head.r + F.glove;
     for (const s of ['L', 'R'] as Side[]) {
       const side = s === 'L' ? 1 : -1, A = F.arm[s], q = c.glove[s];
-      const guard = add(hc, app(g, scl(s === 'L' ? [0.5, -0.95, 1.2] : [-0.66, -0.9, 0.7], far)));
+      const wide = c.spread ?? 0, guard = add(hc, app(g, scl(s === 'L' ? [0.5 + wide, -0.95, 1.2] : [-0.66 - wide, -0.9, 0.7], far)));
       let at = guard;
-      if (q.to && q.s > 0) {
+      // (a glove that rides the chest is where the shoulder is: found again each time the shoulder's rhythm moves it)
+      const ridden = q.ride && q.s > 0 ? q.ride : null;
+      const riding = (r: V3) => add(scl(guard, 1 - q.s), scl(add(P['upper' + s], app(R.chest, [r[0] * side, r[1], r[2]])), q.s));
+      if (ridden) at = riding(ridden);
+      else if (q.to && q.s > 0) {
         const t = q.s, bend = q.frame ? add(P['upper' + s], app(R.chest, [q.frame[0] * side, q.frame[1], q.frame[2]])) : q.by;
         at = bend ? add(add(scl(guard, (1 - t) * (1 - t)), scl(bend, 2 * t * (1 - t))), scl(q.to, t * t)) : add(scl(guard, 1 - t), scl(q.to, t));
       }
@@ -150,6 +161,7 @@ export function solve(F: Fighter, c: Controls): Solved {
       // rhythm puts the shoulder (the girdle following the upper arm), until it settles
       const pole = app(g, [c.pole[s][0] * side, c.pole[s][1], c.pole[s][2]]);
       const reachArm = () => {
+        if (ridden) at = riding(ridden);
         const S = P['upper' + s], v = sub(at, S), dd = Math.min(Math.max(len(v), Math.abs(A.l1 - A.l2) + 1e-4), (A.l1 + A.l2) * 0.9995), u = unit(v);
         const e = unit(sub(pole, scl(u, dot(pole, u)))), X = unit(cross(u, e));
         const a1 = (A.l1 * A.l1 - A.l2 * A.l2 + dd * dd) / (2 * dd), up = Math.sqrt(Math.max(0, A.l1 * A.l1 - a1 * a1)), el = add(S, add(scl(u, a1), scl(e, up))), end = add(S, scl(u, dd));
@@ -161,7 +173,7 @@ export function solve(F: Fighter, c: Controls): Solved {
         const h = Math.atan2(dc[2], side * dc[0]) / DEG, Q = RHYTHM;
         gy = (h < Q.plane ? -Math.min(Q.most.back, Q.back * (Q.plane - h) * out) : Math.min(Q.most.front, Q.front * (h - Q.plane) * out)) * DEG;
         gl = Math.min(Q.most.lift, Q.lift * Math.max(0, up - Q.from)) * DEG;
-        girdle(s, c.clav[s] + gy, gl); place('clav' + s); place('upper' + s); arm = reachArm();
+        girdle(s, c.clav[s] + gy, gl + (c.shrug?.[s] ?? 0)); place('clav' + s); place('upper' + s); arm = reachArm();
       }
       girdles[s] = { yaw: gy, lift: gl };
       const { X, el, end, d1 } = arm, S = P['upper' + s], d2 = unit(sub(end, el)), y1 = scl(d1, -1);
@@ -202,7 +214,8 @@ export const track = (keys: Key[]) => (t: number) => {
  *  e^(-w |t - s|), w = sqrt(g / height) (about a third of a second each way). So his weight leans into a step before
  *  the foot leaves the floor, as a man's does.
  *  He is to stand still at the first frame and at the last: two small shifts of the pressure, one in the quiet before
- *  frame quiet[0] and one after frame quiet[1], are solved to make it so. Returns the centre's path and the pressure. */
+ *  frame quiet[0] and one after frame quiet[1], are solved to make it so. Returns the centre's path, the pressure, and
+ *  how large those two shifts are at their most (`shift`: for x and for z, [before, after], metres). */
 export function carry(press: [number, number][], fps: number, height: number, quiet: [number, number]) {
   const N = press.length, w = Math.sqrt(9.81 / height), pad = Math.ceil((7 / w) * fps), k: number[] = [];
   for (let d = 0; d <= N + 2 * pad; d++) k.push(Math.exp((-w * d) / fps));
@@ -214,19 +227,21 @@ export function carry(press: [number, number][], fps: number, height: number, qu
   const bump = (a: number, b: number) => (s: number) => (s > a && s < b ? Math.sin((Math.PI * (s - a)) / (b - a)) ** 2 : 0);
   const g0 = bump(0, quiet[0]), g1 = bump(quiet[1], N - 1);
   const r = [[smooth(g0, 0), smooth(g1, 0)], [smooth(g0, N - 1), smooth(g1, N - 1)]], det = r[0][0] * r[1][1] - r[0][1] * r[1][0];
-  const P = press.map(q => [q[0], q[1]] as [number, number]);
+  const P = press.map(q => [q[0], q[1]] as [number, number]), shift: [number, number][] = [];
   for (const i of [0, 1]) {
     const e0 = smooth(s => press[s][i], 0) - press[0][i], e1 = smooth(s => press[s][i], N - 1) - press[N - 1][i];
     const b = (-e0 * r[1][1] + e1 * r[0][1]) / det, d = (-e1 * r[0][0] + e0 * r[1][0]) / det;
     for (let s = 0; s < N; s++) P[s][i] += b * g0(s) + d * g1(s);
+    shift.push([b, d]);
   }
-  return { press: P, com: P.map((_, t) => [smooth(s => P[s][0], t), smooth(s => P[s][1], t)] as [number, number]) };
+  return { press: P, com: P.map((_, t) => [smooth(s => P[s][0], t), smooth(s => P[s][1], t)] as [number, number]), shift };
 }
 
 /** A step: the `lead` foot leaves the floor at `lift` and comes down at `land`, `d` (x, z) from where it was; the other
- *  foot follows from `off` to `on` by as much (a step and a drag: the stance is the same after it). Each foot rises at
- *  most `high` (a share of the leg scale) on the way. While a foot is off the floor it carries nothing. */
-export interface Step { lead: Side; d: [number, number]; lift: number; land: number; off: number; on: number; high?: [number, number] }
+ *  foot follows from `off` to `on` by as much (a step and a drag: the stance is the same after it), or by `drag` if
+ *  given, or stays where it is if `off` and `on` are not. Each foot rises at most `high` (a share of the leg scale) on
+ *  the way. While a foot is off the floor it carries nothing. */
+export interface Step { lead: Side; d: [number, number]; lift: number; land: number; off?: number; on?: number; drag?: [number, number]; high?: [number, number] }
 /** A blow as the grammar writes it: when its fist leaves the guard and when it lands (frames from the start), with
  *  which hand, where, and the step it is thrown on (every blow steps: `steps[step]`). */
 export interface Blow { name: string; hand: Side; starts: number; lands: number; to: V3; step: number }
@@ -239,7 +254,7 @@ export function stepping(F: Fighter, steps: Step[]) {
   for (const q of steps) {
     const h = q.high ?? [0.03, 0.012];
     legs[q.lead].push({ from: q.lift, to: q.land, d: q.d, high: h[0] * F.k });
-    legs[other(q.lead)].push({ from: q.off, to: q.on, d: q.d, high: h[1] * F.k });
+    if (q.off !== undefined && q.on !== undefined) legs[other(q.lead)].push({ from: q.off, to: q.on, d: q.drag ?? q.d, high: h[1] * F.k });
   }
   for (const s of ['L', 'R'] as Side[]) legs[s].sort((a, b) => a.from - b.from);
   return (s: Side, t: number) => {
@@ -293,7 +308,7 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
     // where the floor pushes him, as a share of the way from the rear ball to the front foot: all on the foot that is
     // down while the other is off the floor (so on the rear foot as it drives the jab and the cross), over the front
     // foot (0.75) to turn the hook on it; between steps it goes over as smoothly as the frames between them let it
-    const [a, b, c] = st;
+    const [a, b, c] = st as (Step & { off: number; on: number })[];
     const share = track([[a.lift - 3, 0.5], [a.lift, 0], [a.land, 0], [a.off, 1], [a.on, 1],
       [b.lift, 0], [b.land, 0], [b.off, 1], [b.on, 1], [c.lift, 0], [c.land, 0], [H - 4, 0.75], [c.off, 1], [c.on, 1], [end - 12, 0.5]]);
     // the feet turning: the rear one on its ball behind the cross, the front one behind the hook once it is down
@@ -367,6 +382,175 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
     said: { distance: p.D, height: p.y, stepJab: p.jab, stepCross: p.cross, stepHook: p.hook, stepHookAngle: p.out, turnCross: p.turn, centreHeight: p.height, wind: p.wind, waist: twist(p) },
     blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 0 }, { name: 'cross', hand: 'R', starts: X - 7, lands: X, to: e.straight, step: 1 },
       { name: 'hook', hand: 'L', starts: H - 9, lands: H, to: e.round, step: 2 }] };
+}
+
+/** The one-two and the lead hook as pixel-boxer throws them (its 1-2-3, 60 frames a second), with this grammar's fists.
+ *  Kept from pixel-boxer (his frame numbers; lengths times the fighter's scale):
+ *    feet    the rhythm bounce he throws out of and comes back to (half beats, a foot off the floor at a time); the
+ *            jab's step (front foot 7.4 cm ahead, 37-41: down before the jab lands); the long step in for the hook
+ *            (front foot 13.7 cm ahead and 2.7 to the left: it leaves the floor as the cross lands, his 53, here 55,
+ *            and is down before the hook, his 64, here 61); the front foot's hop back home after the hook
+ *    beat    the jab lands at 44, the cross at 55, the hook at 69 (11 and 14 frames apart); each fist leaves its guard
+ *            5 frames before (the hook's arm opens from 61); the hips' rise and fall
+ *    trunk   how the pelvis and the chest turn under each blow, and when: the chest fastest as the cross and the hook
+ *            land and on through them (the cross's turn is the hook's load: there is no wind-up apart from it), the jab
+ *            snapped by the chest two frames before it lands
+ *  This grammar's: where the fists go and how. The straight punches along a line to the other man's head, as far as
+ *  the jab reaches (`far`), the chest turned through behind the cross as far as lands it 0.92 stretched; the hook on
+ *  his cheek from the left with the arm in its frame. The hook's fist rides the chest (Glove.ride): from three frames
+ *  before it lands the arm keeps its shape and the trunk's turn alone carries the fist, through the head and on until
+ *  the chest has turned through. The cross's turn goes on until the waist is twisted `waist` (degrees): that is the
+ *  hook's load. The shoulder line tips with a blow at the head: the punching shoulder rises (the trunk bent to the
+ *  side, and that shoulder raised).
+ *  What the floor's law changes of pixel-boxer's feet (the pendulum's rule, and tools/motion/clip_qc.py's: the floor
+ *  pushes from inside a sole that is down, he is not outside his feet over 0.3 s):
+ *    - a foot of the bounce is in the air 13 frames of a half beat, not 21 to 26: both feet are down 8 frames between,
+ *      his weight goes over in the middle of them (two frames), 3 frames after the foot it goes to has landed and 3
+ *      before the foot it leaves is lifted;
+ *    - the rear foot stays where it is through the three blows, turning on its ball behind the cross: pixel-boxer's
+ *      slides 6.1 cm up under the cross (50-54) and 5.2 cm back under the hook (60-67) while it carries him, and is
+ *      off the floor together with the front foot afterwards (68-96). So the cross is thrown as the hook's step
+ *      leaves the floor: the two blows share that step;
+ *    - his body does not lunge 18 cm in a quarter of a second between the jab and the cross: it goes in with the
+ *      hook's step (about 12 cm from the jab to the hook), so the three blows share the distance: the jab lands 0.9
+ *      to 0.95 stretched, the cross 0.92, the hook with its elbow at `elbow` degrees;
+ *    - his hit-stop (the frames he stands frozen as a blow is blocked) is left out: the body goes on through them.
+ *  He stands still at the first frame and the last (the pendulum's rule), so the clip begins 22 frames before his
+ *  frame 0 and ends 10 after his last. */
+export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: number; jab?: number; elbow?: number } = {}): Written {
+  // (`o`: his frame 0 is this clip's frame 22, for the stand and the bounce's first half beat before it)
+  const o = 22, J = o + 44, X = o + 55, H = o + 69, N = o + 166, fps = 60, k = F.k, waist = opts.waist ?? RANGE.waist;
+  const guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
+  type Fit = { D: number; y: number; height: number; turn: number; ride: V3 | null; stood: [number, number]; long: number };
+  // the feet (see above): two half beats of the bounce, the jab's short step, the front foot out to the left as the
+  // cross lands and down for the hook, the hop back, two half beats more
+  const steps: Step[] = [
+    { lead: 'L', d: [0, 0], lift: o - 5, land: o + 8, high: [0.043, 0] },
+    { lead: 'R', d: [0, 0], lift: o + 16, land: o + 29, high: [0.044, 0] },
+    { lead: 'L', d: [0, 0.074 * k], lift: o + 37, land: o + 41, high: [0.012, 0] },
+    { lead: 'L', d: [0.027 * k, 0.137 * k], lift: o + 55, land: o + 61, high: [0.038, 0.006] },
+    { lead: 'L', d: [-0.027 * k, -0.211 * k], lift: o + 90, land: o + 103, high: [0.06, 0] },
+    { lead: 'R', d: [0, 0], lift: o + 111, land: o + 124, high: [0.05, 0] },
+    { lead: 'L', d: [0, 0], lift: o + 132, land: o + 145, high: [0.043, 0] },
+  ];
+  const foot = stepping(F, steps);
+  // where the floor pushes him, as a share of the way from the rear ball to the front foot while both are down (under
+  // the one that is down while the other is off the floor). It goes over in two frames, 3 frames after the foot it
+  // goes to has landed and 3 before the foot it leaves is lifted: onto the front foot for the rear one's half beat,
+  // back for the jab's step, onto the front foot as the jab lands, back under the cross (the rear foot drives it, the
+  // front one steps out), onto the front foot three frames before the hook lands, and back for the hop
+  // (how he stands at the first frame and the last, `s0` and `s1`, is not told: see `stood`)
+  const share = (s0: number, s1: number) => track(([[-22, s0], [-11, s0], [-8, 0], [11, 0], [13, 1], [32, 1], [34, 0], [44, 0], [46, 1], [50, 1], [52, 0], [64, 0], [66, 1], [85, 1], [87, 0], [106, 0], [108, 1], [127, 1], [129, 0], [148, 0], [154, s1], [165, s1]] as Key[]).map(([t, v]) => [o + t, v] as Key));
+  // the hips' height: pixel-boxer's own rise and fall (his hips' height in metres at his size, about its middle;
+  // but at frame 61 his rise again, 0.911: here the front foot lands a long step ahead of a body that is not yet over
+  // it, and the hips sink into the step instead)
+  const rise = track(([[-22, 0.875], [-10, 0.875], [-4, 0.845], [10, 0.911], [18, 0.861], [28, 0.905], [36, 0.874], [40, 0.846], [51, 0.913], [56, 0.895], [61, 0.87], [69, 0.845], [75, 0.838], [81, 0.874], [87, 0.856],
+    [93, 0.839], [99, 0.879], [106, 0.855], [116, 0.9], [127, 0.86], [139, 0.89], [149, 0.855], [158, 0.875], [165, 0.875]] as Key[]).map(([t, y]) => [o + t, guard.h + (y - 0.875) / SOURCE.leg] as Key));
+  // the shoulder line: the punching shoulder up with a blow at the head
+  const tilt = track([[J - 5, 0], [J, 5], [J + 4, 5], [X - 4, 0], [X, -7], [X + 3, -7], [H - 6, 0], [H, 4], [H + 6, 4], [H + 20, 0]]);
+  const shrugL = track([[J - 5, 0], [J, 8], [J + 4, 8], [J + 11, 0], [H - 6, 0], [H, 6], [H + 8, 6], [H + 20, 0]]), shrugR = track([[X - 5, 0], [X, 10], [X + 4, 10], [X + 12, 0]]);
+  const clavL = track([[J - 4, 0], [J, 12], [J + 4, 12], [J + 11, 0]]), clavR = track([[X - 5, 0], [X, 14], [X + 4, 14], [X + 12, 0]]);
+  // the fists: out fastest as they land, a little through, and back to the guard (the jab's hand is back before the
+  // cross's is half way out: they go along one line and would meet on it; the cross's comes back under the hook); the hook's arm opens to its frame, is there three frames before it lands and stays in it until the chest has turned
+  // through (it comes back to the guard as the chest comes back: before, the elbow is left behind the shoulder)
+  const jab = track([[J - 5, 0], [J, 1, 'in'], [J + 2, 1.06, 'out'], [J + 4, 1.04], [J + 11, 0]]), cross_ = track([[X - 5, 0], [X, 1, 'in'], [X + 4, 1.06, 'out'], [X + 12, 0]]);
+  const hook = track([[H - 8, 0], [H - 3, 1], [H + 8, 1], [H + 24, 0]]);
+  const outL = track([[J - 5, 0], [J, 0.75], [J + 11, 0], [H - 8, 0], [H - 4, 1.6], [H + 3, 1.6], [H + 20, 0]]), outR = track([[X - 5, 0], [X, 0.75], [X + 12, 0]]);
+  // the feet turning on their balls: the rear one behind the cross, the front one under the hook and on through it
+  const rearYaw = track([[X - 5, -48], [X, -12], [X + 3, -12], [H - 2, -48]]), rearHeel = track([[X - 5, 10], [X, 32], [X + 3, 32], [H - 2, 16], [H + 8, 22], [H + 24, 10]]);
+  const frontYaw = track([[H - 5, -12], [H, -40, 'in'], [H + 6, -52, 'out'], [H + 19, -52], [H + 33, -12]]), frontHeel = track([[H - 6, 0], [H - 3, 10], [H, 14], [H + 14, 14], [H + 19, 0]]);
+  const feet = (t: number): Record<Side, Foot> => ({ L: { yaw: frontYaw(t) * DEG, heel: frontHeel(t) * DEG, ...foot('L', t) }, R: { yaw: rearYaw(t) * DEG, heel: rearHeel(t) * DEG, ...foot('R', t) } });
+  // (the front foot's end of that line: a little behind its ball, under the foot while it is flat; on the ball and toes
+  // under the hook, his heel raised and his weight thrown onto it)
+  const toes = track([[H - 6, -0.035], [H - 3, 0.025], [H + 15, 0.025], [H + 19, -0.035]]);
+  const pressed = (s0: number, s1: number) => {
+    const sh = share(s0, s1);
+    return Array.from({ length: N }, (_, t): [number, number] => {
+      const f = feet(t), s = f.L.down && !f.R.down ? 1 : f.R.down && !f.L.down ? 0 : sh(t), r = f.R.at, q = [f.L.at[0], f.L.at[1] + toes(t) * k];
+      return [r[0] + (q[0] - r[0]) * s, r[1] + (q[1] - r[1]) * s];
+    });
+  };
+  // he stands still before and after with his weight where the pendulum leaves it: shared between his feet so that
+  // the pressure needs no shift ahead or back to hold him there (halved until `carry`'s shifts along z are none)
+  const stood = (height: number): [number, number] => {
+    let a: [number, number] = [0.5, 0.5];
+    for (let pass = 0; pass < 2; pass++) for (const e of [0, 1]) {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2, q: [number, number] = e ? [a[0], mid] : [mid, a[1]]; if (carry(pressed(q[0], q[1]), fps, height, [o - 11, o + 154]).shift[1][e] < 0) lo = mid; else hi = mid; }
+      a = e ? [a[0], (lo + hi) / 2] : [(lo + hi) / 2, a[1]];
+    }
+    return a;
+  };
+  const write = (p: Fit): ((t: number) => Controls) => {
+    // (the trunk tipped forward: into the cross most)
+    const lean = track([[J - 5, guard.lean], [J, 9], [X - 5, 9], [X, 20], [H - 8, 14], [H, 12], [H + 6, 10], [H + 24, guard.lean]]);
+    // (the lead shoulder pushed forward behind the hook: not, for a man who hooks long)
+    const pushL = track([[H - 5, 0], [H, 14 * (1 - p.long)], [H + 8, 14 * (1 - p.long)], [H + 20, 0]]);
+    const { straight } = ends(p), C = carry(pressed(p.stood[0], p.stood[1]), fps, p.height, [o - 11, o + 154]);
+    // the trunk: the pelvis 33 degrees behind the chest as the cross lands; the chest goes on through it (12 degrees,
+    // to 80 at most) while the pelvis is already coming back for the hook, as far as twists the waist `waist`: that
+    // is the hook's load. Then both unwind into the hook, fastest as it lands, and on through it
+    const px = p.turn - 33, cl = Math.min(p.turn + 12, 80), pl = cl - waist + 0.5;
+    const pelvis = track([[J - 5, guard.pelvis], [J - 1, -40, 'out'], [X - 4.5, -38], [X + 1, px + 2], [X + 4, pl], [H, -48, 'in'], [H + 8, -65, 'out'], [H + 24, guard.pelvis, 'out']]);
+    const chest = track([[J - 5, guard.chest], [J - 4, guard.chest + 5], [J, -72, 'out'], [X - 5, -70], [X, p.turn, 'in'], [X + 4, cl, 'out'], [H, -75 + 15 * p.long, 'in'], [H + 8, -106, 'out'], [H + 24, guard.chest, 'out']]);
+    return (t: number): Controls => {
+      const hooking = t > H - 8.5, oL = outL(t), oR = outR(t), i = Math.max(0, Math.min(N - 1, Math.round(t)));
+      return {
+        pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: rise(t), over: C.com[i], press: C.press[i], foot: feet(t),
+        clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, spread: opts.spread ?? 0,
+        glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: straight } },
+        pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
+      };
+    };
+  };
+  // where a fist lands (as oneTwoHook's): a straight punch on the front of the other man's head, the hook on his cheek
+  const far_ = (F.head.r + F.glove) * 0.8;
+  const ends = (q: { D: number; y: number }) => ({ straight: [0, q.y, q.D - far_] as V3, round: [far_ * 0.76, q.y - 0.02, q.D - far_ * 0.65] as V3 });
+  const A = F.arm;
+  let p: Fit = { D: 0.9 * k, y: 0, height: 1, turn: 43, ride: null, stood: stood(1), long: 0 };
+  const g0 = solve(F, write(p)(0));
+  p.y = g0.P.head[1] - 0.03 * k; p.height = g0.com[1]; p.stood = stood(p.height);
+  // how far the other man is: as far as the jab lands with the arm `stretch` of its length; how far the chest turns
+  // through behind the cross, for it to land 0.92 stretched (65 degrees at most: more stretched then); the hook's
+  // arm: where the fist is from the lead shoulder, in the chest's frame, with the glove on his cheek as the hook lands
+  // (the shoulder's rhythm settles with the arm, so a few passes)
+  const fitted = (stretch: number, long = 0): Fit => {
+    let q = { ...p, long };
+    { const s = solve(F, write(q)(J)), S = s.P.upperL, L = (A.L.l1 + A.L.l2) * stretch, dx = -S[0], dy = q.y - S[1]; q.D = S[2] + Math.sqrt(Math.max(0, L * L - dx * dx - dy * dy)) + far_; }
+    { let lo = 10, hi = 72;
+      for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2, s = solve(F, write({ ...q, turn: mid })(X)); if (len(sub(ends(q).straight, s.P.upperR)) / (A.R.l1 + A.R.l2) > 0.92) lo = mid; else hi = mid; }
+      q = { ...q, turn: (lo + hi) / 2 }; }
+    for (let i = 0; i < 3; i++) {
+      const c = write(q)(H), s = solve(F, { ...c, glove: { ...c.glove, L: { s: 1, to: ends(q).round } } });
+      q = { ...q, ride: app(tr(s.R.chest), sub(ends(q).round, s.P.upperL)) };
+    }
+    return q;
+  };
+  // the jab lands 0.95 stretched, or less (0.9 at the least) if the hook's elbow would be opener than `elbow` for it:
+  // his body cannot follow his front foot in as fast as pixel-boxer's does (the pendulum's law), so the three blows
+  // share the distance between them. And if the hook's elbow is closer than `elbow` with the jab at 0.95 (a long-armed
+  // man asked to hook long), he hooks long (`long`, 0 to 1): the shoulder not pushed forward behind it and the chest
+  // turned less as it lands (15 degrees at the most), so the fist is further from him
+  const bend = (q: Fit) => solve(F, write(q)(H)).elbow.L, goal = opts.elbow ?? 100;
+  let stretch = opts.jab ?? 0.95;
+  p = fitted(stretch);
+  if (opts.jab === undefined && bend(p) > goal) {
+    let lo = 0.9, hi = 0.95;
+    for (let i = 0; i < 10; i++) { const mid = (lo + hi) / 2; if (bend(fitted(mid)) > goal) hi = mid; else lo = mid; }
+    stretch = (lo + hi) / 2; p = fitted(stretch);
+  } else if (bend(p) < goal - 1) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (bend(fitted(stretch, mid)) > goal) hi = mid; else lo = mid; }
+    p = fitted(stretch, (lo + hi) / 2);
+  }
+  const at = write(p), e = ends(p), sH = solve(F, at(H));
+  let most = 0;
+  for (let t = 0; t < N; t++) { const c = at(t); most = Math.max(most, Math.abs(c.chest - c.pelvis) / DEG); }
+  return { name: '1-2-3', frames: N, fps, steps, target: [0, p.y, p.D], at,
+    said: { distance: p.D, height: p.y, stepJab: steps[2].d[1], stepCross: Math.hypot(...steps[3].d), stepHook: Math.hypot(...steps[3].d), stepHookAngle: Math.atan2(steps[3].d[0], steps[3].d[1]) / DEG, sharedStep: 1, turnCross: p.turn,
+      centreHeight: p.height, wind: Math.min(p.turn + 12, 80) - p.turn, waist: most, elbowHook: sH.elbow.L, stretchJab: stretch, longHook: p.long, stoodFirst: p.stood[0], stoodLast: p.stood[1] },
+    blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 2 }, { name: 'cross', hand: 'R', starts: X - 5, lands: X, to: e.straight, step: 3 },
+      { name: 'hook', hand: 'L', starts: H - 8, lands: H, to: e.round, step: 3 }] };
 }
 
 /** The rule every attack is held to: it is thrown on a step, and the step is under it (a foot leaves the floor within

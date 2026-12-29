@@ -15,7 +15,9 @@
    ('cel' | 'brush'). The files are made for one build of the splats: the page refuses them on others (their sizes).
    Per frame, from the clip's own turns (each bone's local quaternion, multiplied down from the root; three.js axes):
      armL / armR: how far the upper arm is behind its girdle (deg; asin(-(R.clav^T d1)_z), d1 the upper arm's line, as
-                  src/motion.ts rangesHeld measures it), waist: the chest's heading less the pelvis's (deg).        */
+                  src/motion.ts rangesHeld measures it), waist: the chest's heading less the pelvis's (deg).
+   A variant's `cut` ([a, b]): only frames a..b of its clip are shown, counted again from 0 (its events and blows with
+   them): for a clip that begins earlier than the one it stands beside.                                              */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -96,7 +98,14 @@ for (const it of items) {
     const V = { id: v.id, label: v.label, note: v.note, flag: v.flag ?? {}, grad: v.grad ?? true, made: v.made ?? null, per: {} };
     if (v.light) V.lit = { own: !!v.light.own, shade: v.light.shade };
     for (const f of it.fighters) {
-      const bytes = source(v.clip, f), clip = JSON.parse(bytes.toString()), sp = splats(v.splats, f);
+      let bytes = source(v.clip, f), clip = JSON.parse(bytes.toString());
+      const sp = splats(v.splats, f);
+      if (v.cut) {                                                      // (only frames a..b of it, counted again from 0)
+        const [a, b] = v.cut, on = (t) => t - a;
+        clip = { ...clip, frames: clip.frames.slice(a, b + 1), events: (clip.events ?? []).filter((e) => e.tick >= a && e.tick <= b).map((e) => ({ ...e, tick: on(e.tick) })),
+          blows: clip.blows?.map((x) => ({ ...x, from: on(x.from), lands: on(x.lands) })) };
+        bytes = Buffer.from(JSON.stringify(clip));
+      }
       const at = `data/clips/${it.id}/${v.id}/${f}.json`;
       put(join(out, at), bytes);
       const { m, most } = measure(sp.meta, clip);
