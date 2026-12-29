@@ -115,6 +115,7 @@ python3 -I tools/mesh/model.py <이름> <out>                # GLB → 뼈대 ·
 python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 대조 QC
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
+python3 -I tools/mesh/chin_audit.py <이름> <clip.json> <out> [try]   # 머리가 돌 때 아래 얼굴이 머리에서 벗어나는 거리 (문턱 없음; try: 턱 끝에서 시작하는 턱선으로 가중치를 다시 만들어 비교)
 python3 -I tools/motion/blow_audit.py public/splats/splats_<이름>.json <clip.json>   # 주먹마다: 주먹 속도, 골반 · 가슴 회전과 시점, 몸통이 실어 준 몫, 운동량 (문턱 없음, 읽는 수치)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 45° 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
