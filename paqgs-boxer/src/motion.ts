@@ -44,6 +44,9 @@ export const RHYTHM = { plane: 30, back: 0.33, front: 0.15, from: 30, lift: 0.2,
 export const RANGE = { behind: 45, waist: 45 };
 
 export type Side = 'L' | 'R';
+/** Where the guard's gloves are: from the head's middle, in (the head's radius + the glove's), x to his left, y up, z ahead,
+ *  turned half as far as the chest: by his cheeks, his eyes over them, the lead one ahead, the rear one by the jaw. */
+export const GUARD: Record<Side, V3> = { L: [0.5, -0.95, 1.2], R: [-0.66, -0.9, 0.7] };
 /** a glove: s 0 at the guard, 1 at `to`, round a bend if given: `by` (a point in the world) or `frame` (a point in the
  *  chest's frame from that shoulder's joint, x outward: it turns with the trunk, so the trunk carries the fist round).
  *  `ride` (a point in the chest's frame from that shoulder's joint, x outward) in place of `to`: s 1 holds the glove at
@@ -65,6 +68,8 @@ export interface Controls {
   tilt?: number;                                     // the trunk bent to the side: the shoulder line tipped, left shoulder up
   shrug?: Record<Side, number>;                      // the shoulder raised (on top of the shoulder's rhythm)
   spread?: number;                                   // the guard's gloves each moved apart, in (head's radius + glove's)
+  hold?: Partial<Record<Side, V3>>;                  // the guard's glove held elsewhere: from the head's middle, as GUARD's
+  nod?: number;                                      // the chin tucked (the head tipped forward, on top of its own)
 }
 export interface Solved {
   move: V3; local: Record<string, M3>; R: Record<string, M3>; P: Record<string, V3>;
@@ -112,7 +117,7 @@ export function solve(F: Fighter, c: Controls): Solved {
   const tl = c.tilt ?? 0;
   R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(mul(ry(c.pelvis + d * 0.3), rz(tl * 0.3)), rx(c.lean * 0.5));
   R.spine2 = mul(mul(ry(c.pelvis + d * 0.65), rz(tl * 0.65)), rx(c.lean * 0.8)); R.chest = mul(mul(ry(c.chest), rz(tl)), rx(c.lean));
-  R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14));
+  R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14 + (c.nod ?? 0)));
   // (the clavicle: the punch's push forward, and the shoulder's rhythm once the arm is known; see the gloves below)
   const girdle = (s: Side, yaw: number, lift: number) => { const sd = s === 'L' ? 1 : -1; R['clav' + s] = mul(R.chest, mul(ry(-sd * yaw), rz(sd * lift))); };
   const over: V3 = [c.over[0], 0, c.over[1]];
@@ -147,7 +152,7 @@ export function solve(F: Fighter, c: Controls): Solved {
     const hc = add(P.head, app(R.head, F.head.c)), g = ry(c.chest * 0.5), far = F.head.r + F.glove;
     for (const s of ['L', 'R'] as Side[]) {
       const side = s === 'L' ? 1 : -1, A = F.arm[s], q = c.glove[s];
-      const wide = c.spread ?? 0, guard = add(hc, app(g, scl(s === 'L' ? [0.5 + wide, -0.95, 1.2] : [-0.66 - wide, -0.9, 0.7], far)));
+      const wide = c.spread ?? 0, o = c.hold?.[s] ?? GUARD[s], guard = add(hc, app(g, scl([o[0] + side * wide, o[1], o[2]], far)));
       let at = guard;
       // (a glove that rides the chest is where the shoulder is: found again each time the shoulder's rhythm moves it)
       const ridden = q.ride && q.s > 0 ? q.ride : null;
@@ -245,7 +250,7 @@ export interface Step { lead: Side; d: [number, number]; lift: number; land: num
 /** A blow as the grammar writes it: when its fist leaves the guard and when it lands (frames from the start), with
  *  which hand, where, and the step it is thrown on (every blow steps: `steps[step]`). */
 export interface Blow { name: string; hand: Side; starts: number; lands: number; to: V3; step: number }
-export interface Written { name: string; frames: number; fps: number; blows: Blow[]; steps: Step[]; target: V3; at: (t: number) => Controls; said: Record<string, number> }
+export interface Written { name: string; frames: number; fps: number; blows: Blow[]; steps: Step[]; target: V3; at: (t: number) => Controls; said: Record<string, number>; marks?: { name: string; tick: number }[] }
 
 /** The feet through the steps: where each ball is, how high, whether it is down. */
 export function stepping(F: Fighter, steps: Step[]) {

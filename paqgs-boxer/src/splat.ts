@@ -335,10 +335,10 @@ export function loadMeshSplats(name: string, base = '/splats/', bin = '.bin.gz')
 }
 
 const LIGHT_WIDE = 2048;
-/** The light prototype's files for loaded splats (tools/mesh/light.py; `at`: their path without the endings, as
- *  '/light/light_boss'): the paint without its painter's shade, and per splat the surface's bend under the disc and its
- *  part. A material made of the asset after this can be lit (meshSplatMesh: uOwn, uShade); until then it draws as ever. */
-export async function loadMeshLight(asset: MeshSplatAsset, at: string, bin = '.bin.gz'): Promise<MeshLight> {
+/** The light's files for loaded splats (tools/mesh/light.py, public/light; `at`: their path without the endings): the
+ *  paint without its painter's shade, and per splat the surface's bend under the disc and its part. A material made of the
+ *  asset after this can be lit (setLook); until then, and in the look `painted`, it draws the painter's paint as it is. */
+export async function loadMeshLight(asset: MeshSplatAsset, at = `/light/light_${asset.meta.name}`, bin = '.bin.gz'): Promise<MeshLight> {
   if (asset.light) return asset.light;
   const [buf, img] = await Promise.all([
     fetched(`${at}${bin}`).then((r) => r.arrayBuffer()).then(inflate),
@@ -394,11 +394,37 @@ vec4 meshSplatWorld(out vec3 au, out vec3 av) {
   return vec4(C.xyz + au * position.x + av * position.y, 1.0);
 }`;
 
+/** how far off the skin a cast shadow is looked for (metres, along the light and along the skin's normal) */
+const CAST_OFF = 0.008;
 /** the bend's numbers are stored over this (tools/mesh/light.py BEND) */
 const LIGHT_BEND = 2.0;
-/** how the light prototype shades (uShade): none (the paint as it is), two steps with a clean edge, two steps with the
+/** how the light shades (uShade): none (the paint as it is), two steps with a clean edge, two steps with the
  *  edge broken into strokes, or the parts in their own colours (a view for checking them) */
 export const SHADES = { none: 0, cel: 1, brush: 2, parts: 3 } as const;
+/** The looks a fighter can be drawn in (one file set for all of them, switched at any time: setLook). painted: the
+ *  painter's own paint, his shade in it; own: that shade taken out, no light; cel: own, shaded in two steps by the key
+ *  light, with the shadows bodies cast on themselves and each other where the scene has a light that casts them
+ *  (keyLight); brush: the same with the edge broken into strokes. */
+export const LOOKS = { painted: { own: 0, shade: 0 }, own: { own: 1, shade: 0 }, cel: { own: 1, shade: 1 }, brush: { own: 1, shade: 2 } } as const;
+export type Look = keyof typeof LOOKS;
+export function setLook(mat: THREE.ShaderMaterial, look: Look) {
+  if (!('uShade' in mat.uniforms)) { if (look === 'painted') return; throw new Error(`the look "${look}" needs the light's files (await loadMeshLight() before the rig is made)`); }
+  mat.uniforms.uOwn.value = LOOKS[look].own; mat.uniforms.uShade.value = LOOKS[look].shade;
+}
+/** The key light with its shadows, for a scene of fighters in the looks cel and brush: from `dir` (towards the light) on a
+ *  ball of `reach` metres about `at`; the renderer's shadow map has to be on (renderer.shadowMap.enabled). Returns the light,
+ *  and `follow` to move it with the fighters. The materials' own uKeyDir is set to the same way by the caller's setKey. */
+export function keyLight(scene: THREE.Scene, dir = KEY_DIR, at = new THREE.Vector3(0, 1, 0), reach = 1.5) {
+  const l = new THREE.DirectionalLight(0xffffff, 1), c = l.shadow.camera, d = dir.clone().normalize();
+  l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 1.5; l.shadow.bias = -0.0005;
+  c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 0.1; c.far = 2 * reach + 4; c.updateProjectionMatrix();
+  const follow = (p: THREE.Vector3) => { l.target.position.copy(p); l.position.copy(p).addScaledVector(d, reach + 2); l.target.updateMatrixWorld(); l.updateMatrixWorld(); };
+  follow(at); scene.add(l, l.target);
+  return { light: l, follow };
+}
+export function setKey(mat: THREE.ShaderMaterial, dir: THREE.Vector3) { (mat.uniforms.uKeyDir.value as THREE.Vector3).copy(dir).normalize(); }
+/** where the key light comes from unless told otherwise (towards the light) */
+export const KEY_DIR = new THREE.Vector3(0.3, 0.8, 0.5).normalize();
 
 const MESH_VS = /* glsl */ `
 ${MESH_SKIN_VS}
@@ -409,6 +435,11 @@ varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying
 uniform highp sampler2D uBend;
 vec4 s8(const in vec4 t) { vec4 v = t * 255.0; return (v - 256.0 * step(127.5, v)) / 127.0; }   // (signed bytes, over 127)
 varying vec2 vBend; varying vec3 vAs; varying vec3 vBs; varying vec3 vRest; varying float vPart;
+uniform vec3 uKeyDir;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+varying vec4 vCast;
+#endif
 #endif
 #include <fog_pars_vertex>
 void main() {
@@ -435,15 +466,25 @@ void main() {
   vBend = ${LIGHT_BEND.toFixed(1)} * vec2(bendA.x + dot(bendA.yz, position.xy), bendA.w + dot(bendB.xy, position.xy));
   vRest = uLo / uScale + center * uSpan / uScale + (axU * position.x + axV * position.y) * uR / uScale;   // (where it is on the statue, metres)
   vPart = bendB.z * 127.0;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  // where this corner lies in the key light's shadow map, lifted off the skin towards the light: what a disc and its
+  // neighbours stand off each other is not a shadow (a side turned from the light is in the shade already)
+  vCast = directionalShadowMatrix[0] * vec4(wp.xyz + uKeyDir * ${CAST_OFF.toFixed(3)} + nu * sign(dot(nu, uKeyDir)) * ${CAST_OFF.toFixed(3)}, 1.0);
+#endif
 #endif
   #include <fog_vertex>
 }`;
 
 const MESH_FS = /* glsl */ `
+#include <common>
 uniform sampler2D uAtlas; uniform vec2 uCut; uniform float uFlash; uniform float uLit; uniform vec3 uKeyDir;
 varying vec2 vUv; varying vec2 vTex; varying float vDz; varying vec3 vN; varying vec3 vEye;
 #ifdef LIGHT
-uniform sampler2D uPaint; uniform float uOwn; uniform float uShade; uniform vec4 uCel; uniform vec3 uShadow[6];
+uniform sampler2D uPaint; uniform float uOwn; uniform float uShade; uniform vec4 uCel; uniform vec3 uShadow[6]; uniform float uCast;
+#include <shadowmap_pars_fragment>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+varying vec4 vCast;
+#endif
 varying vec2 vBend; varying vec3 vAs; varying vec3 vBs; varying vec3 vRest; varying float vPart;
 float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p) {
@@ -457,7 +498,6 @@ float strokes(vec3 p) {
   return (vnoise(q * vec3(120.0, 15.0, 120.0)) - 0.5) * 1.4 + (vnoise(q * vec3(330.0, 44.0, 330.0) + 11.0) - 0.5) * 0.6;
 }
 #endif
-#include <common>
 #include <fog_pars_fragment>
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -474,7 +514,7 @@ void main() {
   if (dot(n, vEye) < 0.0) n = -n;
   col *= 1.0 + uLit * (dot(n, uKeyDir) * 0.5 - 0.1);
 #ifdef LIGHT
-  // the light prototype: shade in two steps from the key light, by the surface's own normal under the disc (the disc's,
+  // the light: shade in two steps from the key light, by the surface's own normal under the disc (the disc's,
   // leant by its bend); uCel: where the edge lies (the normal's cosine to the light), half its width, how far strokes
   // move it, how much darker the strokes' own grain makes the shade
   if (uShade > 0.5) {
@@ -483,6 +523,14 @@ void main() {
     else {
       float d = dot(normalize(n + vBend.x * vAs + vBend.y * vBs), uKeyDir) - uCel.x, g = uShade > 1.5 ? strokes(vRest) : 0.0;
       float lit = smoothstep(-uCel.y, uCel.y, d + uCel.z * g);
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      // the shadows bodies cast (an arm on the chest, the chin on the neck, one man on the other): the same shade, its
+      // edge cut as clean as the other's
+      if (uCast > 0.0 && lit > 0.0) {
+        DirectionalLightShadow s = directionalLightShadows[0];
+        lit *= 1.0 - uCast * (1.0 - smoothstep(0.35, 0.65, getShadow(directionalShadowMap[0], s.shadowMapSize, 1.0, s.shadowBias, s.shadowRadius, vCast)));
+      }
+#endif
       col *= mix(uShadow[k] * (1.0 + uCel.w * g), vec3(1.0), lit);
     }
   }
@@ -514,21 +562,21 @@ export function meshSplatMesh(asset: MeshSplatAsset, skeleton: THREE.Skeleton, s
   const shared = { boneTexture: { value: skeleton.boneTexture }, uLo: { value: lo }, uSpan: { value: span }, uR: { value: m.R * scale }, uScale: { value: 1 } };
   const u = { uFlash: { value: 0 }, uLit: { value: 0 }, uScale: shared.uScale } satisfies MeshSplatUniforms;
   const defines: Record<string, string> = (m.v ?? 1) >= 3 ? { BONES8: '' } : {};
-  // (the light prototype, where its files are loaded: off until uOwn or uShade is set, and the picture is the shipped one)
-  const lit: Record<string, THREE.IUniform> = asset.light ? { uPaint: { value: asset.light.paint }, uBend: { value: asset.light.bend }, uOwn: { value: 0 }, uShade: { value: 0 }, uCel: { value: new THREE.Vector4(0.12, 0.03, 0.42, 0.22) },
+  // (the light, where its files are loaded: the look is `painted` until setLook, and the picture is the painter's)
+  const lit: Record<string, THREE.IUniform> = asset.light ? { uPaint: { value: asset.light.paint }, uBend: { value: asset.light.bend }, uOwn: { value: 0 }, uShade: { value: 0 }, uCast: { value: 1 }, uCel: { value: new THREE.Vector4(0.12, 0.03, 0.42, 0.22) },
     uShadow: { value: SHADOWS.map((c) => new THREE.Vector3(...c)) } } : {};
-  if (asset.light) defines.LIGHT = '';
+  if (asset.light) { defines.LIGHT = ''; Object.assign(lit, THREE.UniformsUtils.clone(THREE.UniformsLib.lights)); }   // (the scene's lights: for their shadow maps)
   const mat = new THREE.ShaderMaterial({
-    defines, vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide,
+    defines, vertexShader: MESH_VS, fragmentShader: MESH_FS, fog: true, toneMapped: false, side: THREE.DoubleSide, lights: !!asset.light,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...shared, ...u, ...lit, uSink: { value: m.sink },
       uAtlas: { value: asset.atlas }, uAtlasSize: { value: new THREE.Vector2(m.atlas[0], m.atlas[1]) }, uJmax: { value: m.jmax },
-      uCut: { value: new THREE.Vector2(m.cut[0], m.cut[1]) }, uKeyDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() } },
+      uCut: { value: new THREE.Vector2(m.cut[0], m.cut[1]) }, uKeyDir: { value: KEY_DIR.clone() } },
   });
   mat.userData.u = u;
   const depth = new THREE.ShaderMaterial({ defines, vertexShader: MESH_DEPTH_VS, fragmentShader: DEPTH_FS, uniforms: shared, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(asset.geometry, mat);
   mesh.customDepthMaterial = depth;
-  mesh.frustumCulled = false; mesh.castShadow = true; mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
   const refresh = () => { skeleton.update(); };
   mesh.onBeforeRender = refresh; mesh.onBeforeShadow = refresh;
   return { mesh, mat, u };

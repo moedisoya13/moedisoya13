@@ -8,13 +8,13 @@
    Several runs with different ids may go side by side.
    FILM_KEEP=1: the frames as they were drawn stay in <out>/frames/<id>/<pane>_<frame>.jpg (two panes drawn alike are the same bytes).
 
-   A film: { id, panes: [{ label, f, clip, splats, grad, mode, lit, com, light, own, shade, key, cel, ...shot }], wide, at, off, yaw, pitch, follow, spin,
+   A film: { id, panes: [{ label, f, clip, splats, grad, mode, lit, com, light, own, shade, cast, key, cel, ...shot }], wide, at, off, yaw, pitch, follow, spin,
              range: [a, b], size: [w, h] }; a pane's own wide / yaw / pitch / at ... go before the film's.
      clip: 'git:<commit>:<path>' or a path in paqgs-boxer ({f}: the fighter); splats: 'git:<commit>' (public/splats of it)
      follow: the camera keeps to `at` frame by frame (else it holds at its middle over the range); spin: degrees turned over the film
      rest: standing with his arms down, not in the clip
      light: a folder of the light prototype's files (tools/mesh/light.py; in paqgs-boxer), with own (the paint without its
-            shade) and shade ('cel' | 'brush'); key: where the key light is, cel: the shade's four numbers (src/splat.ts uCel)
+            shade), shade ('cel' | 'brush') and cast (the shadows he casts); key: where the key light is, cel: the shade's four numbers (src/splat.ts uCel)
      made: the command that makes this film instead of this file (a trial the runtime cannot draw); it is passed over here */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -60,7 +60,7 @@ for (const film of pick) {
   for (const [k, p0] of film.panes.entries()) {
     const p = { ...film, ...p0 }, src = (p.clip ?? defaults.clip).replaceAll('{f}', p.f), commit = (p.splats ?? defaults.splats).replace(/^git:/, '');
     const pane = { splats: `${p.f}@${commit}`, clip: `/film/clip?${encodeURIComponent(src)}`, grad: p.grad, mode: p.mode, lit: p.lit, com: p.com,
-      light: p.light ? `/film/light/${encodeURIComponent(encodeURIComponent(p.light))}/light_${p.f}` : undefined, own: p.own, shade: p.shade, key: p.key, cel: p.cel };
+      light: p.light ? `/film/light/${encodeURIComponent(encodeURIComponent(p.light))}/light_${p.f}` : undefined, own: p.own, shade: p.shade, cast: p.cast, key: p.key, cel: p.cel };
     for (let i = 0; i < n; i++) {
       const frame = p.still ?? a + i;
       const shot = { w: w * SS, h: h * SS, wide: p.wide / (p.scale ?? 1), at: p.at, off: p.off, yaw: (p.yaw ?? 0) + (p.spin ? (p.spin * i) / n : 0), pitch: p.pitch ?? 5, frame, rest: p.rest, hold: p.follow ? undefined : p.hold ?? [a, z] };

@@ -3,29 +3,29 @@
 import * as THREE from 'three';
 import { loadMeshSplats, loadMeshLight, type MeshSplatAsset } from '../src/splat';
 import { Rig } from '../src/rig';
-import { patch, setMode, floorOf, comMarks } from './look';
+import { patch, setMode, floorOf, castOf, comMarks } from './look';
 
 interface Clip { frames: { move: number[]; q: number[][] }[] }
 /** a pane: whose splats (as film.mjs serves them), which clip, and how he is drawn */
-interface Pane { splats: string; clip: string; grad?: boolean; mode?: string; lit?: number; com?: boolean; light?: string; own?: boolean; shade?: 'cel' | 'brush'; key?: [number, number, number]; cel?: [number, number, number, number] }
+interface Pane { splats: string; clip: string; grad?: boolean; mode?: string; lit?: number; com?: boolean; light?: string; own?: boolean; shade?: 'cel' | 'brush'; cast?: boolean; key?: [number, number, number]; cel?: [number, number, number, number] }
 /** where from (`rest`: standing with his arms down, not in the clip): `at` a bone (or 'feet', 'body') the camera looks at, followed frame by frame or held at its middle over `hold` */
 interface Shot { w: number; h: number; wide: number; at: string; off?: [number, number, number]; yaw: number; pitch: number; frame: number; hold?: [number, number]; rest?: boolean }
 
 const cv = document.getElementById('cv') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
-renderer.setClearColor(0x8b8b8b); renderer.setPixelRatio(1);
+renderer.setClearColor(0x8b8b8b); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const assets = new Map<string, MeshSplatAsset>(), clips = new Map<string, Clip>();
 interface Set { rig: Rig; scene: THREE.Scene; marks: ReturnType<typeof comMarks> }
 const sets = new Map<string, Set>();
 
 const setOf = async (p: Pane): Promise<Set> => {
-  const key = `${p.splats}|${p.grad ?? true}|${p.light ?? ''}`;
+  const key = `${p.splats}|${p.grad ?? true}|${p.light ?? ''}|${p.cast ?? false}`;
   let s = sets.get(key);
   if (!s) {
     if (!assets.has(p.splats)) assets.set(p.splats, await loadMeshSplats(p.splats, '/film/splats/'));
     if (p.light) await loadMeshLight(assets.get(p.splats)!, p.light);          // (the light prototype's files: before the material is made)
     const rig = new Rig(assets.get(p.splats)!), scene = new THREE.Scene();
-    patch(rig.mat, p.grad ?? true); scene.add(rig.root); floorOf(scene, new THREE.Vector3(0, 0, 0.1));
+    patch(rig.mat, p.grad ?? true); scene.add(rig.root); floorOf(scene, new THREE.Vector3(0, 0, 0.1)); if (p.cast) castOf(scene, new THREE.Vector3(0, 0, 0.1));
     sets.set(key, s = { rig, scene, marks: comMarks(scene) });
   }
   return s;

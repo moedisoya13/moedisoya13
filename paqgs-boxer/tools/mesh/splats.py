@@ -29,6 +29,9 @@ TEXEL = dict(body=0.0015, head=0.00075)
 # pixel wide at 2 mm a pixel); at most BEND (half a pixel there; 1.75 times the splats of the regions' radii alone),
 # down to RMIN. (Bent inward, the rim sinks into the surface and is hidden.)
 BEND, RMIN = 0.001, 0.003
+# the hair's (a model's fighter: flat.py's part `hair`), finer: a lock's tip is a millimetre or two wide, and discs of
+# 3 mm drew the hair's outline 0.5 to 1 mm too thick (chosen 2026-12-29: only the hair finer, the file bigger)
+HAIR = dict(bend=0.0005, least=0.0015)
 # a model's fighter: smaller too where the skin's weights bend within a disc (bent_radius): at most this much. On the boss's
 # hook (as it lands and 9 frames before, ten close-ups at 1 mm) torn / outside the outline: 128 / 315 px without, 267 / 224
 # at 0.2, 82 / 254 at 0.1, 54 / 58 at 0.05 (14 % more splats)
@@ -59,8 +62,13 @@ def vertex_radius(B):
     curvature along the edges from it: the turn of the normal along the edge over its length)."""
     V, F, N = B['V'], B['F'], B['N']; E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
     d = V[E[:, 1]] - V[E[:, 0]]; k = np.maximum(((N[E[:, 1]] - N[E[:, 0]]) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0)
-    kv = np.zeros(len(V)); np.maximum.at(kv, E[:, 0], k); np.maximum.at(kv, E[:, 1], k)
-    return np.clip(np.sqrt(2 * BEND / np.maximum(kv, 1e-6)), RMIN, region(B, V[:, 2], RADIUS))
+    kv = np.zeros(len(V)); np.maximum.at(kv, E[:, 0], k); np.maximum.at(kv, E[:, 1], k); hair = B.get('hair', np.zeros(len(V), bool))
+    return np.clip(np.sqrt(2 * np.where(hair, HAIR['bend'], BEND) / np.maximum(kv, 1e-6)), np.where(hair, HAIR['least'], RMIN), region(B, V[:, 2], RADIUS))
+
+def hair_of(B):
+    """Which corners of a model's fighter are hair (flat.py's parts, from the paint and the place)."""
+    import flat
+    P = flat.analyse(B); return P['tag'][P['part']] == flat.TAGS.index('hair')
 
 def bent_radius(B, Rv):
     """`Rv`, less where the skin's weights bend within a disc: a disc is carried by its centre and the ends of its axes, so
@@ -69,7 +77,7 @@ def bent_radius(B, Rv):
     the radius is what brings it to BOW."""
     V, N = B['V'], B['N']; U, W = frames(N); R = Rv[:, None]; at = lambda P: weights_at(B, P, N); C = at(V)
     bend = np.max([np.abs(at(V + a * R) + at(V - a * R) - 2 * C).sum(1) for a in (U, W, unit(U + W), unit(U - W))], 0) / 2
-    return np.clip(Rv * np.sqrt(BOW / np.maximum(bend, BOW)), RMIN, None)
+    return np.maximum(Rv * np.sqrt(BOW / np.maximum(bend, BOW)), np.minimum(Rv, RMIN))          # (the hair's may be under RMIN already)
 
 def even_radius(B, Rv):
     """`Rv`, growing over the surface by at most GROW of the way gone, so that a corner next to a bend is not given a
@@ -319,7 +327,7 @@ def build(name, cache=None, layers=None):
     or body.py's. `layers`: for a model, a function of B giving more paints to draw into the same atlas places (bake)."""
     import model
     if model.card(name):
-        B = from_model(name, cache); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B)
+        B = from_model(name, cache); B['hair'] = hair_of(B); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B)
         if layers: B['layers'] = layers(B)
         atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
         return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
@@ -417,7 +425,7 @@ def from_model(name, cache=None):
     M = model.build(name, cache); V, F = M['V'], M['F']; Wv = np.zeros((len(V), len(model.ALL)), np.float32); np.put_along_axis(Wv, M['idx'], M['w'], 1)
     UV, tex = M['UV'], M['tex']
     colour = lambda t, b: texcol((UV[t] * b[..., None]).sum(1), tex)
-    return dict(name=name, V=V, F=F, N=M['N'], chin=M['J']['chin'][2], J=M['J'], skel=M['skel'], idx=M['idx'], w=M['w'], Wv=Wv, colour=colour, M=M, model=True)
+    return dict(name=name, V=V, F=F, N=M['N'], chin=M['J']['chin'][2], mouth=M['J']['mouth'][2], J=M['J'], skel=M['skel'], idx=M['idx'], w=M['w'], Wv=Wv, colour=colour, M=M, model=True)
 
 if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
@@ -434,7 +442,7 @@ if __name__ == '__main__':
     print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
     S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)
     rows = []
-    for pose, ppm, h, w, up, yaws in ((None, 500, 1000, 520, None, (0, 45, 90, 135, 180, 270)), (None, 2000, 640, 560, B['chin'] + 0.11, (0, 35, 90, 180)),
+    for pose, ppm, h, w, up, yaws in ((None, 500, 1000, 520, None, (0, 45, 90, 135, 180, 270)), (None, 2000, 640, 560, B.get('mouth', B['chin']) + 0.11, (0, 35, 90, 180)),
                                       ('guard', 500, 1000, 640, None, (0, 45, 90, 315)), ('straight', 500, 1000, 760, None, (0, 45, 90, 315))):
         V, X, U, W = posed(B, S, rig.POSES[pose]) if pose else (B['V'], S['X'], S['U'], S['W'])
         tiles = [[], [], []]

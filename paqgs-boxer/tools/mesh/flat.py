@@ -108,7 +108,7 @@ def analyse(B):
     X = space(col); cen, cls = kmeans(X, area, CLASSES)
     # the head: which classes are the face's and which the hair's, by where they lie (the face: low on the front, about
     # the nose and mouth; the hair: the back and the top). Colour cannot tell fair hair from lit skin; place can.
-    N = B['N']; up = V[:, 2] - B['chin']; k_ = V[:, 2].max() / 1.9; hd = zone == 1
+    N = B['N']; up = V[:, 2] - B['mouth']; k_ = V[:, 2].max() / 1.9; hd = zone == 1
     fs = hd & (-N[:, 1] > 0.4) & (up > 0.01 * k_) & (up < 0.07 * k_) & (np.abs(V[:, 0] - np.median(V[hd, 0])) < 0.045 * k_)
     hs_ = hd & (((N[:, 1] > 0.5) & (up > 0.10 * k_)) | ((N[:, 2] > 0.7) & (up > 0.15 * k_)))
     cf = np.bincount(cls[fs], area[fs], CLASSES) / max(area[fs].sum(), 1e-12); ch = np.bincount(cls[hs_], area[hs_], CLASSES) / max(area[hs_].sum(), 1e-12)
@@ -283,7 +283,7 @@ if __name__ == '__main__':
         if m.sum() < 500: continue
         print(f'  {nm:7s} brightness, the 10th hundredth under the 90th (stops): ' + ', '.join(f'{v} {np.log2(np.percentile(Y[m], 90) / max(np.percentile(Y[m], 10), 1e-4)):.2f}' for v, Y in Ys.items()))
     rows = []
-    for ppm, h, w, up, yaws in ((420, 900, 520, None, (0, 180)), (1700, 600, 520, B['chin'] + 0.11, (0, 35))):
+    for ppm, h, w, up, yaws in ((420, 900, 520, None, (0, 180)), (1700, 600, 520, B['mouth'] + 0.11, (0, 35))):
         tiles = []
         for key in ('now', 'dark', 'flat', 'tags'):
             Bk = dict(B) if key == 'now' else dict(B, colour=L[key])

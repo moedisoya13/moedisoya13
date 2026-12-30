@@ -10,9 +10,9 @@
    A variant's splats are named by the blob of their meta (the runtime keeps loaded splats by name, and two variants may
    show the same fighter from two commits). Their binary goes as the stored gzip in base64 text (.bin.gz.b64.txt: the
    page's host serves text, not .bin); the page decodes it and the runtime's loader inflates it as ever.
-   A variant's `light` ({ from, own, shade }): the light prototype's files for its splats (tools/mesh/light.py; `from`: their
+   A variant's `light` ({ from, own, shade, cast }): the light prototype's files for its splats (tools/mesh/light.py; `from`: their
    folder in paqgs-boxer or 'git:<commit>:<folder>'), and how it is lit: own (the paint without its painter's shade), shade
-   ('cel' | 'brush'). The files are made for one build of the splats: the page refuses them on others (their sizes).
+   ('cel' | 'brush'), cast (with the shadows he casts on himself and the floor). The files are made for one build of the splats: the page refuses them on others (their sizes).
    Per frame, from the clip's own turns (each bone's local quaternion, multiplied down from the root; three.js axes):
      armL / armR: how far the upper arm is behind its girdle (deg; asin(-(R.clav^T d1)_z), d1 the upper arm's line, as
                   src/motion.ts rangesHeld measures it), waist: the chest's heading less the pelvis's (deg).
@@ -96,7 +96,7 @@ for (const it of items) {
   const I = { ...it, variants: [] };
   for (const v of it.variants) {
     const V = { id: v.id, label: v.label, note: v.note, flag: v.flag ?? {}, grad: v.grad ?? true, made: v.made ?? null, per: {} };
-    if (v.light) V.lit = { own: !!v.light.own, shade: v.light.shade };
+    if (v.light) V.lit = { own: !!v.light.own, shade: v.light.shade, cast: !!v.light.cast };
     for (const f of it.fighters) {
       let bytes = source(v.clip, f), clip = JSON.parse(bytes.toString());
       const sp = splats(v.splats, f);

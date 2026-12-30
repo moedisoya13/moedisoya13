@@ -107,8 +107,18 @@ def levels(V, F, C):
     L['chest'] = L['abd'] + 0.6 * (L['shoulder'] - L['abd']); L['spine2'] = (L['abd'] + L['chest']) / 2
     # the neck: the narrowest above the shoulders; its joint where the trapezius has come down to 2.6 times that
     zs = np.arange(L['shoulder'] + 0.04 * k, L['shoulder'] + 0.22 * k, 0.005); wd = np.array([np.ptp(m[2][:, 0]) if m else np.inf for m in map(mid, zs)]); i = int(np.argmin(wd))
-    L['neckmin'] = float(zs[i]); L['neck'] = float(zs[np.argmax(wd < 2.6 * wd[i])]) - 0.01; L['chin'] = L['neckmin'] + 0.01 * k; L['head'] = L['chin'] + 0.035 * k
+    L['neckmin'] = float(zs[i]); L['neck'] = float(zs[np.argmax(wd < 2.6 * wd[i])]) - 0.01; L['mouth'] = L['neckmin'] + 0.01 * k; L['head'] = L['mouth'] + 0.035 * k
+    L['chin'] = chin_tip(V, rig.middle(V, F, L['head']), L['neck'], L['neckmin'] + 0.02 * k, k)
     L.update(C.get('levels', {})); return {a: round(float(b), 4) for a, b in L.items()}
+
+def chin_tip(V, x, lo, hi, k):
+    """The height of the chin's tip, on the front of the head and neck in the middle (x) between lo and hi: where the
+    front draws back most within 2 cm going down (the jaw's underside), the last height still nearer the chin's front than
+    the neck's. (The narrowest place of the neck, seen from the front, is not under the jaw but behind it, by the mouth:
+    1.5 cm under the nose of a square jaw, 8 cm over its chin.)"""
+    dz = 0.0025; m = np.abs(V[:, 0] - x) < 0.02 * k; zs = np.arange(lo, hi, dz); y = np.array([V[m & (np.abs(V[:, 2] - z) < 0.004), 1].min(initial=np.inf) for z in zs])
+    y = np.where(np.isfinite(y), y, np.nan); w = int(round(0.02 * k / dz)); back = np.nan_to_num(y[:-w] - y[w:], nan=-1); i = int(np.argmax(back))
+    return float(zs[i + int(np.argmax(y[i:i + w + 1] < (y[i] + y[i + w]) / 2))])
 
 # ── the skeleton: the 22 joints (and root) every fighter shares, and the deform bones particular to the skin ───────────
 # Deform bones are not animated: each follows a control bone by a rule (src/rig.ts refresh does the same at runtime).
@@ -230,7 +240,7 @@ def joints(M):
             for b, e in (('upper', 'fore'), ('fore', 'hand'), ('thigh', 'shin')): J[f'{b}{sd}.{key}'] = J[b + sd] + f * (J[e + sd] - J[b + sd])
         Bp = blade(V, J, sh, sg, k); J['scap' + sd] = Bp.reshape(-1, 3).mean(0)
         for e, key in enumerate(PLATE): J[f'scap{sd}.{key}0'], J[f'scap{sd}.{key}1'] = Bp[e]          # (points, as every joint)
-    J['chin'] = np.array([hx, V[np.abs(V[:, 2] - L['chin']) < 0.006, 1].min(), L['chin']])
+    for a in ('chin', 'mouth'): J[a] = np.array([hx, V[(np.abs(V[:, 2] - L[a]) < 0.006) & (np.abs(V[:, 0] - hx) < 0.03 * k), 1].min(), L[a]])
     return {a: np.asarray(b, float) for a, b in J.items()}
 
 def blade(V, J, sh, sg, k):
@@ -445,7 +455,8 @@ def weigh(M, h=0.005):
     """Per bone (ALL's order) kg and the cells. Flesh 1 kg/L; the shoes: the foot inside (1.45 % of the body, Dempster)
     and 0.4 kg of shoe; the shorts: the leg inside them taken as growing evenly from the bare leg under the hem to the
     body at the hip joint, the rest air (as mass.py); the curls (the card's `curls`) 0.1 kg/L outside a skull the size
-    of the other fighter's bare head."""
+    of the other fighter's bare head. The card's `kg`, where set: the flesh is as much denser (or lighter) everywhere as
+    makes all of him that; what he wears and the curls stay what they are, and so does each part's middle."""
     import mass as mz
     V, F, J = M['V'], M['F'], M['J']; X = mz.voxels(V, F, h); Wb = cell_weights(X, V, M['idx'], M['w']); h3 = h ** 3 * 1000
     B = {b: i for i, b in enumerate(ALL)}; Mb = Wb * FLESH * h3; notes = {}
@@ -460,7 +471,7 @@ def weigh(M, h=0.005):
         notes['shorts' + sd] = dict(hem=round(float(hm), 3), air_litres=round(float(((1 - f[iz[cells]])[:, None] * Wb[np.ix_(cells, thigh)]).sum() * h3), 2))
     curls = 0.0
     if M['card'].get('curls'):
-        c = J['chin']; k = V[:, 2].max() / 1.8; ctr = np.array([0, c[1] + 0.081 * k, c[2] + 0.083 * k]); ax = np.array([0.083, 0.081, 0.083]) * k
+        c = J['mouth']; k = V[:, 2].max() / 1.8; ctr = np.array([0, c[1] + 0.081 * k, c[2] + 0.083 * k]); ax = np.array([0.083, 0.081, 0.083]) * k
         hr = (X[:, 2] > c[2]) & ((((X - ctr) / ax) ** 2).sum(1) > 1); Mb[hr] *= CURLS / FLESH; curls = float(Mb[hr].sum())
         notes['curls'] = dict(litres=round(float(hr.sum() * h3), 2), kg=round(curls, 2))
     shoe = {}
@@ -470,6 +481,12 @@ def weigh(M, h=0.005):
     flesh = Mb.sum() - curls; body = flesh / (1 - 2 * FOOT)
     for sd, (cells, bs) in shoe.items():
         Wc = Wb[np.ix_(cells, bs)]; Mb[np.ix_(cells, bs)] += FOOT * body * Wc / Wc.sum(); Mb[cells] += SHOE / cells.sum() * Wb[cells] / Wb[cells].sum(1, keepdims=True)
+    kg = M['card'].get('kg')
+    if kg:
+        made = Mb.sum(); worn = curls + 2 * SHOE; f = (kg - worn) / (made - worn); own = np.zeros(len(X)); own[hr if curls else []] = 1   # (cells whose weight is hair's)
+        kit = np.zeros_like(Mb)
+        for sd, (cells, bs) in shoe.items(): kit[cells] += SHOE / cells.sum() * Wb[cells] / Wb[cells].sum(1, keepdims=True)
+        Mb = np.where(own[:, None] > 0, Mb, (Mb - kit) * f + kit); notes['set_kg'] = dict(from_volume=round(float(made), 2), flesh_kg_per_litre=round(float(f * FLESH), 3))
     notes['kg'] = round(float(Mb.sum()), 2); return X, Mb, notes
 
 FOLD = {d['name']: d['of'] for d in DEFORM}

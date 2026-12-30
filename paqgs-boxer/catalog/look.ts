@@ -1,11 +1,11 @@
 // How the catalogues look at a fighter (catalog/main.ts, catalog/film.ts): the runtime's splat material with their own
 // views added (grey, the skin's strain, the discs held rigid), the floor, and the centre of mass drawn over the feet.
 import * as THREE from 'three';
-import { SHADES, PART_COLOURS } from '../src/splat';
+import { SHADES, PART_COLOURS, keyLight } from '../src/splat';
 
-/** how a variant or a pane is lit (the light prototype, where its files are loaded): the paint without its painter's
- *  shade, and the shade from the key light in two steps (clean, or broken into strokes) */
-export interface Lit { own?: boolean; shade?: 'cel' | 'brush' }
+/** how a variant or a pane is lit (where the light's files are loaded): the paint without its painter's shade, the shade
+ *  from the key light in two steps (clean, or broken into strokes), and with it the shadows he casts on himself and the floor */
+export interface Lit { own?: boolean; shade?: 'cel' | 'brush'; cast?: boolean }
 
 /** the catalogue's own views of the runtime's material: grey, the skin's strain, and the discs held rigid (format 1) */
 export function patch(mat: THREE.ShaderMaterial, grad: boolean) {
@@ -38,7 +38,7 @@ export function setMode(mat: THREE.ShaderMaterial, mode: string, lit?: Lit) {
   u.uMode.value = mode === 'gray' ? 1 : mode === 'strain' ? 2 : 0;
   u.uLit.value = mode === 'strain' || (mode === 'gray' && !shade) ? 1.3 : 0;
   if (has) {
-    u.uOwn.value = mode === 'paint' && lit?.own ? 1 : 0; u.uShade.value = shade;
+    u.uOwn.value = mode === 'paint' && lit?.own ? 1 : 0; u.uShade.value = shade; u.uCast.value = lit?.cast ? 1 : 0;
     const tint = mat.userData.shadows ??= (u.uShadow.value as THREE.Vector3[]).map((v) => v.clone());
     (u.uShadow.value as THREE.Vector3[]).forEach((v, k) => (mode === 'parts' ? v.set(...PART_COLOURS[k]) : v.copy(tint[k])));
   }
@@ -48,6 +48,12 @@ export function floorOf(scene: THREE.Scene, c: THREE.Vector3) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshBasicMaterial({ color: 0x7e7e7e }));
   disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, -0.003, c.z); scene.add(disc);
   const grid = new THREE.GridHelper(3, 12, 0x6e6e6e, 0x747474); grid.position.set(c.x, -0.002, c.z); scene.add(grid);
+}
+/** the key light's cast shadows for a scene (the renderer's shadow map on): the light, and the floor under them */
+export function castOf(scene: THREE.Scene, c: THREE.Vector3) {
+  const f = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.ShadowMaterial({ opacity: 0.38 }));
+  f.rotation.x = -Math.PI / 2; f.position.set(c.x, -0.001, c.z); f.receiveShadow = true; scene.add(f);
+  return keyLight(scene, undefined, new THREE.Vector3(c.x, 1, c.z), 1.6);
 }
 export function comMarks(scene: THREE.Scene) {
   const red = 0xd7263d;

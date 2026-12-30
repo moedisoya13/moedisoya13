@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { loadMeshSplats, loadMeshLight } from '../src/splat';
 import { Rig } from '../src/rig';
-import { patch, setMode, floorOf, comMarks, MODES, type Lit } from './look';
+import { patch, setMode, floorOf, castOf, comMarks, MODES, type Lit } from './look';
 
 type MetricKey = 'armL' | 'armR' | 'waist';
 interface Per {
@@ -75,6 +75,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   let renderer: THREE.WebGLRenderer | null = null;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setClearColor(0x8b8b8b);
   } catch (e) { fail('이 브라우저에서 WebGL을 열 수 없어 3D 화면을 그릴 수 없습니다.'); }
@@ -360,6 +361,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
         const fr = (clips.get(per.clip) as Clip).frames, meta = assets[i].meta, hips = meta.ref.hips;
         const centre = new THREE.Vector3(hips[0] + fr.reduce((s, f) => s + f.move[0], 0) / fr.length, meta.ref.head[1] * 0.56, hips[2] + fr.reduce((s, f) => s + f.move[2], 0) / fr.length);
         floorOf(scene, centre);
+        if (v.lit?.cast) castOf(scene, centre);
         const m = comMarks(scene);
         const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
         const p: Pane = { v, per, rig, scene, cam, centre, shown: -1, ...m };
