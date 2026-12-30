@@ -276,7 +276,7 @@ def jawline(X, J):
     c = J['chin']; h = J['head']; t = np.clip((X[:, 1] - c[1]) / max(h[1] - c[1], 1e-3), 0, 1); return c[2] - 0.005 + t * (h[2] - 0.01 - c[2] + 0.005)
 
 def labels(V, F, J):
-    """As rig.labels, over every deform bone: each vertex the bone nearest along the surface from where that bone's own
+    """Each vertex the bone nearest along the surface from where that bone's own
     rays leave the body; above the jaw, the head."""
     S = segments(J); bones = ALL[1:]; n = len(V)
     pieces = lambda b: S[b] if isinstance(S[b], list) else [S[b]]; dist = lambda X, b: np.min([rig.seg_dist(X, a, c) for a, c in pieces(b)], 0)
@@ -306,7 +306,7 @@ def labels(V, F, J):
     return lab, Dall
 
 def weights(V, F, J, keep=4, heat=rig.HEAT):
-    """As rig.weights (heat diffusion over the surface from each vertex's own bone), over every deform bone."""
+    """The skin weights: heat diffusion over the surface from each vertex's own bone, over every deform bone."""
     bones = ALL[1:]; n = len(V); lab, Dall = labels(V, F, J); d = Dall[np.arange(n), lab]; L, Mv = rig.cotan(V, F); Hh = heat / np.maximum(d, 0.01) ** 2
     held = V[:, 2] > jawline(V, J) + 0.01; Hh[held] = 1e9 / np.maximum(Mv[held], 1e-12)
     A = splu((L + sp.diags(Mv * Hh)).tocsc()); Wt = np.zeros((n, len(bones)))
@@ -428,7 +428,7 @@ def build(name, cache=None):
         if at: np.savez(at, idx=idx, w=w, lab=lab, made=made)
     M['idx'], M['w'], M['lab'] = idx, w, lab; M['skel'] = skeleton(J); M['N'] = vnormals(M['V'], M['F']); return M
 
-# ── weight: each bone's mass and middle (as mass.py, for a fighter from one T-pose mesh) ─────────────────────────────
+# ── weight: each bone's mass and middle ─────────────────────────────
 FLESH = 1.0; CURLS = 0.1; FOOT = 0.0145; SHOE = 0.4
 
 def cell_weights(X, V, idx, w, near=8):
@@ -454,7 +454,7 @@ def hem(V, F, J, sg):
 def weigh(M, h=0.005):
     """Per bone (ALL's order) kg and the cells. Flesh 1 kg/L; the shoes: the foot inside (1.45 % of the body, Dempster)
     and 0.4 kg of shoe; the shorts: the leg inside them taken as growing evenly from the bare leg under the hem to the
-    body at the hip joint, the rest air (as mass.py); the curls (the card's `curls`) 0.1 kg/L outside a skull the size
+    body at the hip joint, the rest air; the curls (the card's `curls`) 0.1 kg/L outside a skull the size
     of the other fighter's bare head. The card's `kg`, where set: the flesh is as much denser (or lighter) everywhere as
     makes all of him that; what he wears and the curls stay what they are, and so does each part's middle."""
     import mass as mz
@@ -508,7 +508,7 @@ def masses(M):
     return dict(kg=round(float(mb.sum()), 3), bones={b: dict(kg=round(float(kg[b]), 4), score=float(sc[i]), com=np.round(mom[b] / kg[b], 4).tolist()) for i, b in enumerate(rig.BONES) if kg.get(b, 0) > 0}), notes
 
 def shape(M):
-    """As rig.shape: each shoe's lowest point as he rests, and the head and the fists as balls in their bones' own frames
+    """Each shoe's lowest point as he rests, and the head and the fists as balls in their bones' own frames
     (the fist closed)."""
     ref, bind, lift = M['skel']; V3 = three(M['V']); idx, w = M['idx'], M['w']; B = {b: i for i, b in enumerate(ALL)}
     R, P = world(ref, {}, bind, None, 0.0, fist=1.0); Q = pose(V3, idx, w, M['skel'], {}, fist=1.0)

@@ -2176,7 +2176,7 @@ V로 넘기는 것(점검이 잰 것): **대본 밖의 쓰러짐은 이 고침 �
 - boss, 새 infighter, 새 outboxer의 글러브 원화는 저장소에 없음. 지금 모델은 boss 파란 장갑, swarmer 손가락이 나온 장갑, outboxer 붕대 감은 맨손.
 - 요청할 것: boss · infighter · outboxer의 글러브 원화(또는 글러브가 달린 모델 파일). slugger · swarmer는 위 원화로 진행 가능.
 
-## 2026-12-28 지울 목록 (답 `cleanup`: "지울 목록을 만들어 승인 요청") — 승인 전, 아무것도 지우지 않음
+## 2026-12-28 지울 목록 (답 `cleanup`: "지울 목록을 만들어 승인 요청") — 2026-12-31 승인받아 가 · 나를 지움
 
 - 가. 어디서도 쓰이지 않는 도구(다른 파일이 import하지 않고 문서의 QC에도 없음): `paqgs-boxer/tools/build.py`, `tools/turn.py`, `tools/compare.py`, `tools/qc.py`, `tools/mesh/landmarks.py`, `package.json`의 `build:splats` 줄(`tools/build.py`를 부름).
 - 나. 옛 석상 경로(FBX에 원화를 투영해 만든 옛 infighter · outboxer, 형식 1). 새 GLB로 확정되어 배포본은 쓰지 않음. 지우려면 코드도 함께 고쳐야 함:
@@ -2331,3 +2331,10 @@ QC(다시 쓴 클립 다섯, 최종):
 ## 2026-12-31 승인 "네."
 
 앞 보고의 두 질문에 대한 답: ① 살 기준선 `paqgs-boxer/tools/mesh/deform_baseline.json`을 새 1-2-3의 수치로 다시 저장(승인. 카탈로그 `even`은 아직 판정이 없으므로 지금 배포본으로 저장하고, `even`이 채택되면 그 클립의 수치로 다시 저장하는 것까지 승인받음). ② 지울 목록 가 · 나를 지움(승인). 다는 남김.
+
+한 일:
+- **지움**: 목록 가(도구 다섯, `build:splats` 줄), 나(FBX 네 개, `tools/mesh/`의 `body` · `fbx` · `paint` · `paper` · `project` · `parts` · `grid`, `tools/matte.py`, `src/splatData.ts`, `bench/check.mjs` · `check.ts` · `qc.mjs`). `figure.py` · `rig.py` · `mass.py` · `splats.py` · `clip_qc.py` · `src/splat.ts` · `src/rig.ts`에서 옛 갈래를 걷어냄. 다(원화, 옮긴 클립, 카탈로그 클립, `proto/light/`)는 그대로. git 기록에는 남아 있음(마지막 커밋 `f3e718a`).
+- 지운 뒤 확인: 다섯 명의 splat · 아틀라스 · 빛 파일이 바이트까지 같게 다시 구워짐, 뼈대 · 무게 meta 같음, `clip_qc` 결과 파일 다섯 개 같음, 런타임이 그린 14장(옛 형식 1 · 2 포함) 같음, 변형 비교 카탈로그의 자료 같음(빌드 표시만 다름).
+- 목록에 이름이 없어 남긴 것: `tools/mesh/compare.py`와 `bench/index.html`. 부르던 파일이 없어져 이제 쓸 수 없음. 지울지 여쭘.
+- **살 기준선 다시 저장**(배포본 1-2-3, 새 모델). 늘어남 평균 / 최악, 눌림 평균 / 최악(%), 전 → 후: boss 2.07 / 3.48, 3.44 / 5.47 → 1.90 / 3.70, 3.23 / 3.84; slugger 2.27 / 3.16, 3.22 / 4.82 → 2.39 / 3.58, 3.22 / 4.07; swarmer 1.37 / 1.84, 2.31 / 3.36 → 1.48 / 2.61, 2.23 / 2.98; infighter 1.49 / 2.21, 2.57 / 3.90 → 1.56 / 3.00, 2.51 / 3.44; outboxer 1.27 / 1.74, 2.75 / 3.93 → 1.34 / 2.44, 2.64 / 3.37.
+- 카탈로그 다시 읽음: 새 판정 없음(12개 그대로), 댓글 0.

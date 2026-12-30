@@ -86,10 +86,10 @@
 답에서 나온 작업(12-31 현재):
 1. 칠과 빛: **배포본에 넣음.** 남은 것은 기본 모습의 판정(`looks`). splat을 다시 구우면 `light.py <이름> public/light`를 꼭 다시(바이트가 다르면 스스로 멈춤).
 2. 모델 다시 세우기: boss 2.06 m, outboxer 75 kg, 머리칼 잘게, 턱 끝 **끝남**(판정 대기 `rebuild`). **글러브는 남음**: 모두 복싱 글러브, 디자인은 원화. 저장소의 원화는 slugger · swarmer뿐이고 boss · infighter · outboxer는 사용자에게 요청함(글러브 달린 T자세 GLB면 가장 좋음). 글러브가 바뀌면 주먹 크기와 맞는 거리가 바뀌어 클립을 다시 구움.
-3. 살 기준선: `deform_qc.py … lbs check`가 배포 클립(새 1-2-3)에서 다섯 모두 멈춤(늘어남의 최악이 커짐, 눌림의 최악은 줄어듦; 수치는 `pending.md`). 기준선 파일은 45° 클립의 것 그대로. **다시 저장할지 사용자에게 여쭙는 중**(답 전에는 `save`를 쓰지 않음).
+3. 살 기준선: **다시 저장함(12-31 승인 "네.")**: 배포본 1-2-3(허리 55°)과 새 모델의 수치. 그래서 `check`가 지금 배포본에서 통과함. `even`이 채택되면 그 클립의 수치로 다시 저장하는 것까지 승인받음. 그 밖의 재저장은 다시 여쭐 것.
 4. 1-2-3: 채택되어 배포. 세로로 재 보니 골반이 내려앉는 몇 프레임이 떨어지는 돌보다 빠름(1.28~2.08 g): 고른 것(`bounce-even`)을 비교 항목 `even`에 올리고 판정 대기.
 5. 다음 동작: 발놀림 · 막기를 씀(판정 대기). 그다음은 상대와 타격(5단계). 사용자가 보낼 영상이 오면 박자를 맞춤.
-6. 쓰지 않는 옛 파일의 지울 목록: `pending.md`의 "지울 목록". **승인 대기**(승인 전에는 지우지 않음).
+6. 지울 목록 가 · 나: **지움(12-31 승인)**. 옛 석상 경로와 원화 splat의 도구 · FBX 네 개 · `src/splatData.ts` · 옛 벤치가 없어짐. 마지막으로 있던 커밋 `f3e718a`. 목록에 없어 남긴 것: `tools/mesh/compare.py`(지운 `paint.py`를 불러 이제 돌지 않음), `bench/index.html`(지운 `check.ts`를 부름): **지울지 여쭙는 중**.
 
 훅 audit(`tools/motion/blow_audit.py`)의 결과와 고칠 안, 글러브 원화 확인(slugger · swarmer만 저장소에 있음; boss · infighter · outboxer는 요청해야 함)도 `pending.md`의 같은 날짜 절에 있다. 요점: 지금 훅은 몸통이 닿기 6프레임 전에 다 돌고 멈춘 뒤 팔만으로 닿는다(닿는 순간 가슴 120 deg/s, 최고는 1310 deg/s). 원본은 닿는 순간에 가장 빨리 돈다.
 
@@ -120,7 +120,7 @@ node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18
 python3 -I tools/mesh/chin_audit.py <이름> <clip.json> <out> [was]   # 머리가 돌 때 아래 얼굴이 머리에서 벗어나는 거리 (문턱 없음; was: 12-31 전의 턱선으로 가중치를 다시 만들어 비교)
 python3 -I tools/motion/blow_audit.py public/splats/splats_<이름>.json <clip.json>   # 주먹마다: 주먹 속도, 골반 · 가슴 회전과 시점, 몸통이 실어 준 몫, 운동량 (문턱 없음, 읽는 수치)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
-python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 45° 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
+python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 12-31 배포본 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
 python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명에 1~3분, 스스로 네 갈래로 나눠 돎)
 python3 -I tools/mesh/bones_try.py <이름> <clip.json> <out> 8    # 시험: splat이 뼈를 K개 담으면 구멍이 얼마인지(형식 3을 정할 때 씀)
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>

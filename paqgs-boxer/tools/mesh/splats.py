@@ -1,14 +1,13 @@
-"""Quad Gaussian splats from the painted mesh (the head as paint.py paints it, the body as body.py does):
-  python3 -I tools/mesh/splats.py <infighter|outboxer> [out]  ->  <out>/splats_<name>.json · .bin.gz · _atlas.webp (as the
+"""Quad Gaussian splats of a fighter from his T-pose mesh and its paint (tools/mesh/model.py):
+  python3 -I tools/mesh/splats.py <name> [out]  ->  <out>/splats_<name>.json · .bin.gz · _atlas.webp (as the
                                                                 runtime reads them: pack_splats), <out>/splats_<name>.jpg (QC:
                                                                 the splats as written beside the mesh, still and posed)
-A splat is a disc on the surface in the statue's pose (centre, two tangent axes, up to four bones; a model's fighter up to eight). Its paint is not
+A splat is a disc on the surface in the T-pose (centre, two tangent axes, up to eight bones). Its paint is not
 one colour: it reads a picture of the surface. The splats are put into patches that face one way (each the nearest of
 26 directions, joined where they touch), and each patch's surface is drawn straight along its way into an atlas,
 past the patch's edge as far as its splats reach (so a splat that overhangs its patch still finds the surface it
 covers: no seams). A splat carries where its centre falls in the atlas and how its two axes run there (a 2x2 map), so a
-point of the disc reads the atlas where the surface under it was drawn. The mesh's own UVs share one 2048 texture among
-the sheet's five statues (2.6 mm a texel here, in some 1000 pieces): too coarse for the drawings' paint, and too broken.
+point of the disc reads the atlas where the surface under it was drawn.
 Drawn as in src/splat.ts: opaque, the disc cut where its Gaussian has faded (dithered), a fragment sinking with its
 distance from the centre so that of two overlapping discs the nearer centre wins."""
 import os, sys, json
@@ -17,7 +16,7 @@ import numpy as np, cv2, scipy.sparse as sp
 from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import connected_components
 from figure import raster, Cam, sample_at
-import body, paint, rig
+import model, rig
 
 # splat radius (m) at most: on the body, and on the head from 2 cm below the chin up (eased in over the 8 cm below: its
 # paint is finer, the eyes drawn from the drawings' eye boxes at 4x); and the atlas's texel there (the sheet draws the
@@ -55,7 +54,7 @@ def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e
 
 def region(B, z, k):
     """`k` (RADIUS or TEXEL) at heights z: the head's up to 2 cm below the chin, the body's from 10 cm below it."""
-    return k['head'] + (k['body'] - k['head']) * paint.sstep(B['chin'] - 0.02, B['chin'] - 0.10, z)
+    return k['head'] + (k['body'] - k['head']) * model.sstep(B['chin'] - 0.02, B['chin'] - 0.10, z)
 
 def vertex_radius(B):
     """Each corner's splat radius: its region's, or less where the surface bends outward (the largest outward
@@ -90,11 +89,6 @@ def even_radius(B, Rv):
 def radius(B, t, b):
     """At points of the surface: the corners' radii blended, at most the region's there (so a radius is at most 8 texels)."""
     F = B['F']; return np.minimum((B['Rv'][F[t]] * b).sum(1), region(B, (B['V'][F[t]][..., 2] * b).sum(1), RADIUS))
-
-def paint_of(B):
-    """The colour at points of the surface: the model's own (`colour`: tools/mesh/model.py's fighters, from their texture)
-    or body.py's."""
-    return B['colour'] if 'colour' in B else (lambda t, b: body.colour(B, t, b))
 
 def areas(V, F): return 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
 
@@ -230,7 +224,7 @@ def pack(masks, slack=1.3):
 
 def bake(B, t, b, rings=2):
     """The splats' patches drawn into one atlas. Returns the atlas (BGR), and per splat its centre in it and its 2x2 map
-    (texels a unit of the disc's axes), with the patches. `B['layers']` (names to paints, as paint_of's): the same
+    (texels a unit of the disc's axes), with the patches. `B['layers']` (names to paints, as B['colour']): the same
     patches drawn with those paints too, into B['atlases'] (the same places: another paint, the surface's normals)."""
     V, F = B['V'], B['F']; X, N = on_surface(B, t, b); R = radius(B, t, b); T = region(B, X[:, 2], TEXEL); U, W = frames(N); lab, lay = patches(X, N, R, T, U, W); ax = np.array([L['a'] for L in lay])
     Nt = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C = V[F].mean(1)
@@ -254,7 +248,7 @@ def bake(B, t, b, rings=2):
           f'splats more than 45 degrees off their patch\'s way: {int(((N * ax[lab]).sum(1) < CONE - 1e-6).sum())}')
     # the paint at every texel that sees the surface, in one go
     tid = np.concatenate([q['tid'][q['tid'] >= 0] for q in P]); bc = np.concatenate([q['bc'][q['tid'] >= 0] for q in P])
-    paint_ = paint_of(B); col = np.concatenate([paint_(tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
+    paint_ = B['colour']; col = np.concatenate([paint_(tid[s:s + 200000], bc[s:s + 200000]) for s in range(0, len(tid), 200000)]).astype(np.uint8)
     Wa, Ha, at = pack([q['mask'] for q in P])
     uvc = np.zeros((len(X), 2)); J = np.zeros((len(X), 2, 2))
     def drawn(col):
@@ -323,18 +317,12 @@ def unpack_splats(meta, data, webp):
     return dict(X=X, U=UR / R[:, None], W=WR / R[:, None], R=R, uv=uv / 16.0, J=J.reshape(n, 2, 2) / 127 * meta['jmax'], bone=bone.astype(int), w=w / 255.0, **g), atlas
 
 def build(name, cache=None, layers=None):
-    """The splats of a fighter: a model's (a card in tools/characters: from_model, eight bones a splat with their weights' changes: format 3)
-    or body.py's. `layers`: for a model, a function of B giving more paints to draw into the same atlas places (bake)."""
-    import model
-    if model.card(name):
-        B = from_model(name, cache); B['hair'] = hair_of(B); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B)
-        if layers: B['layers'] = layers(B)
-        atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
-        return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
-    B = body.build(name); B['Rv'] = vertex_radius(B); t, b = place(B); atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
-    Wx = (B['Wv'][B['F'][t]] * b[..., None]).sum(1); top = np.argsort(-Wx, 1)[:, :4]; w = np.take_along_axis(Wx, top, 1); w /= w.sum(1, keepdims=True)
-    S = dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, bone=top, w=w, patch=lab, t=t, b=b)
-    return B, S, atlas
+    """The splats of a fighter: a model's (a card in tools/characters: from_model, eight bones a splat with their weights' changes: format 3).
+    `layers`: a function of B giving more paints to draw into the same atlas places (bake)."""
+    B = from_model(name, cache); B['hair'] = hair_of(B); B['Rv'] = even_radius(B, bent_radius(B, vertex_radius(B))); t, b = place(B)
+    if layers: B['layers'] = layers(B)
+    atlas, uvc, J, lab, ax, U, W, R = bake(B, t, b); X, N = on_surface(B, t, b)
+    return B, with_bones(B, dict(X=X, N=N, U=U, W=W, R=R, uv=uvc, J=J, patch=lab, t=t, b=b)), atlas
 
 # ── the splats drawn as src/splat.ts draws them (for the QC) ────────────────────────────────────────────────────────
 def ign(x, y): return np.modf(52.9829189 * np.modf(0.06711056 * x + 0.00583715 * y)[0])[0]
@@ -369,7 +357,7 @@ def render(S, atlas, cam, X=None, U=None, W=None, bg=70, depth=False):
 
 def mesh_render(B, cam, V=None, bg=70):
     V = B['V'] if V is None else V; zb, tid, bc = raster(V, B['F'], cam); m = tid >= 0; img = np.full((cam.h, cam.w, 3), bg, np.float32)
-    img[m] = paint_of(B)(tid[m], bc[m]); return img, m
+    img[m] = B['colour'](tid[m], bc[m]); return img, m
 
 def compare(a, ma, b, mb):
     both = ma & mb; d = np.abs(a[both] - b[both]).mean(1); mse = ((a[both] - b[both]) ** 2).mean()
@@ -380,17 +368,13 @@ def posed(B, S, rots, move=None, fist=1.0):
     coordinates, the soles kept on the floor. A splat's centre moves by the bones at its centre; the ends of its axes by
     the same bones with the weights they have there (formats 2, 3: the weights plus their change along the axis, over
     their sum), so the disc stretches and turns with the skin under it (as the runtime moves its four corners: the
-    centre plus or minus the moved axes). A model's fighter (B['model']) moves by tools/mesh/model.py's skinning, deform
-    bones and all (the fist closed by `fist`)."""
+    centre plus or minus the moved axes): by tools/mesh/model.py's skinning, deform bones and all (the fist closed by
+    `fist`)."""
     th = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); fig = lambda Q: np.stack([Q[:, 0], -Q[:, 2], Q[:, 1]], 1)
-    if B.get('model'):
-        import model
-        A, t = model.skin_mats(B['skel'], rots, move, fist)
-        def mv(P, idx, w):
-            w = np.asarray(w, float); M = (w[..., None, None] * A[idx]).sum(1); T = (w[..., None] * t[idx]).sum(1)
-            return fig((np.einsum('nij,nj->ni', M, th(P)) + T) / w.sum(1, keepdims=True))
-    else:
-        mv = lambda P, idx, w: fig(rig.pose(th(P), idx, np.asarray(w, float) / np.asarray(w, float).sum(1, keepdims=True), *B['skel'], rots))
+    A, t = model.skin_mats(B['skel'], rots, move, fist)
+    def mv(P, idx, w):
+        w = np.asarray(w, float); M = (w[..., None, None] * A[idx]).sum(1); T = (w[..., None] * t[idx]).sum(1)
+        return fig((np.einsum('nij,nj->ni', M, th(P)) + T) / w.sum(1, keepdims=True))
     V = mv(B['V'], B['idx'], B['w']); dz = np.array([0, 0, -V[:, 2].min()])
     X = mv(S['X'], S['bone'], S['w']); R = S['R'][:, None]
     wu, wv = (S['w'] + S['gU'], S['w'] + S['gV']) if 'gU' in S else (S['w'], S['w'])
@@ -420,29 +404,24 @@ def with_bones(B, S, K=8):
 def from_model(name, cache=None):
     """A fighter of tools/mesh/model.py (a T-pose GLB and its card) as this file's source: the mesh, its skin weights
     over the control and deform bones, and its paint (the texture's colour where the UVs put each point)."""
-    import model
     from figure import texcol
     M = model.build(name, cache); V, F = M['V'], M['F']; Wv = np.zeros((len(V), len(model.ALL)), np.float32); np.put_along_axis(Wv, M['idx'], M['w'], 1)
     UV, tex = M['UV'], M['tex']
     colour = lambda t, b: texcol((UV[t] * b[..., None]).sum(1), tex)
-    return dict(name=name, V=V, F=F, N=M['N'], chin=M['J']['chin'][2], mouth=M['J']['mouth'][2], J=M['J'], skel=M['skel'], idx=M['idx'], w=M['w'], Wv=Wv, colour=colour, M=M, model=True)
+    return dict(name=name, V=V, F=F, N=M['N'], chin=M['J']['chin'][2], mouth=M['J']['mouth'][2], J=M['J'], skel=M['skel'], idx=M['idx'], w=M['w'], Wv=Wv, colour=colour, M=M)
 
 if __name__ == '__main__':
     name = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
     import gzip
-    import mass
     B, S, atlas = build(name, out)
-    if B.get('model'):
-        import model
-        mt, notes = model.meta(B['M']); sk = {k: mt[k] for k in ('bones', 'parent', 'ref', 'bind', 'lift', 'deform')}
-        meta, data, webp = pack_splats(S, B, atlas, mt['mass'], mt['shape'], sk); print('  weighed:', notes)
-    else: meta, data, webp = pack_splats(S, B, atlas, mass.for_runtime(mass.build(name)), rig.shape(B['V'], B['idx'], B['w'], B['J'], B['skel']))
+    mt, notes = model.meta(B['M']); sk = {k: mt[k] for k in ('bones', 'parent', 'ref', 'bind', 'lift', 'deform')}
+    meta, data, webp = pack_splats(S, B, atlas, mt['mass'], mt['shape'], sk); print('  weighed:', notes)
     base = os.path.join(out, f'splats_{name}')
     json.dump(meta, open(base + '.json', 'w')); open(base + '.bin.gz', 'wb').write(gzip.compress(data, 9, mtime=0)); open(base + '_atlas.webp', 'wb').write(webp)
     print(f'  written: {meta["n"]} splats, {len(gzip.compress(data, 9, mtime=0)) / 1024:.0f} KB (gzip of {len(data) / 1024:.0f} KB) + atlas {len(webp) / 1024:.0f} KB (WebP {WEBP})')
     S, atlas = unpack_splats(meta, data, webp)                     # (the QC draws what is written)
     rows = []
-    for pose, ppm, h, w, up, yaws in ((None, 500, 1000, 520, None, (0, 45, 90, 135, 180, 270)), (None, 2000, 640, 560, B.get('mouth', B['chin']) + 0.11, (0, 35, 90, 180)),
+    for pose, ppm, h, w, up, yaws in ((None, 500, 1000, 520, None, (0, 45, 90, 135, 180, 270)), (None, 2000, 640, 560, B['mouth'] + 0.11, (0, 35, 90, 180)),
                                       ('guard', 500, 1000, 640, None, (0, 45, 90, 315)), ('straight', 500, 1000, 760, None, (0, 45, 90, 315))):
         V, X, U, W = posed(B, S, rig.POSES[pose]) if pose else (B['V'], S['X'], S['U'], S['W'])
         tiles = [[], [], []]

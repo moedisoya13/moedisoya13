@@ -11,8 +11,8 @@ length (rigid splats tear apart there), s2 under 0.6 skin pushed together (it fo
 of the surface (by area), per control bone the skin mostly moves with, and the worst frame. The same per triangle is
 kept as `tri_*` for reference only: a sliver triangle's own stretch is large for tiny moves and says nothing about holes.
 Variants (the skinning): lbs (twist bones on), lbs-notwist (each limb turns as one bone), dq (dual quaternions).
-The baseline (tools/mesh/deform_baseline.json; decided 2026-12-29: the numbers of the 45-degree 1-2-3 clips, the shipped
-skinning `lbs`): after the variants, `save` writes this fighter's shares (mean and worst frame, stretched and squeezed)
+The baseline (tools/mesh/deform_baseline.json; decided 2026-12-29, saved again with approval 2026-12-31: the numbers of
+the shipped 1-2-3 clips, the waist to 55 degrees, on the bodies built again, the shipped skinning `lbs`): after the variants, `save` writes this fighter's shares (mean and worst frame, stretched and squeezed)
 there; `check` compares with them and ends with exit code 1 when any is worse (more than the last digit kept: 0.0001
 of a percent). A motion that must be worse is a decision: the baseline is saved again only when that is approved."""
 import os, sys, json
