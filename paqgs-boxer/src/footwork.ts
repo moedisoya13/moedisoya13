@@ -89,6 +89,12 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
     const C = carry(pressed(st[0], st[1]), fps, height, quiet), at = (t: number) => C.com[Math.max(0, Math.min(N - 1, Math.round(t)))];
     // (his speed over the floor, m/s, evened over 6 frames)
     const v = (t: number, i: 0 | 1) => ((at(t + 3)[i] - at(t - 3)[i]) / 6) * fps, far = F.head.r + F.glove, legs = SOURCE_LEG * k;
+    // (two gloves cannot be in one place: where the holds would put them into each other they are moved apart, each as far,
+    // to either side)
+    const apart = (L: V3, R: V3): Record<Side, V3> => {
+      const dx = L[0] - R[0], rest = (L[1] - R[1]) ** 2 + (L[2] - R[2]) ** 2, need = (2.12 * F.glove) / far, more = (Math.sqrt(Math.max(0, need * need - rest)) - dx) / 2;
+      return more > 0 ? { L: [L[0] + more, L[1], L[2]], R: [R[0] - more, R[1], R[2]] } : { L, R };
+    };
     return (t: number): Controls => {
       const i = Math.max(0, Math.min(N - 1, Math.round(t))), swing = up.L(t) - up.R(t), later = up.L(t - 3) - up.R(t - 3), pole: V3 = [0.3, -1, -0.25];
       const late = ((rise(t - 4) - rise(t)) * legs) / far, hold = (s: Side): V3 => { const h = mixed(t, GUARD[s], q => q[s]); return [h[0], h[1] + late * 0.7, h[2]]; };
@@ -96,7 +102,7 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
         pelvis: (guard.pelvis - 3 * swing) * DEG, chest: (guard.chest + 2.5 * later + sum(t, h => h.turn)) * DEG, h: rise(t) - sum(t, h => h.crouch) - (sunk[i] ?? 0),
         lean: (guard.lean + TIP.ahead * v(t, 1) + sum(t, h => h.lean)) * DEG, tilt: (-TIP.aside * v(t, 0) + sum(t, h => h.tilt)) * DEG, nod: sum(t, h => h.nod) * DEG,
         over: C.com[i], press: C.press[i], foot: feet(t), clav: { L: 0, R: 0 }, spread: (opts.spread ?? 0) * (1 - Math.min(1, W.reduce((a, q) => a + q.w(t), 0))),
-        glove: { L: { s: 0, to: null }, R: { s: 0, to: null } }, hold: { L: hold('L'), R: hold('R') }, pole: { L: mixed(t, pole, q => q.poleL), R: mixed(t, pole, q => q.poleR) },
+        glove: { L: { s: 0, to: null }, R: { s: 0, to: null } }, hold: apart(hold('L'), hold('R')), pole: { L: mixed(t, pole, q => q.poleL), R: mixed(t, pole, q => q.poleR) },
       };
     };
   };

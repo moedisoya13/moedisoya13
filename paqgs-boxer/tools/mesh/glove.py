@@ -13,11 +13,13 @@ rounded outline (a superellipse, flatter on the palm), small at the cuff, full b
 nose; the thumb is a lobe lying along it on the palm's front side. It moves with the hand alone (a fist in a glove does
 not open: the fingers' bones carry no skin). Its paint is drawn into a strip added to the right of the model's texture:
 the drawing's tones, lit from the wrist's side and the back of the hand as the drawings are (the arms hang there), the
-edge between lit and shade broken as a brush leaves it.
+edge between lit and shade broken as a brush leaves it; and under it the same without that light (its lit tone alone,
+the thumb's fold and the figure kept): what the light's files take for the glove (`own`; tools/mesh/light.py).
 Its weight: the hand inside is Dempster's share of the body (0.6 %), the glove 0.28 kg (10 oz)."""
 import numpy as np, cv2
 
 PAD, CH = 512, 512          # the strip added to the texture (columns), and the chart's height in it (rows)
+OWN = CH + 64               # the same chart again this many rows lower: the glove's own colours, without the drawing's light
 BACK, RIM = 0.012, 0.007    # the glove begins this far behind the cut, this much wider than the arm there (m)
 NT, NP = 44, 80             # the shell's rings and the points round each
 FULL, NOSE, ROUND, POWER = 0.42, 0.45, 2.4, 2.4   # full by, the nose from (shares of its length), the nose's and the outline's roundness
@@ -60,21 +62,27 @@ def chart(G, rim, W0, H0):
     def cloud(size):                                                   # (a soft random field that goes round the hand without a seam)
         f = cv2.GaussianBlur(np.tile(rng.standard_normal((CH, PAD - 16)), (1, 3)), (0, 0), size)[:, PAD - 16 - 8:2 * (PAD - 16) + 8]; return f / np.abs(f).max()
     d = n @ unit(LIGHT); edge = d + 0.16 * cloud(14) + 0.05 * cloud(3)
-    col = np.broadcast_to(tones['lit'], P.shape).copy()
+    col = np.broadcast_to(tones['lit'], P.shape).copy(); bare = col.copy()
     if 'mid' in tones: col[edge < 0.22] = tones['mid']
     col[edge < -0.14] = tones['shade']
     if 'high' in tones: col[(d + 0.10 * cloud(9) > 0.9) & (t > 0.08)] = tones['high']
     crease = tones.get('crease', tones['shade'] * 0.8); band = (lobe > 0) & (lobe < 0.0035)
-    col[cv2.dilate(band.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0] = crease
+    band = cv2.dilate(band.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; col[band] = crease; bare[band] = crease
     if 'bolt' in tones:                                                # (a lightning figure across the back of the hand: along it, round it in degrees)
         at = lambda xf, deg: [8 + np.deg2rad(deg) / (2 * np.pi) * (PAD - 16), 8 + (xf * G['long'] + BACK) / (G['long'] + BACK) * (CH - 16)]
         fig = np.zeros((CH, PAD), np.uint8); cv2.fillPoly(fig, [np.round([at(*p) for p in G.get('bolt', BOLT)]).astype(np.int32)], 1); m = fig > 0
-        col[m] = np.where((edge < -0.14)[m][:, None], tones['bolt'] * 0.62, tones['bolt'])
-    col *= (1 + 0.03 * cv2.GaussianBlur(rng.standard_normal((CH, PAD)), (0, 0), 0.8))[..., None]
+        col[m] = np.where((edge < -0.14)[m][:, None], tones['bolt'] * 0.62, tones['bolt']); bare[m] = tones['bolt']
+    grain = (1 + 0.03 * cv2.GaussianBlur(rng.standard_normal((CH, PAD)), (0, 0), 0.8))[..., None]; col *= grain; bare *= grain
     strip = np.empty((H0, PAD, 3), np.uint8); strip[:] = np.clip(tones['lit'], 0, 255); strip[:CH] = np.clip(col, 0, 255); strip[CH:CH + 32] = np.clip(tones['shade'] * 0.7, 0, 255)
+    strip[OWN:OWN + CH] = np.clip(bare, 0, 255); strip[OWN + CH:OWN + CH + 32] = np.clip(tones['shade'] * 0.7, 0, 255)
     uv = lambda t, phi: np.stack([(W0 + 8 + phi / (2 * np.pi) * (PAD - 16) + 0.5) / (W0 + PAD), 1 - (8 + t * (CH - 16) + 0.5) / H0], -1)
     return strip, uv, np.array([(W0 + PAD / 2) / (W0 + PAD), 1 - (CH + 16) / H0])
 BOLT = [(0.16, 48), (0.62, 74), (0.52, 98), (0.92, 132), (0.48, 118), (0.58, 94), (0.20, 70)]
+
+def own(M, t, b):
+    """The gloves' own colours (BGR) at points of their triangles `t` (barycentric b): the chart without the drawing's light."""
+    from figure import texcol
+    return texcol((M['UV'][t] * b[..., None]).sum(1) - [0, OWN / M['tex'].shape[0]], M['tex'])
 
 def shell(G, rim, O, a, s, u, uv, dark):
     """The glove's shell: its points (figure coordinates), triangles (facing out) and their corners' places in the texture."""
@@ -124,7 +132,11 @@ def put_on(M):
     for sd in 'LR':
         O, a, s, u, rim = cut[sd]; strip, uv, dark = chart(G, rim, W0, H0); Vg, Fg, UVg = shell(G, rim, O, a, s, u, uv, dark)
         F = np.vstack([F, Fg + len(V)]); V = np.vstack([V, Vg]); UV = np.concatenate([UV, UVg]); part = np.concatenate([part, np.full(len(Fg), -2)]); side += [sd] * len(Vg)
-    flat = lambda im, c: None if im is None else np.hstack([im, np.full((im.shape[0], int(round(PAD * im.shape[1] / W0)), 3), c, np.uint8)])
-    M.update(V=V, F=F, UV=UV, part=part, tex=np.hstack([M['tex'], strip]), nrm=flat(M['nrm'], (255, 128, 128)), rm=flat(M['rm'], (128, 128, 128)),
+    # (the strip's first two columns are the texture's last: paint that reaches the texture's right edge reads half a texel past it)
+    def wider(im, more):
+        if im is None: return None
+        more = np.broadcast_to(more, (im.shape[0], int(round(PAD * im.shape[1] / W0)), 3)).astype(np.uint8).copy(); more[:, :2] = im[:, -1:]; return np.hstack([im, more])
+    flat = lambda im, c: wider(im, np.array(c, np.uint8))
+    M.update(V=V, F=F, UV=UV, part=part, tex=wider(M['tex'], strip), nrm=flat(M['nrm'], (255, 128, 128)), rm=flat(M['rm'], (128, 128, 128)),
              worn=dict(body=nb, faces=fb, side=np.array(side), cut={sd: c[:2] for sd, c in cut.items()}, closed=len(newV)))
     return M

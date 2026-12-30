@@ -238,7 +238,11 @@ def paints(B, P=None):
             face = toned(np.broadcast_to(Os, c.shape), np.full(len(c), Ysk), Ysk * np.where(s < 1, s ** 0.5, s ** 0.8))
             face = w[:, None] * face + (1 - w[:, None]) * c
             f = hw * (P['tag'][sel] != 4); out = f[:, None] * face + (1 - f[:, None]) * out
-        return bgr8(out)
+        out = bgr8(out)
+        if B['M'].get('worn'):                                               # (a glove's own colours are drawn with it: tools/mesh/glove.py)
+            import glove
+            g = t >= B['M']['worn']['faces']; out[g] = glove.own(B['M'], t[g], b[g])
+        return out
     def flat(t, b):
         c, Y, O, Yo, lp, known, head, sel = at(t, b); s = np.minimum(Y / Yo, 1.0)
         Y2 = np.where(head, Yo * s ** 0.25, Yo)
