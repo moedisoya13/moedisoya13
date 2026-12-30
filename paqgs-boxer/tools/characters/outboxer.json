@@ -4,5 +4,12 @@
   "height": 1.98,
   "kg": 75,
   "curls": true,
-  "levels": {}
+  "levels": {},
+  "glove": {
+    "from": 0.085,
+    "long": 0.21,
+    "wide": 0.16,
+    "thick": 0.15,
+    "tones": { "lit": "#e4602c", "shade": "#9f543e", "crease": "#553833" }
+  }
 }

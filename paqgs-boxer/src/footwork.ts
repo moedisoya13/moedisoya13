@@ -32,8 +32,8 @@ export interface Held { name: string; from: number; up: number; till: number; do
  *  taps a straight punch across, a hand's breadth ahead of the face, and is back */
 export const HOLDS: Record<'cover' | 'sideL' | 'sideR' | 'ribsL' | 'ribsR' | 'parryR' | 'parryL', Hold> = {
   cover: { L: [0.5, -0.5, 0.95], R: [-0.54, -0.52, 0.88], poleL: [0.05, -1, 0.15], poleR: [0.05, -1, 0.15], lean: 6, nod: 9, crouch: 0.045 },
-  sideL: { L: [1.06, -0.12, 0.32], poleL: [0.75, -0.85, 0.35], tilt: 5, turn: 8, nod: 5, crouch: 0.02 },
-  sideR: { R: [-1.06, -0.12, 0.32], poleR: [0.75, -0.85, 0.35], tilt: -5, turn: -8, nod: 5, crouch: 0.02 },
+  sideL: { L: [1.04, -0.12, 0.46], poleL: [0.75, -0.85, 0.35], tilt: 5, turn: 8, nod: 5, crouch: 0.02 },
+  sideR: { R: [-1.04, -0.12, 0.46], poleR: [0.75, -0.85, 0.35], tilt: -5, turn: -8, nod: 5, crouch: 0.02 },
   ribsL: { L: [0.7, -1.75, 0.75], poleL: [0.15, -1, -0.3], tilt: -22, turn: 12, lean: 7, nod: 6, crouch: 0.055 },
   ribsR: { R: [-0.8, -1.7, 0.6], poleR: [0.15, -1, -0.3], tilt: 22, turn: -10, lean: 7, nod: 6, crouch: 0.055 },
   parryR: { R: [0.02, -0.2, 1.7], L: [0.72, -1.05, 1.1], turn: -7, nod: 2 },

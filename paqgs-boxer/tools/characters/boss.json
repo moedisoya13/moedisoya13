@@ -3,5 +3,12 @@
   "source": "boss.glb",
   "height": 2.06,
   "curls": true,
-  "levels": {}
+  "levels": {},
+  "glove": {
+    "from": 0.045,
+    "long": 0.225,
+    "wide": 0.215,
+    "thick": 0.225,
+    "tones": { "lit": "#4451a2", "mid": "#394484", "shade": "#333755", "high": "#5e62ad" }
+  }
 }

@@ -1,7 +1,14 @@
 {
   "name": "infighter",
   "source": "infighter.glb",
-  "height": 1.80,
+  "height": 1.8,
   "curls": false,
-  "levels": {}
+  "levels": {},
+  "glove": {
+    "from": 0.032,
+    "long": 0.195,
+    "wide": 0.18,
+    "thick": 0.165,
+    "tones": { "lit": "#6a638d", "mid": "#5d547d", "shade": "#493d49" }
+  }
 }

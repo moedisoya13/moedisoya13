@@ -1,7 +1,14 @@
 {
   "name": "slugger",
   "source": "slugger.glb",
-  "height": 1.80,
+  "height": 1.8,
   "curls": false,
-  "levels": {}
+  "levels": {},
+  "glove": {
+    "from": -0.003,
+    "long": 0.195,
+    "wide": 0.17,
+    "thick": 0.17,
+    "tones": { "lit": "#375eab", "mid": "#39486e", "shade": "#2d2c2c", "high": "#c1c0cf" }
+  }
 }

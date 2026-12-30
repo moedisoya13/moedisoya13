@@ -10,7 +10,7 @@ import numpy as np, cv2, scipy.sparse as sp
 from scipy.sparse.csgraph import dijkstra, connected_components
 from scipy.spatial import cKDTree
 from scipy.sparse.linalg import splu
-import glb, rig
+import glb, glove, rig
 from figure import vnormals, raster, surface, texcol, Cam, shade, fill_holes
 
 ART = os.path.join(HERE, '..', 'art'); CARDS = os.path.join(HERE, '..', 'characters')
@@ -407,24 +407,39 @@ def conj_n(a): return a * [1, -1, -1, -1]
 def qmat(q):
     w, x, y, z = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
+def skin(M):
+    """The skin weights of the fighter: `weights`, or with gloves on (M['worn']) the body's, what the fingers' bones would
+    carry given to the hand, and each glove's points the hand's alone."""
+    W = M.get('worn')
+    if not W: return weights(M['V'], M['F'], M['J'])
+    idx, w, lab = weights(M['V'][:W['body']], M['F'][:W['faces']], M['J']); hand = {sd: ALL.index('hand' + sd) for sd in 'LR'}
+    to = np.arange(len(ALL)); to[[i for i, b in enumerate(ALL) if b in DEF and DEF[b]['rule'] == 'curl']] = [hand[DEF[b]['of'][-1]] for b in ALL if b in DEF and DEF[b]['rule'] == 'curl']
+    idx, lab = to[idx], to[lab]
+    for k in range(idx.shape[1]):
+        for l in range(k + 1, idx.shape[1]):
+            same = (idx[:, k] == idx[:, l]) & (w[:, l] > 0); w[same, k] += w[same, l]; w[same, l] = 0; idx[same, l] = 0   # (0: the root, which carries nothing)
+    g = np.array([hand[sd] for sd in W['side']]); gi = np.zeros((len(g), idx.shape[1]), idx.dtype); gi[:, 0] = g; gw = np.zeros((len(g), idx.shape[1]), w.dtype); gw[:, 0] = 1
+    return np.vstack([idx, gi]), np.vstack([w, gw]), np.concatenate([lab, g])
+
 def made_from(M):
     """What the skin weights were made from, as one line: the mesh, the joints (so the card's height and levels), the
     bones, and the code that weighs (this file and rig.py)."""
     h = hashlib.sha256()
     for a in (M['V'], M['F'], *(np.asarray(M['J'][k], float) for k in sorted(M['J']))): h.update(np.ascontiguousarray(a).tobytes())
     h.update(' '.join([*sorted(M['J']), *ALL]).encode())
-    for f in (__file__, rig.__file__): h.update(open(f, 'rb').read())
+    for f in (__file__, rig.__file__) + ((glove.__file__,) if 'worn' in M else ()): h.update(open(f, 'rb').read())
     return h.hexdigest()
 
 def build(name, cache=None):
     """The fighter: mesh, levels, joints, weights (cached in `cache`, and made again when what they came from is not the
     same), skeleton."""
     M = load(name); M['L'] = levels(M['V'], M['F'], M['card']); J = joints(M); M['J'] = J
+    if M['card'].get('glove'): glove.put_on(M)                               # (the joints are the bare hands')
     at = os.path.join(cache, f'model_{name}.npz') if cache else None; made = made_from(M)
     Z = np.load(at) if at and os.path.exists(at) else None
     if Z is not None and 'made' in Z and str(Z['made']) == made: idx, w, lab = Z['idx'], Z['w'], Z['lab']
     else:
-        idx, w, lab = weights(M['V'], M['F'], J)
+        idx, w, lab = skin(M)
         if at: np.savez(at, idx=idx, w=w, lab=lab, made=made)
     M['idx'], M['w'], M['lab'] = idx, w, lab; M['skel'] = skeleton(J); M['N'] = vnormals(M['V'], M['F']); return M
 
@@ -474,18 +489,24 @@ def weigh(M, h=0.005):
         c = J['mouth']; k = V[:, 2].max() / 1.8; ctr = np.array([0, c[1] + 0.081 * k, c[2] + 0.083 * k]); ax = np.array([0.083, 0.081, 0.083]) * k
         hr = (X[:, 2] > c[2]) & ((((X - ctr) / ax) ** 2).sum(1) > 1); Mb[hr] *= CURLS / FLESH; curls = float(Mb[hr].sum())
         notes['curls'] = dict(litres=round(float(hr.sum() * h3), 2), kg=round(curls, 2))
-    shoe = {}
+    shoe = {}; mitt = {}
+    if M.get('worn'):                                                        # (the gloves: what is in them is weighed below)
+        for sd, sg in (('L', 1), ('R', -1)):
+            O, a = M['worn']['cut'][sd]; cells = (sg * (X[:, 0] - mid) > 0) & ((X - O) @ a > 0); Mb[cells] = 0; mitt[sd] = cells
+        notes['gloves'] = dict(litres=round(float(sum(c.sum() for c in mitt.values()) * h3 / 2), 2))
     for sd, sg in (('L', 1), ('R', -1)):
         top = J['foot' + sd][2] + 0.06 * V[:, 2].max() / 1.8; cells = (sg * (X[:, 0] - mid) > 0) & (X[:, 2] < top); bs = [B['foot' + sd], B['toe' + sd]]
         Mb[np.ix_(cells, bs)] = 0; shoe[sd] = (cells, bs)
-    flesh = Mb.sum() - curls; body = flesh / (1 - 2 * FOOT)
+    flesh = Mb.sum() - curls; body = flesh / (1 - 2 * FOOT - (2 * glove.HAND if mitt else 0))
     for sd, (cells, bs) in shoe.items():
         Wc = Wb[np.ix_(cells, bs)]; Mb[np.ix_(cells, bs)] += FOOT * body * Wc / Wc.sum(); Mb[cells] += SHOE / cells.sum() * Wb[cells] / Wb[cells].sum(1, keepdims=True)
+    for sd, cells in mitt.items(): Mb[cells, B['hand' + sd]] += (glove.HAND * body + glove.GLOVE) / cells.sum()
     kg = M['card'].get('kg')
     if kg:
-        made = Mb.sum(); worn = curls + 2 * SHOE; f = (kg - worn) / (made - worn); own = np.zeros(len(X)); own[hr if curls else []] = 1   # (cells whose weight is hair's)
+        made = Mb.sum(); worn = curls + 2 * SHOE + (2 * glove.GLOVE if mitt else 0); f = (kg - worn) / (made - worn); own = np.zeros(len(X)); own[hr if curls else []] = 1   # (cells whose weight is hair's)
         kit = np.zeros_like(Mb)
         for sd, (cells, bs) in shoe.items(): kit[cells] += SHOE / cells.sum() * Wb[cells] / Wb[cells].sum(1, keepdims=True)
+        for sd, cells in mitt.items(): kit[cells, B['hand' + sd]] += glove.GLOVE / cells.sum()
         Mb = np.where(own[:, None] > 0, Mb, (Mb - kit) * f + kit); notes['set_kg'] = dict(from_volume=round(float(made), 2), flesh_kg_per_litre=round(float(f * FLESH), 3))
     notes['kg'] = round(float(Mb.sum()), 2); return X, Mb, notes
 
@@ -517,6 +538,7 @@ def shape(M):
     for key, bs, b in (('head', ['head'], 'head'), ('gloveL', hand('L'), 'handL'), ('gloveR', hand('R'), 'handR')):
         Xb = Q[(w * np.isin(idx, [B[x] for x in bs])).sum(1) > 0.9]
         if key == 'head': Xb = Xb[Xb[:, 1] > P['head'][1]]
+        elif M.get('worn'): Xb = Q[M['worn']['body']:][M['worn']['side'] == key[-1]][:-1]     # (the glove's own points, but for its back's middle)
         else: Xb = Xb[np.linalg.norm(Xb - P[b], axis=1) > 0.04 * V3[:, 1].max() / 1.8]      # (the fist, past the wrist)
         c, r = rig.ball(Xb); balls[key] = dict(bone=b, c=np.round((c - P[b]) @ R[b], 5).tolist(), r=round(r, 5))
     return dict(sole=sole, balls=balls)
