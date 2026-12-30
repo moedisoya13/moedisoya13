@@ -18,10 +18,12 @@ export function patch(mat: THREE.ShaderMaterial, grad: boolean) {
   float a = dot(eu, eu), b = dot(eu, ev), c = dot(ev, ev), m = 0.5 * (a + c), d = sqrt(max(0.25 * (a - c) * (a - c) + b * b, 0.0));
   vS = vec2(sqrt(m + d), sqrt(max(m - d, 0.0))); }`);
   fs = rep(fs, 'uniform vec3 uKeyDir;', 'uniform vec3 uKeyDir; uniform float uMode; varying vec2 vS;');
-  fs = rep(fs, 'vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);', `vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
+  const own = "// the paint carries its light;";
+  fs = rep(fs, own, `
 if (uMode > 0.5) col = vec3(0.36);
 if (uMode > 1.5) { float rr = clamp((vS.x - 1.3) / 0.6, 0.0, 1.0), bb = clamp((0.8 - vS.y) / 0.4, 0.0, 1.0);
-  col = mix(col, vec3(0.80, 0.05, 0.03), rr); col = mix(col, vec3(0.03, 0.15, 0.85), bb * (1.0 - rr)); }`);
+  col = mix(col, vec3(0.80, 0.05, 0.03), rr); col = mix(col, vec3(0.03, 0.15, 0.85), bb * (1.0 - rr)); }
+  ${own}`);
   mat.vertexShader = vs; mat.fragmentShader = fs;
   mat.uniforms.uGrad = { value: grad ? 1 : 0 };
   mat.uniforms.uMode = { value: 0 };

@@ -2,20 +2,21 @@
    out as the runtime plays it (the same clip as tools/motion/bake.mjs writes), with what each blow does: how near its
    fist comes to the other man's head, how stretched the arm is as it lands, how straight the fist's path is, how fast.
 
-     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24] [rhythm=on|off] [waist=45] [as=steps|bounce|<one of src/footwork.ts FOOTWORK>] [elbow=100] [spread=0]
+     node tools/motion/author.mjs <splats_<name>.json> <out.json> [first=34] [gaps=18,24] [rhythm=on|off] [waist=45] [as=steps|bounce|bounce-even|<one of src/footwork.ts FOOTWORK>] [elbow=100] [spread=0]
    rhythm off: the shoulder girdle left where the punches push it (src/motion.ts RHYTHM; for comparison)
    waist: how far the hook's load may twist the waist (degrees; RANGE.waist, 45, the top of a man's; more is drawn, not
    measured), and the range rule's limit for it
    as: steps is oneTwoHook (first and gaps are its beat); bounce is oneTwoHookBounce (pixel-boxer's feet and beat: first
-   and gaps are not read; a name of FOOTWORK (step-inout, cover ...) is that action, which reads only waist and spread; elbow: the hook's elbow at most, degrees, for which the jab may land less stretched;
+   and gaps are not read); bounce-even: the same, his hips' rise and fall evened until his weight never falls faster than a
+   dropped stone; (a name of FOOTWORK (step-inout, cover ...) is that action, which reads only waist and spread; elbow: the hook's elbow at most, degrees, for which the jab may land less stretched;
    spread: the guard's gloves each moved apart, in (head's radius + glove's), for a man whose gloves hide his eyes)                                                                                              */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fighter, solve, oneTwoHook, oneTwoHookBounce, steppedBlows, pendulumHeld, rangesHeld } from '../../src/motion.ts';
-import { FOOTWORK, falls } from '../../src/footwork.ts';
+import { fighter, solve, oneTwoHook, oneTwoHookBounce, steppedBlows, pendulumHeld, rangesHeld, falls } from '../../src/motion.ts';
+import { FOOTWORK } from '../../src/footwork.ts';
 import { quat } from '../../src/retarget.ts';
 
 const [metaAt, out, first = '34', gaps = '18,24', rhythm = 'on', waist = '45', as = 'steps', elbow = '100', spread = '0'] = process.argv.slice(2);
-const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhythm: rhythm !== 'off' }), W = as in FOOTWORK ? FOOTWORK[as](F, { spread: +spread }) : as === 'bounce' ? oneTwoHookBounce(F, { waist: +waist, elbow: +elbow, spread: +spread }) : oneTwoHook(F, +first, gaps.split(',').map(Number), { waist: +waist }),
+const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhythm: rhythm !== 'off' }), W = as in FOOTWORK ? FOOTWORK[as](F, { spread: +spread }) : as === 'bounce' || as === 'bounce-even' ? oneTwoHookBounce(F, { waist: +waist, elbow: +elbow, spread: +spread, even: as === 'bounce-even' }) : oneTwoHook(F, +first, gaps.split(',').map(Number), { waist: +waist }),
   r = (x, n = 5) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 // (every attack steps, every step keeps the pendulum's law, and the body keeps to its ranges: an action that does not
 // is not baked)
@@ -28,7 +29,7 @@ const off = Math.max(...S.map((s, t) => Math.hypot(s.com[0] - C[t].over[0], s.co
 if (off > 0.001) wrong.push(`pendulum: the body solved puts his centre of mass ${(off * 1000).toFixed(1)} mm from the pendulum's`);
 // (his centre of mass never falls faster than a dropped stone: held for the footwork and the blocks, told for the others)
 const fall = falls(S.map(s => s.com[1]), W.fps);
-if (as in FOOTWORK && fall[0] > 1) wrong.push(`fall: his centre of mass falls at ${fall[0].toFixed(2)} g at frame ${fall[1]}`);
+if ((as in FOOTWORK || as === 'bounce-even') && fall[0] > 1) wrong.push(`fall: his centre of mass falls at ${fall[0].toFixed(2)} g at frame ${fall[1]}`);
 if (wrong.length) { console.error(`${meta.name}: ${W.name} not baked:\n  ` + wrong.join('\n  ')); process.exit(1); }
 const frames = S.map((s, t) => ({ down: [C[t].foot.L.down, C[t].foot.R.down], press: C[t].press.map(x => r(x)), move: s.move.map(x => r(x)), q: meta.bones.map(b => quat(s.local[b]).map(x => r(x))), drop: r(s.drop), short: r(s.short),
   com: s.com.map(x => r(x)), over: s.over.map(x => r(x)), glove: [s.glove.L.map(x => r(x)), s.glove.R.map(x => r(x))] }));

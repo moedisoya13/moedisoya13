@@ -505,9 +505,10 @@ void main() {
   float r2 = dot(vUv, vUv);
   if (r2 > uCut.x + uCut.y * ign(gl_FragCoord.xy)) discard;   // the Gaussian cut where it has faded, the fade dithered
   gl_FragDepth = gl_FragCoord.z + vDz * r2;                     // sunk with the distance from the centre: the nearer centre wins
-  vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
 #ifdef LIGHT
-  if (uOwn > 0.5) col = toLinear(textureLod(uPaint, vTex, 0.0).rgb);   // (the paint without its painter's shade)
+  vec3 col = toLinear((uOwn > 0.5 ? textureLod(uPaint, vTex, 0.0) : textureLod(uAtlas, vTex, 0.0)).rgb);   // (uPaint: without its painter's shade)
+#else
+  vec3 col = toLinear(textureLod(uAtlas, vTex, 0.0).rgb);
 #endif
   // the paint carries its light; uLit adds the key light's turn for a scene that wants it (0: as painted)
   vec3 n = normalize(vN);

@@ -422,7 +422,10 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
  *    - his hit-stop (the frames he stands frozen as a blow is blocked) is left out: the body goes on through them.
  *  He stands still at the first frame and the last (the pendulum's rule), so the clip begins 22 frames before his
  *  frame 0 and ends 10 after his last. */
-export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: number; jab?: number; elbow?: number } = {}): Written {
+export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: number; jab?: number; elbow?: number; even?: boolean } = {}): Written {
+  // (`even`: the hips' rise and fall made less, and sunk ahead of where the legs would not reach (as src/footwork.ts does),
+  // until his weight falls no faster than a dropped stone: `amp` of pixel-boxer's rise, `sunk` lower frame by frame)
+  let amp = 1, sunk: number[] = [];
   // (`o`: his frame 0 is this clip's frame 22, for the stand and the bounce's first half beat before it)
   const o = 22, J = o + 44, X = o + 55, H = o + 69, N = o + 166, fps = 60, k = F.k, waist = opts.waist ?? RANGE.waist;
   const guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
@@ -504,7 +507,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     return (t: number): Controls => {
       const hooking = t > H - 8.5, oL = outL(t), oR = outR(t), i = Math.max(0, Math.min(N - 1, Math.round(t)));
       return {
-        pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: rise(t), over: C.com[i], press: C.press[i], foot: feet(t),
+        pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: guard.h + (rise(t) - guard.h) * amp - (sunk[i] ?? 0), over: C.com[i], press: C.press[i], foot: feet(t),
         clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, spread: (opts.spread ?? 0) + wide(t),
         glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: straight } },
         pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
@@ -541,6 +544,8 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
   // turned less as it lands (15 degrees at the most), so the fist is further from him
   const bend = (q: Fit) => solve(F, write(q)(H)).elbow.L, goal = opts.elbow ?? 100;
   let stretch = opts.jab ?? 0.95;
+  const fitAll = () => {
+  stretch = opts.jab ?? 0.95;
   p = fitted(stretch);
   if (opts.jab === undefined && bend(p) > goal) {
     let lo = 0.9, hi = 0.95;
@@ -551,14 +556,38 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (bend(fitted(stretch, mid)) > goal) hi = mid; else lo = mid; }
     p = fitted(stretch, (lo + hi) / 2);
   }
+  };
+  fitAll();
+  if (opts.even) for (amp = 0.95; amp > 0.3; amp -= 0.05) {
+    sunk = []; fitAll();
+    const c = write(p), drop = Array.from({ length: N }, (_, t) => solve(F, c(t)).drop / (SOURCE.leg * k)); sunk = ahead(drop, 6); fitAll();   // (and the blows found again from the lower hips)
+    const d = write(p); if (falls(Array.from({ length: N }, (_, t) => solve(F, d(t)).com[1]), fps)[0] <= 0.97) break;
+  }
   const at = write(p), e = ends(p), sH = solve(F, at(H));
   let most = 0;
   for (let t = 0; t < N; t++) { const c = at(t); most = Math.max(most, Math.abs(c.chest - c.pelvis) / DEG); }
   return { name: '1-2-3', frames: N, fps, steps, target: [0, p.y, p.D], at,
-    said: { distance: p.D, height: p.y, stepJab: steps[2].d[1], stepCross: Math.hypot(...steps[3].d), stepHook: Math.hypot(...steps[3].d), stepHookAngle: Math.atan2(steps[3].d[0], steps[3].d[1]) / DEG, sharedStep: 1, turnCross: p.turn,
+    said: { ...(opts.even ? { amp } : {}), distance: p.D, height: p.y, stepJab: steps[2].d[1], stepCross: Math.hypot(...steps[3].d), stepHook: Math.hypot(...steps[3].d), stepHookAngle: Math.atan2(steps[3].d[0], steps[3].d[1]) / DEG, sharedStep: 1, turnCross: p.turn,
       centreHeight: p.height, wind: Math.min(p.turn + 12, 80) - p.turn, waist: most, elbowHook: sH.elbow.L, stretchJab: stretch, longHook: p.long, stoodFirst: p.stood[0], stoodLast: p.stood[1] },
     blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 2 }, { name: 'cross', hand: 'R', starts: X - 5, lands: X, to: e.straight, step: 3 },
       { name: 'hook', hand: 'L', starts: H - 8, lands: H, to: e.round, step: 3 }] };
+}
+
+/** What the hips have to be lowered by at each frame (`need`), begun and ended over `n` frames: the most needed within n
+ *  frames either way, evened over as many (never less than what is needed). */
+export function ahead(need: number[], n: number): number[] {
+  const N = need.length, near = need.map((_, t) => Math.max(...need.slice(Math.max(0, t - n), t + n + 1)));
+  return near.map((_, t) => { let a = 0, w = 0; for (let j = -n; j <= n; j++) { const q = 1 + Math.cos((Math.PI * j) / (n + 1)); a += q * near[Math.max(0, Math.min(N - 1, t + j))]; w += q; } return a / w; });
+}
+
+/** The floor pushes him up and never pulls him down: his centre of mass cannot fall faster than a dropped stone. The most it
+ *  is told to (g, evened over 7 frames as tools/motion/clip_qc.py evens it), and the frame. (The pendulum's rule is about
+ *  where he goes over the floor; this one about how he bounces on it.) */
+export function falls(ys: number[], fps: number): [number, number] {
+  // (the second derivative of a cubic fitted over 7 frames)
+  const c = [5, 0, -3, -4, -3, 0, 5]; let most = 0, at = 0;
+  for (let t = 3; t < ys.length - 3; t++) { const a = -(c.reduce((s, q, j) => s + q * ys[t + j - 3], 0) / 42) * fps * fps / 9.81; if (a > most) { most = a; at = t; } }
+  return [most, at];
 }
 
 /** The rule every attack is held to: it is thrown on a step, and the step is under it (a foot leaves the floor within
