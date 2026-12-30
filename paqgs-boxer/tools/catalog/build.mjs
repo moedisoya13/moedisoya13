@@ -109,7 +109,7 @@ for (const it of items) {
       const at = `data/clips/${it.id}/${v.id}/${f}.json`;
       put(join(out, at), bytes);
       const { m, most } = measure(sp.meta, clip);
-      const events = (clip.events ?? []).filter((e) => e.type === 'lands' || e.type === 'punch').map((e) => ({ t: e.tick, name: e.name, type: e.type }));
+      const events = (clip.events ?? []).filter((e) => e.type === 'lands' || e.type === 'punch' || e.type === 'held').map((e) => ({ t: e.tick, name: e.name, type: e.type }));
       const blows = (clip.blows ?? []).map((b) => ({ name: b.name, hand: b.hand, from: b.from, lands: b.lands, fastest: b.fastest, path: b.path, elbow: b.elbow }));
       V.per[f] = { clip: at, splats: sp.name, light: v.light ? light(v.light.from, f) : undefined, v: sp.meta.v ?? 1, frames: clip.frames.length, fps: clip.fps, events, blows, said: clip.said ?? null, metrics: m, most };
       console.log(`${it.id}/${v.id}/${f}: ${clip.frames.length} frames; upper arms behind their girdles at most ${most.armL[0]} (L, ${most.armL[1]}) / ${most.armR[0]} (R, ${most.armR[1]}) deg, waist ${most.waist[0]} deg (${most.waist[1]})`);

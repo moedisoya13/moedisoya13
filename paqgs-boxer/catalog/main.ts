@@ -36,7 +36,7 @@ interface Verdict { item: string; variant: string; verdict: string | null; memo:
   const LIMIT = 45;
   const VERDICTS: [string, string][] = [['adopt', '✓ 채택'], ['hold', '‖ 보류'], ['redo', '↺ 다시']];
   const BLOW: Record<string, string> = { jab: '잽', cross: '크로스', hook: '훅' };
-  const COLORS = ['--v1', '--v2', '--v3'];
+  const COLORS = ['--v1', '--v2', '--v3', '--v4'];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let cat: Catalog | null = null;

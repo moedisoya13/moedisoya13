@@ -117,7 +117,8 @@ python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 �
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 55 bounce 100 0   # 원본의 발놀림 · 박자로 다시 쓴 1-2-3(허리, bounce, 훅 팔꿈치, 가드 벌림; swarmer 45 · outboxer 110 · boss 0.25)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
-python3 -I tools/mesh/chin_audit.py <이름> <clip.json> <out> [try]   # 머리가 돌 때 아래 얼굴이 머리에서 벗어나는 거리 (문턱 없음; try: 턱 끝에서 시작하는 턱선으로 가중치를 다시 만들어 비교)
+node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45 <동작> 100 0   # 발놀림 · 막기(src/footwork.ts FOOTWORK: step-inout step-side step-chain cover block block-body parry; boss는 끝이 0.25)
+python3 -I tools/mesh/chin_audit.py <이름> <clip.json> <out> [was]   # 머리가 돌 때 아래 얼굴이 머리에서 벗어나는 거리 (문턱 없음; was: 12-31 전의 턱선으로 가중치를 다시 만들어 비교)
 python3 -I tools/motion/blow_audit.py public/splats/splats_<이름>.json <clip.json>   # 주먹마다: 주먹 속도, 골반 · 가슴 회전과 시점, 몸통이 실어 준 몫, 운동량 (문턱 없음, 읽는 수치)
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs     # 살 (2~4분). 클립을 여럿 주면 이름이 같을 때 결과가 합쳐지니 하나씩
 python3 -I tools/mesh/deform_qc.py <이름> <clip.json> <out> lbs check   # 기준선(tools/mesh/deform_baseline.json: 45° 1-2-3의 수치)보다 나쁘면 종료 코드 1. 끝에 save를 쓰면 기준선을 다시 저장(승인받은 때만)
@@ -125,7 +126,8 @@ python3 -I tools/mesh/holes_qc.py <이름> <clip.json> <out>  # 구멍 (한 명�
 python3 -I tools/mesh/bones_try.py <이름> <clip.json> <out> 8    # 시험: splat이 뼈를 K개 담으면 구멍이 얼마인지(형식 3을 정할 때 씀)
 npm run bench                                              # 다른 셸에서, 그다음 python3 -I tools/mesh/runtime_qc.py public/splats <out>
 python3 -I tools/mesh/flat.py <이름> <out> [캐시]          # 칠에서 그늘 걷기: 부위 · 재질 수, 피부 밝기의 폭, 비교 시트 flat_<이름>.jpg (약 1분)
-python3 -I tools/mesh/light.py <이름> proto/light [캐시]    # 빛 시제품 파일: 배포본과 같은 splat이 다시 나오는지 확인한 뒤 걷어낸 칠 · 굽음 · 부위 (약 1분 15초)
+node bench/cost.mjs [n]                                    # 모습(칠 그대로 · 걷은 칠 · 만화 · 드리운 그림자)마다 그리는 시간
+python3 -I tools/mesh/light.py <이름> public/light [캐시]   # 빛 파일(splat을 다시 구우면 꼭 다시): 배포본과 같은 splat이 다시 나오는지 확인한 뒤 걷어낸 칠 · 굽음 · 부위 (약 1분 15초)
 node tools/catalog/build.mjs <out>                         # 변형 비교 카탈로그
 node tools/catalog/film.mjs <out> [id,id]                  # 너비를 맞춘 비교 영상 (한 장 약 0.3초; id를 나눠 세 개쯤 병렬로)
 node tools/catalog/film.mjs <out> all <films.json>         # 다른 영상 목록으로(빛: pane에 light · own · shade). FILM_KEEP=1이면 프레임 파일을 남김
