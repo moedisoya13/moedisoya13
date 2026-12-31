@@ -1,6 +1,6 @@
 # 인계 문서: 쿼드 스플랫 복서 (paqgs-boxer)
 
-작성 2026-12-27. 이전 세션(`session_01Juyi5F7cBHtEAZALhRks4z`, 2026-12-15~27)의 대화와 스크래치패드는 새 세션에 넘어가지 않는다. 이어 가는 데 필요한 것은 모두 이 저장소와 아래 아티팩트 둘에 있다.
+작성 2026-12-27. 이전 세션(`session_01Juyi5F7cBHtEAZALhRks4z`, 2026-12-15~27)의 대화와 스크래치패드는 새 세션에 넘어가지 않는다. 이어 가는 데 필요한 것은 모두 이 저장소와 변형 비교 카탈로그(§2)에 있다.
 
 **새 세션이 처음 할 일은 §7에 있다.** 답은 한국어가 우선이다("한글 우선 출력 규칙").
 
@@ -18,7 +18,7 @@
 |---|---|
 | 개발을 멈춘 커밋 | `168d0b8`(12-19의 인물 · 클립은 `c142092`). 그 뒤: 점검에서 나온 QC · 도구 고침(`8c4b358`), 뼈 8개 형식(`a2440fe`), 원판 크기와 빈틈 채우기(`87fd28a`). **지금 배포본의 splat · 클립 · 빛은 `ab70d08`**(2027-01-01: 주먹 글러브, 턱선, 고른 1-2-3) |
 | HEAD | `git log -1`이 이 문서를 마지막으로 고친 커밋이거나 그 뒤 |
-| 미결 카탈로그 (새) | "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`, https://claude.ai/artifact/63RtmDpHCvMMBj8DgHc3WV , 판 `1798421544-c29c`(12-28 갱신, 질문 30 · 영상 33, 31편은 새 splat으로 다시 찍음), 빌드 `b3ae9c1`. 저장소 `db`(`answers`, `submissions`)와 `comments`. 답 30 / 30(제출 `s1798494420137`). 댓글 1(페이지가 올린 제출 요약, 손으로 보낸 것 아님) |
+| 미결 카탈로그 | **2026-12-31에 지워짐**(slug `28d48577-…`, 조회하면 없음). 답 30 / 30(제출 `s1798494420137`)은 `pixel-boxer/docs/pending.md`에 메모까지 있음. 질문의 원본은 `paqgs-boxer/catalog/open/open.json` |
 | 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798741842-da66`(2027-01-01 갱신), 항목 19개(맨 위부터 `steps` 발놀림 다시 · `elbow` 훅 팔꿈치 · `fist` 주먹 글러브 · `jaw` 턱선: **넷 모두 판정 대기**; `looks` 칠과 빛 · `blocks` 막기도 판정 대기이며 지금 모습(`ab70d08`)을 가리킴; `gloves` · `rebuild` · `even`은 채택, `footwork`는 셋 '다시'); 그다음 `redo`, `light` …). 받은 판정 12개는 `pending.md`에(마지막: 12-31 00:10 `redo` 채택, `light`의 '지금 칠' 보류 → 채택). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
 | `npm run typecheck` | 통과 |
 
@@ -82,7 +82,7 @@
 
 ## 5. 미결
 
-**미결 카탈로그의 질문 30개는 모두 답을 받았다**(제출 `s1798494420137`, 12-29 06:47, 빌드 `b3ae9c1`). 답의 표와 읽은 방법은 `pixel-boxer/docs/pending.md`의 "미결 카탈로그 제출 … 답 30 / 30"에 있다. 질문의 원본은 `paqgs-boxer/catalog/open/open.json`(그대로 둠: 답이 페이지 저장소에 남아 있음).
+**미결 카탈로그의 질문 30개는 모두 답을 받았다**(제출 `s1798494420137`, 12-29 06:47, 빌드 `b3ae9c1`). 답의 표와 읽은 방법은 `pixel-boxer/docs/pending.md`의 "미결 카탈로그 제출 … 답 30 / 30"에 있다. 질문의 원본은 `paqgs-boxer/catalog/open/open.json`(그대로 둠). 페이지는 2026-12-31에 지워짐.
 
 답과 판정에서 나온 작업(2027-01-01 현재):
 1. 칠과 빛: **배포본에 넣음.** 남은 것은 기본 모습의 판정(`looks`). splat을 다시 구우면 `light.py <이름> public/light`를 꼭 다시(바이트가 다르면 스스로 멈춤).
@@ -145,7 +145,7 @@ node tools/catalog/open_check.mjs                          # 미결 카탈로그
 
 1. 이 문서와 `pixel-boxer/docs/pending.md`의 마지막 두 절을 읽는다. `git fetch origin claude/sleepy-keller-dbzjs7` 뒤 그 브랜치에서 일한다.
 2. **버전 동기화**: HEAD, `npm run typecheck`, §2의 아티팩트 판이 맞는지 확인하고, 다르면 무엇이 다른지 먼저 말한다.
-3. **답 읽기**: 미결 카탈로그의 저장소에서 `submissions`(문서 id `s<시각>`, 제출할 때마다 하나: `{at, build, answers: {<질문>: {choice: [선택지 id], memo}}, open: [답 없는 질문], closed: [앞의 답 때문에 닫힌 질문]}`)와 `answers`(문서 id = 질문 id, 고를 때마다 저장: `{choice, memo, at}`)를 읽는다. 자유 메모는 id `free`. 가장 늦은 제출이 기준이고, `answers`에 더 늦은 답이 있으면 제출 전의 답이라고 밝히고 사용자에게 확인한다. 변형 비교 카탈로그의 `verdicts`와 댓글도 본다. 미결 카탈로그를 `mcp__claude-artifacts__watch`로 등록한다: 하지 않으면 "제출"은 카탈로그를 만든 이전 세션만 깨운다(답은 어느 쪽이든 저장소에 남음). 읽은 답은 `pending.md`에 적고 커밋한다.
+3. **답 읽기**: 변형 비교 카탈로그(slug `c7c752d1-d898-4318-aa1a-a6da23112abc`)의 저장소에서 `verdicts`(문서 id `<항목>--<변형>`: `{item, variant, verdict: adopt|hold|redo, memo, at, scene}`)와 댓글을 읽는다. 미결 카탈로그는 2026-12-31에 지워졌으니 찾지 않는다(답은 `pixel-boxer/docs/pending.md`).
 4. **브리핑**: 답이 있는 것은 정해진 것으로, 없는 것은 미결로 나누어 한국어로 짧게.
 5. **가벼운 자체 점검 1회**: 에이전트 하나, 높은 effort. 사용자의 개시 프롬프트가 곧 승인이다. 고치지 않고 찾기만 한다. 볼 것:
    - 버그: `src/`(`splat.ts` `rig.ts` `motion.ts` `retarget.ts`), `tools/motion/`, `tools/mesh/`(`glb.py` `model.py` `splats.py`와 QC), 카탈로그 도구
@@ -163,7 +163,7 @@ node tools/catalog/open_check.mjs                          # 미결 카탈로그
 쿼드 스플랫 복서(paqgs-boxer) 개발을 이전 세션에서 이어 갑니다. 한글 우선으로 답해 주세요.
 
 1. 버전 동기화: moedisoya13/moedisoya13의 claude/sleepy-keller-dbzjs7를 받고, paqgs-boxer/docs/handoff.md를 처음부터 끝까지 읽은 뒤 §2의 커밋과 아티팩트 판이 맞는지 확인해 주세요. 다르면 무엇이 다른지 먼저 알려 주세요. 작업과 push는 이 브랜치에만 하고, PR은 만들지 않습니다.
-2. 답 읽기: "미결 카탈로그 · 쿼드 스플랫 복서"(slug 28d48577-e72e-4ec5-a9a0-4a41241b934e)의 submissions, answers, 댓글을 읽고 pending.md에 기록해 주세요. 이 아티팩트를 watch로 등록해 이후 제출도 받아 주세요. 답이 없는 항목은 미결로 둡니다.
+2. 답 읽기: "변형 비교 카탈로그"(slug c7c752d1-d898-4318-aa1a-a6da23112abc)의 verdicts와 댓글을 읽고 pending.md에 기록해 주세요. 이 아티팩트를 watch로 등록해 이후 댓글도 받아 주세요. 판정이 없는 항목은 미결로 둡니다. (미결 카탈로그는 2026-12-31에 지워졌고, 답은 pending.md에 있습니다.)
 3. 브리핑: 정해진 것과 미결을 나누어 짧게 보고해 주세요.
 4. 점검: 버그와 작업 진행에 대한 가벼운 자체 audit을 에이전트 하나, 높은 effort로 한 번만 돌려 주세요. 범위는 handoff.md §7의 5입니다. 고치지 말고, 재현된 것만 심각도와 함께 보고해 주세요.
 5. 보고 뒤 제 답에 맞춰 다음 단계를 제안하고, 승인을 받은 다음 시작해 주세요.

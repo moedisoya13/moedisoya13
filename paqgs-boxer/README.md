@@ -94,7 +94,7 @@ node tools/catalog/build.mjs <out>   # catalog/items.json의 출처를 <out>/dat
 - `tools/catalog/build.mjs` splat은 `splats_<이름>.<meta blob 7자>.*`로 꺼냄(런타임이 이름으로 캐시하므로 커밋마다 다른 이름). 바이너리는 저장소의 gzip을 base64 텍스트(`.bin.gz.b64.txt`)로: 아티팩트가 `.bin`을 받지 않음. 클립마다 프레임별 지표: 위팔이 어깨대 뒤로 간 각(`rangesHeld`와 같은 식, 국소 회전을 뿌리부터 곱함)과 허리 꼬임(가슴과 골반의 수평 앞 방향 차).
 - `catalog/index.html` · `main.ts` 무대(변형 수만큼 칸, 인물 탭, 재생 · 속도 · 스크럽 · 볼 구간 반복, 시점 다섯 + 끌어서 회전 · 확대), 보기 셋(칠 / 회색: 빛만 / 살 늘어남: 원판 두 축이 늘어난 배율, `deform_qc`와 같은 색과 문턱), 바닥의 무게 중심(`centreOfMass()`), 프레임별 각도 그래프(문턱 45°), 변형마다 수치 · 판정. 회색 · 늘어남 · 형식 1 보기는 재료의 셰이더 문자열에 uniform을 덧붙여 만듦(런타임 코드는 그대로; 바꿀 자리가 없으면 오류). 판정은 아티팩트 저장소(`db`)의 `verdicts` 모음, 문서 id `<항목>--<변형>`: `{item, variant, verdict, memo, scene: {fighter, frame, view, mode}, at}`.
 
-미결 카탈로그(아티팩트 "미결 카탈로그 · 쿼드 스플랫 복서", slug `28d48577-e72e-4ec5-a9a0-4a41241b934e`). 아직 정하지 않은 것을 질문으로 모아, 너비를 맞춘 비교 영상 옆에서 고르고 한 번에 제출:
+미결 카탈로그(페이지는 2026-12-31에 지워짐, 답 30건은 `../pixel-boxer/docs/pending.md`; 도구와 질문 원본은 남김). 아직 정하지 않은 것을 질문으로 모아, 너비를 맞춘 비교 영상 옆에서 고르고 한 번에 제출:
 
 ```sh
 node tools/catalog/film.mjs <out> [id,id]   # catalog/open/open.json의 films를 게임 런타임(정사영)으로 찍어 <out>/films/<id>.mp4 · .jpg · .json. id를 나눠 여러 개를 나란히 돌릴 수 있음
