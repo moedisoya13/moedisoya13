@@ -1,20 +1,25 @@
 // The fighters' footwork and blocks, written in the motion grammar (src/motion.ts): nothing here is thrown, everything is
 // done on the bounce, and the same rules hold (the pendulum's, the body's ranges).
-//   beats   pixel-boxer's time: the feet take turns, one foot off the floor at a time (13 frames), both down 8 frames
-//           between, his weight going over in the middle of those (as oneTwoHookBounce's bounce; his own feet are in the air
-//           16 to 20 frames, which the floor's law does not allow a body that is outside its feet meanwhile)
-//   steps   a beat that goes somewhere: the foot on the side he goes to first, the other after it by as much, never past
-//           it (pixel-boxer's: 0.31 and 0.28 m in and out, 0.24 m and more to the side a step)
+//   beats   pixel-boxer's own time (its rhythm bounce and its pendulum step): the feet take turns, one foot always on its way:
+//           14 frames in the air, both down for 4, 17 from one to the next; his weight goes over in the middle of those 4
+//   steps   a beat that goes somewhere: the foot on the side he goes to first, the other after it, never past it (pixel-boxer's
+//           pendulum step: the lead foot in 0.26 m, the rear after it 0.31, the lead a little on, and out the same way)
+//   spring  a foot is up as soon as it leaves the floor and until it is down; its heel rises before it goes, is kicked up
+//           behind it and comes down last; the knees give as he lands and he rises under the next step: 4 cm, about as much as
+//           a body can fall and be caught in that time (`falls`)
 //   weight  not told: the pendulum's path of the pressure under the feet, so he leans into a step before it is taken
-//   trunk   tipped the way he moves, by how fast (`TIP`); the pelvis turned a little with the foot in the air, the chest
-//           against it; the hips sunk as a foot comes down and risen under the next, the gloves a little late behind them
+//   trunk   bent forward over the bounce, tipped the way he moves by how fast (`TIP`), and a little to the foot he stands on; the
+//           pelvis turned a little with the foot in the air, the chest against it, the gloves a little late behind them
 //   blocks  the gloves held where the blow would come (HOLDS), up in 13 frames, as a foot comes down and both are under him
 import { type V3, add, scl } from './m3.ts';
 import { type Fighter, type Side, type Step, type Written, type Controls, type Foot, type Key, GUARD, solve, track, carry, stepping, ahead } from './motion.ts';
 
 /** pixel-boxer's man's leg (m): F.k is a fighter's over it */
 const SOURCE_LEG = 0.83;
-const DEG = Math.PI / 180, AIR = 13, BOTH = 8, FIRST = 17;
+const DEG = Math.PI / 180, AIR = 14, BOTH = 3, FIRST = 17;
+/** how far he rises and falls on the bounce (m, for any size: what a body can do in a beat depends on the beat alone), and how much
+ *  further he bends forward on it (degrees) */
+const BOB = 0.04, BENT = 8;
 /** the trunk's tip and side bend for each metre a second his centre of mass goes (degrees) */
 const TIP = { ahead: 7, aside: 6 };
 
@@ -40,25 +45,35 @@ export const HOLDS: Record<'cover' | 'sideL' | 'sideR' | 'ribsL' | 'ribsR' | 'pa
   parryL: { L: [-0.2, -0.45, 1.55], turn: 7, nod: 2 },
 };
 
+/** (`stride`: how long the steps are against pixel-boxer's at his size; less for a man who stands on less of his feet) */
 /** An action on the beat: the feet as `beats` say, one after the other from frame 17, and the blocks of `held` over them.
  *  He stands still before the first and after the last. */
-export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = [], opts: { spread?: number } = {}): Written {
+export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = [], opts: { spread?: number; stride?: number } = {}): Written {
   // (the same foot twice running would leave him on the other for half a second, falling away from it)
   beats.forEach((b, i) => { if (i && b.foot === beats[i - 1].foot) throw new Error(`${name}: the ${b.foot} foot twice running (beats ${i - 1} and ${i}): the feet take turns`); });
-  const k = F.k, fps = 60, guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
-  const steps: Step[] = beats.map((b, i) => ({ lead: b.foot, d: [(b.d?.[0] ?? 0) * k, (b.d?.[1] ?? 0) * k], lift: FIRST + i * (AIR + BOTH), land: FIRST + i * (AIR + BOTH) + AIR, high: [b.high ?? (b.d ? 0.05 : 0.044), 0] }));
+  const stride = opts.stride ?? 1, k = F.k, fps = 60, guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
+  const steps: Step[] = beats.map((b, i) => ({ lead: b.foot, d: [(b.d?.[0] ?? 0) * k * stride, (b.d?.[1] ?? 0) * k * stride], lift: FIRST + i * (AIR + BOTH), land: FIRST + i * (AIR + BOTH) + AIR, high: [b.high ?? 0.034 + 0.05 * Math.min(1, Math.hypot(...(b.d ?? [0, 0])) / 0.26), 0], spring: true }));
   const last = steps[steps.length - 1].land, N = last + 22, quiet: [number, number] = [11, last + 9], foot = stepping(F, steps);
   // where the floor pushes him (a share of the way from the rear foot to the front one): over the foot that stays, going
-  // over to the next in the two middle frames while both are down
+  // over to the next from one frame to the next in the middle of the four while both are down
   const on = (b: Beat) => (b.foot === 'L' ? 0 : 1);
   const share = (s0: number, s1: number) => {
     const K: Key[] = [[0, s0], [quiet[0], s0], [quiet[0] + 3, on(beats[0])]];
-    steps.forEach((q, i) => { K.push([q.land + 3, on(beats[i])]); if (i + 1 < beats.length) K.push([q.land + 5, on(beats[i + 1])]); });
+    steps.forEach((q, i) => { K.push([q.land + 1, on(beats[i])]); if (i + 1 < beats.length) K.push([q.land + 2, on(beats[i + 1])]); });
     K.push([quiet[1], s1], [N - 1, s1]); return track(K);
   };
   const air = (s: Side) => { const mine = steps.filter(q => q.lead === s); return (t: number) => { const q = mine.find(q => t > q.lift && t < q.land); return q ? Math.sin((Math.PI * (t - q.lift)) / (q.land - q.lift)) : 0; }; };
   const up = { L: air('L'), R: air('R') };
-  const feet = (t: number): Record<Side, Foot> => ({ L: { yaw: -12 * DEG, heel: 10 * up.L(t) * DEG, ...foot('L', t) }, R: { yaw: -48 * DEG, heel: (10 + 8 * up.R(t)) * DEG, ...foot('R', t) } });
+  // the heels: down after the foot is, up again as his weight leaves it, kicked up behind it as it goes, and down (the front
+  // foot's a little under its toes) before it lands
+  const heelOf = (s: Side) => {
+    const rest = s === 'L' ? 3 : 10, mine = steps.map((q, i) => ({ q, far: Math.min(1, Math.hypot(...(beats[i].d ?? [0, 0])) / 0.26) })).filter(x => x.q.lead === s), kick = s === 'L' ? [12, 20] : [16, 26];
+    if (!mine.length) return () => rest;
+    return track([[0, s === 'L' ? 0 : 10], [FIRST - 4, rest], ...mine.flatMap(({ q, far }, i): Key[] => {
+      const next = mine[i + 1]?.q; return [[q.lift, rest + 5 + 9 * far], [q.lift + 4, rest + kick[0] + (kick[1] - kick[0]) * far], [q.land, s === 'L' ? -2 : 6], [q.land + 5, rest], ...(next ? [[next.lift - 5, rest]] as Key[] : [])]; }), [N - 6, s === 'L' ? 0 : 10]]);
+  };
+  const heel = { L: heelOf('L'), R: heelOf('R') };
+  const feet = (t: number): Record<Side, Foot> => ({ L: { yaw: -12 * DEG, heel: heel.L(t) * DEG, ...foot('L', t) }, R: { yaw: -48 * DEG, heel: heel.R(t) * DEG, ...foot('R', t) } });
   const pressed = (s0: number, s1: number) => {
     const sh = share(s0, s1);
     return Array.from({ length: N }, (_, t): [number, number] => {
@@ -78,10 +93,10 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
     }
     return a;
   };
-  // the hips: sunk as his weight goes over, risen as the foot in the air comes down (less over a long step, which the legs
-  // have to reach), as pixel-boxer's do
-  const long = (q: Step) => Math.min(1, Math.hypot(q.d[0], q.d[1]) / (0.3 * k));
-  const rise = track([[0, guard.h], [quiet[0] - 3, guard.h], ...steps.flatMap((q): Key[] => [[q.lift + 1, guard.h - 0.03 - 0.008 * long(q)], [q.land - 1, guard.h + 0.034 - 0.04 * long(q)]]), [quiet[1] - 1, guard.h - 0.02], [N - 6, guard.h]]);
+  // the hips: lowest as the foot has left the floor and the other has taken him, highest as it comes down, once a beat, begun and
+  // ended over the first beat and the last
+  const beat = AIR + BOTH, on_ = track([[quiet[0] - 4, 0], [FIRST + 5, 1], [last - 5, 1], [quiet[1] + 4, 0]]), legs_ = SOURCE_LEG * k;
+  const rise = (t: number) => guard.h - (on_(t) * (BOB / 2) * Math.cos((2 * Math.PI * (t - FIRST - 2)) / beat)) / legs_;
   const W = held.map(q => ({ ...q, w: track([[q.from, 0], [q.up, 1], [q.till, 1], [q.down, 0]]) }));
   const sum = (t: number, f: (h: Hold) => number | undefined) => W.reduce((a, q) => a + q.w(t) * (f(q.hold) ?? 0), 0);
   const mixed = (t: number, base: V3, f: (h: Hold) => V3 | undefined) => W.reduce((a, q) => { const to = f(q.hold); return to ? add(a, scl([to[0] - base[0], to[1] - base[1], to[2] - base[2]], q.w(t))) : a; }, base);
@@ -100,7 +115,7 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
       const late = ((rise(t - 4) - rise(t)) * legs) / far, hold = (s: Side): V3 => { const h = mixed(t, GUARD[s], q => q[s]); return [h[0], h[1] + late * 0.7, h[2]]; };
       return {
         pelvis: (guard.pelvis - 3 * swing) * DEG, chest: (guard.chest + 2.5 * later + sum(t, h => h.turn)) * DEG, h: rise(t) - sum(t, h => h.crouch) - (sunk[i] ?? 0),
-        lean: (guard.lean + TIP.ahead * v(t, 1) + sum(t, h => h.lean)) * DEG, tilt: (-TIP.aside * v(t, 0) + sum(t, h => h.tilt)) * DEG, nod: sum(t, h => h.nod) * DEG,
+        lean: (guard.lean + BENT * on_(t) + TIP.ahead * v(t, 1) + sum(t, h => h.lean)) * DEG, tilt: (-TIP.aside * v(t, 0) + 1.5 * later + sum(t, h => h.tilt)) * DEG, nod: sum(t, h => h.nod) * DEG,
         over: C.com[i], press: C.press[i], foot: feet(t), clav: { L: 0, R: 0 }, spread: (opts.spread ?? 0) * (1 - Math.min(1, W.reduce((a, q) => a + q.w(t), 0))),
         glove: { L: { s: 0, to: null }, R: { s: 0, to: null } }, hold: apart(hold('L'), hold('R')), pole: { L: mixed(t, pole, q => q.poleL), R: mixed(t, pole, q => q.poleR) },
       };
@@ -111,7 +126,7 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
   st = stood(height);
   // where the legs do not reach the height told (a foot a long step from under him), `solve` lowers the hips just as far as
   // they must be, with a jerk at each end: the hips are told lower there instead, sinking into it and out of it (`ahead`)
-  const first = write(height, st), sunk = ahead(Array.from({ length: N }, (_, t) => solve(F, first(t)).drop / (SOURCE_LEG * k)), 6);
+  const first = write(height, st), sunk = ahead(Array.from({ length: N }, (_, t) => solve(F, first(t)).drop / (SOURCE_LEG * k)), 9);
   const gone = steps.filter(q => q.lead === 'L').reduce((a, q) => [a[0] + q.d[0], a[1] + q.d[1]], [0, 0]);
   return { name, frames: N, fps, steps, target: [0, 0, 0], at: write(height, st, sunk), blows: [], marks: held.map(q => ({ name: q.name, tick: q.up })),
     said: { centreHeight: height, wind: 0, waist: 0, stoodFirst: st[0], stoodLast: st[1], goneX: gone[0], goneZ: gone[1], longest: Math.max(...steps.map(q => Math.hypot(...q.d))) } };
@@ -125,16 +140,18 @@ const down = (i: number) => FIRST + i * (AIR + BOTH) + AIR;
 const block = (name: string, hold: Hold, i: number, stay = 12, off = 20): Held => ({ name, from: down(i) - 14, up: down(i) - 1, till: down(i) + stay, down: down(i) + stay + off, hold });
 const tap = (name: string, hold: Hold, i: number): Held => ({ name, from: down(i) - 6, up: down(i), till: down(i) + 2, down: down(i) + 12, hold });
 
-/** the actions: the steps in and out; to either side; one on another (step-chain: two in, to the left, two out, to the right,
- *  a bounce between only where he turns: his weight is still going the old way, and stepping aside at once leaves him
- *  outside both his feet for half a second); the blocks on the bounce */
+/** pixel-boxer's pendulum step, once in and out: six half beats, the feet only ever taking turns. The lead foot steps in and the
+ *  rear follows it, he rocks on the lead; the rear steps out and the lead follows it, he rocks on the rear */
+const SWING: Beat[] = [{ foot: 'L', d: [0, 0.26] }, { foot: 'R', d: [0, 0.31] }, { foot: 'L', d: [0, 0.05] }, { foot: 'R', d: [0, -0.26] }, { foot: 'L', d: [0, -0.31] }, { foot: 'R', d: [0, -0.05] }];
+/** the actions: the pendulum step in and out; the same to the left and back; one step on another (two in, two out, two to the
+ *  left, two to the right, a rock between, where he turns); the blocks on the bounce */
 export const FOOTWORK = {
-  'step-inout': (F: Fighter, o = {}) => onBeats(F, 'step-inout', [L, R, ...IN, L, R, L, ...OUT, R], [], o),
-  'step-side': (F: Fighter, o = {}) => onBeats(F, 'step-side', [R, ...LEFT, L, R, L, ...RIGHT, R], [], o),
-  'step-chain': (F: Fighter, o = {}) => onBeats(F, 'step-chain', [L, R, ...IN, ...IN, L, R, ...LEFT, L, ...OUT, ...OUT, R, L, ...RIGHT, R], [], o),
+  'step-inout': (F: Fighter, o = {}) => onBeats(F, 'step-inout', [L, R, ...SWING, ...SWING, L, R], [], o),
+  'step-side': (F: Fighter, o = {}) => onBeats(F, 'step-side', [L, R, ...LEFT, L, ...RIGHT, R, ...LEFT, L, ...RIGHT, R], [], o),
+  'step-chain': (F: Fighter, o = {}) => onBeats(F, 'step-chain', [L, R, ...go('L', [0, 0.24]), ...go('L', [0, 0.24]), L, ...go('R', [0, -0.24]), ...go('R', [0, -0.24]), R, ...go('L', [0.22, 0]), ...go('L', [0.22, 0]), L, ...go('R', [-0.22, 0]), ...go('R', [-0.22, 0]), R], [], o),
   cover: (F: Fighter, o = {}) => onBeats(F, 'cover', [L, R, L, ...go('R', [0, -0.08]), R, L, R], [{ name: '커버', from: down(1) - 12, up: down(1) - 1, till: down(5) + 4, down: down(5) + 18, hold: HOLDS.cover }], o),
   block: (F: Fighter, o = {}) => onBeats(F, 'block', [L, R, L, R, L, R, L], [block('왼쪽 블록', HOLDS.sideL, 1), block('오른쪽 블록', HOLDS.sideR, 4)], o),
   'block-body': (F: Fighter, o = {}) => onBeats(F, 'block-body', [L, R, L, R, L, R, L], [block('왼쪽 바디 블록', HOLDS.ribsL, 1), block('오른쪽 바디 블록', HOLDS.ribsR, 4)], o),
   parry: (F: Fighter, o = {}) => onBeats(F, 'parry', [L, R, L, R, L, R], [tap('뒷손 패리', HOLDS.parryR, 1), tap('앞손 패리', HOLDS.parryL, 4)], o),
-} satisfies Record<string, (F: Fighter, o?: { spread?: number }) => Written>;
+} satisfies Record<string, (F: Fighter, o?: { spread?: number; stride?: number }) => Written>;
 export type FootworkName = keyof typeof FOOTWORK;

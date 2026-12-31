@@ -245,8 +245,9 @@ export function carry(press: [number, number][], fps: number, height: number, qu
 /** A step: the `lead` foot leaves the floor at `lift` and comes down at `land`, `d` (x, z) from where it was; the other
  *  foot follows from `off` to `on` by as much (a step and a drag: the stance is the same after it), or by `drag` if
  *  given, or stays where it is if `off` and `on` are not. Each foot rises at most `high` (a share of the leg scale) on
- *  the way. While a foot is off the floor it carries nothing. */
-export interface Step { lead: Side; d: [number, number]; lift: number; land: number; off?: number; on?: number; drag?: [number, number]; high?: [number, number] }
+ *  the way. While a foot is off the floor it carries nothing. `spring`: it is up as soon as it leaves the floor and until it
+ *  is down again, as a foot on the bounce is (otherwise it leaves and comes down slowly, hardly off the floor at either end). */
+export interface Step { lead: Side; d: [number, number]; lift: number; land: number; off?: number; on?: number; drag?: [number, number]; high?: [number, number]; spring?: boolean }
 /** A blow as the grammar writes it: when its fist leaves the guard and when it lands (frames from the start), with
  *  which hand, where, and the step it is thrown on (every blow steps: `steps[step]`). */
 export interface Blow { name: string; hand: Side; starts: number; lands: number; to: V3; step: number }
@@ -255,19 +256,19 @@ export interface Written { name: string; frames: number; fps: number; blows: Blo
 /** The feet through the steps: where each ball is, how high, whether it is down. */
 export function stepping(F: Fighter, steps: Step[]) {
   const other = (s: Side): Side => (s === 'L' ? 'R' : 'L');
-  const legs: Record<Side, { from: number; to: number; d: [number, number]; high: number }[]> = { L: [], R: [] };
+  const legs: Record<Side, { from: number; to: number; d: [number, number]; high: number; spring?: boolean }[]> = { L: [], R: [] };
   for (const q of steps) {
     const h = q.high ?? [0.03, 0.012];
-    legs[q.lead].push({ from: q.lift, to: q.land, d: q.d, high: h[0] * F.k });
+    legs[q.lead].push({ from: q.lift, to: q.land, d: q.d, high: h[0] * F.k, spring: q.spring });
     if (q.off !== undefined && q.on !== undefined) legs[other(q.lead)].push({ from: q.off, to: q.on, d: q.drag ?? q.d, high: h[1] * F.k });
   }
   for (const s of ['L', 'R'] as Side[]) legs[s].sort((a, b) => a.from - b.from);
   return (s: Side, t: number) => {
     let x = F.ball[s][0], z = F.ball[s][1], lift = 0, down = true;
     for (const m of legs[s]) {
-      const u = t <= m.from ? 0 : t >= m.to ? 1 : eased((t - m.from) / (m.to - m.from));
+      const w = Math.max(0, Math.min(1, (t - m.from) / (m.to - m.from))), u = m.spring ? w * w * (3 - 2 * w) : eased(w);
       x += m.d[0] * u; z += m.d[1] * u;
-      if (t > m.from && t < m.to) { lift = m.high * 4 * u * (1 - u); down = false; }
+      if (t > m.from && t < m.to) { lift = m.high * (m.spring ? Math.sin(Math.PI * w) : 4 * u * (1 - u)); down = false; }
     }
     return { at: [x, z] as [number, number], lift, down };
   };

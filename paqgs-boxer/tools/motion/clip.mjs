@@ -3,6 +3,7 @@
    left, y up, z ahead; metres), as his own skeleton stands. Nothing of pixel-boxer is changed: its modules are only read.
 
      node tools/motion/clip.mjs <out.json> [combination=1-2-3] [grade=5m] [cover=1] [from]
+   combination feet:<id>: one of its footwork scripts instead (src/footwork.mjs ENTRIES: bounce, pendulum, inout, side ...).
    cover 0: the other man keeps his hands down (the card has him covering up); from: metres he stands away (the card's own
    distance unless given).                                                                                              */
 import { writeFileSync } from 'node:fs';
@@ -10,13 +11,14 @@ import * as M from '../../../pixel-boxer/src/rig/m3.mjs';
 import { fk, NAMES, PARENT, TPOSE } from '../../../pixel-boxer/src/rig/skeleton.mjs';
 import { SEGMENTS, HEAD, GLOVE, RADIUS } from '../../../pixel-boxer/src/rig/body.mjs';
 import { step } from '../../../pixel-boxer/src/game/bout.mjs';
-import { freshBout, drive } from '../../../pixel-boxer/src/footwork.mjs';
+import { freshBout, drive, ENTRIES } from '../../../pixel-boxer/src/footwork.mjs';
 import { COMBINATIONS, COMBO_ROWS, comboScript } from '../../../pixel-boxer/src/combos.mjs';
 
 const [out, combo = '1-2-3', grade = '5m', cover = '1', from] = process.argv.slice(2);
-const row = COMBO_ROWS.find(r => r.id === combo);
-const entry = row && row.levels.includes(grade) ? (cover === '1' && from === undefined ? COMBINATIONS.find(e => e.combo === combo && e.level === grade)
-  : comboScript(row, grade, { guard: cover === '1', ...(from === undefined ? {} : { from: +from }) })) : null;
+const feet = combo.startsWith('feet:') ? ENTRIES.find(e => e.id === combo.slice(5)) : null;   // (its footwork: feet:inout, feet:side, feet:pendulum ...)
+const row = feet ? { from: 0 } : COMBO_ROWS.find(r => r.id === combo);
+const entry = feet ?? (row && row.levels.includes(grade) ? (cover === '1' && from === undefined ? COMBINATIONS.find(e => e.combo === combo && e.level === grade)
+  : comboScript(row, grade, { guard: cover === '1', ...(from === undefined ? {} : { from: +from }) })) : null);
 if (!out || !entry) {
   console.error('combinations: ' + COMBINATIONS.map(e => e.id).join(' '));
   process.exit(1);
