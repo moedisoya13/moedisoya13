@@ -1,52 +1,52 @@
 {
  "boss": {
-  "stretched_mean": 0.01904193,
-  "stretched_max": 0.03698103,
-  "squeezed_mean": 0.03233402,
-  "squeezed_max": 0.03841757,
+  "stretched_mean": 0.01075439,
+  "stretched_max": 0.02196684,
+  "squeezed_mean": 0.02074345,
+  "squeezed_max": 0.02954695,
   "clips": [
    "1-2-3_new_boss.json"
   ],
-  "worst": "1-2-3:87"
+  "worst": "1-2-3:80"
  },
  "infighter": {
-  "stretched_mean": 0.01562064,
-  "stretched_max": 0.03001631,
-  "squeezed_mean": 0.02513265,
-  "squeezed_max": 0.03438922,
+  "stretched_mean": 0.00994624,
+  "stretched_max": 0.02109777,
+  "squeezed_mean": 0.0174102,
+  "squeezed_max": 0.02817524,
   "clips": [
    "1-2-3_new_infighter.json"
   ],
-  "worst": "1-2-3:87"
+  "worst": "1-2-3:80"
  },
  "outboxer": {
-  "stretched_mean": 0.01337161,
-  "stretched_max": 0.02442743,
-  "squeezed_mean": 0.0264012,
-  "squeezed_max": 0.03374202,
+  "stretched_mean": 0.00903734,
+  "stretched_max": 0.01796944,
+  "squeezed_mean": 0.01497451,
+  "squeezed_max": 0.02650942,
   "clips": [
    "1-2-3_new_outboxer.json"
   ],
-  "worst": "1-2-3:97"
+  "worst": "1-2-3:80"
  },
  "slugger": {
-  "stretched_mean": 0.02394454,
-  "stretched_max": 0.03582067,
-  "squeezed_mean": 0.03220746,
-  "squeezed_max": 0.04070569,
+  "stretched_mean": 0.01814569,
+  "stretched_max": 0.0260474,
+  "squeezed_mean": 0.02290341,
+  "squeezed_max": 0.03258531,
   "clips": [
    "1-2-3_new_slugger.json"
   ],
-  "worst": "1-2-3:87"
+  "worst": "1-2-3:80"
  },
  "swarmer": {
-  "stretched_mean": 0.01479723,
-  "stretched_max": 0.02614909,
-  "squeezed_mean": 0.02228383,
-  "squeezed_max": 0.02980127,
+  "stretched_mean": 0.00846649,
+  "stretched_max": 0.01732595,
+  "squeezed_mean": 0.01626606,
+  "squeezed_max": 0.02547228,
   "clips": [
    "1-2-3_new_swarmer.json"
   ],
-  "worst": "1-2-3:87"
+  "worst": "1-2-3:80"
  }
 }

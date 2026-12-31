@@ -2,6 +2,103 @@
   "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령. light: 빛 시제품 파일({ from: 폴더 또는 'git:<커밋>:<폴더>', own: 걷어낸 칠, shade: 'cel' | 'brush' }). com: false면 무게 중심 표시를 끔. cut: [a, b]면 그 클립의 프레임 a~b만 0부터 다시 세어 보임(옆 변형과 프레임을 맞출 때).",
   "items": [
     {
+      "id": "steps",
+      "title": "발놀림 다시: 원본의 박자와 튕김",
+      "date": "2027-01-01",
+      "commit": "ab70d08",
+      "what": "'다시' 세 개를 받고 원본(pixel-boxer)의 진자 스텝을 같은 몸에 옮겨 재 봄. 전의 것은 시간의 60 %를 두 발로 서 있었고(원본 12 %), 한 박자가 21프레임(원본 17), 발이 뜬 듯 만 듯하고 뒤꿈치가 움직이지 않아 '걷는' 모양이었음. 다시 쓴 것: 17프레임마다 한 발이 늘 떠 있고, 닿으면서 무릎이 받고 다음 발을 띄우며 솟음. 앞뒤는 원본의 진자 스텝(앞발 26 cm 들어가면 뒷발 31 cm 따라붙고, 되돌아 나옴)을 그대로 씀.",
+      "look": "'옆' 시점에서 왼쪽 두 창: 두 발이 함께 바닥에 있는 시간과, 떠오르는 발의 뒤꿈치 · 무릎. '앞' 시점에서 옆걸음. 속도 0.5가 보기 좋음.",
+      "ask": "앞뒤 · 옆 · 이어 밟기에 각각 채택 · 보류 · 다시를 눌러 주세요. '다시'라면 무엇이 걸리는지 한마디(느림, 빠름, 무거움, 발이 낮음 …)만 적어 주시면 바로 그것부터 고칩니다.",
+      "focus": null,
+      "view": "side",
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "was", "label": "앞뒤 (전)", "note": "한 박자 21프레임, 두 발로 선 때 60 %", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/footwork/step-inout_{f}.json", "splats": "git:3792a5a"},
+        {"id": "inout", "label": "앞뒤 (다시)", "note": "원본의 진자 스텝, 17프레임", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/step-inout_{f}.json", "splats": "git:ab70d08", "made": "node tools/motion/author.mjs public/splats/splats_{f}.json <out> 34 18,24 on 45 step-inout 100 0 1 (boss: spread 0.45; swarmer: stride 0.85)"},
+        {"id": "side", "label": "옆 (다시)", "note": "왼쪽, 오른쪽, 두 번", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/step-side_{f}.json", "splats": "git:ab70d08"},
+        {"id": "chain", "label": "이어 밟기 (다시)", "note": "앞 둘 → 뒤 둘 → 왼쪽 둘 → 오른쪽 둘", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/step-chain_{f}.json", "splats": "git:ab70d08"}
+      ],
+      "notes": [
+        "두 발이 함께 바닥에 있는 시간: 원본 11~12 %, 전 60 %, 다시 쓴 것 23~26 %. 원본만큼 짧게는 못 함: 원본은 한 발이 떠 있는 16~20프레임 동안 몸이 디딘 발 밖에 있어도 넘어지지 않게 그려져 있고, 여기서는 진자 법칙(넘어지지 않을 만큼 압력이 옮겨 갈 시간)을 지킴.",
+        "떠오르는 높이 5~6 → 9~11 cm(원본 7~10), 뒷발 뒤꿈치가 차오르는 양 1~2 → 4~7 cm(원본 4~7), 골반의 오르내림 11~14 → 5.6~5.8 cm(원본 5.5~7). 박자 21 → 17프레임(원본 17).",
+        "무게 중심의 가장 빠른 속도는 0.84~0.94 m/s로 원본(1.10~1.39)보다 느림: 진자 법칙 안에서 두 발의 자리를 원본과 같게 두었을 때의 값.",
+        "swarmer는 신발이 앞부분만 바닥에 닿아 받칠 곳이 짧음. 걸음을 0.85배로 줄여야 넘어짐 규칙(발 밖 18프레임 안)을 지킴.",
+        "QC: 다섯 명 × 세 동작 모두 물리 규칙 통과, 무게 중심은 떨어지는 돌보다 늘 느리게 내려감(최대 0.75~0.90 g)."
+      ]
+    },
+    {
+      "id": "elbow",
+      "title": "훅의 팔꿈치: 주먹 아래로",
+      "date": "2027-01-01",
+      "commit": "ab70d08",
+      "what": "메모 '훅 시 팔꿈치가 너무 들립니다.' 재 보니 훅이 닿기 3~4프레임 전 팔꿈치가 어깨보다 17~22 cm, 손목보다 6~12 cm 높이 튀어 올랐음. 이제 팔꿈치가 어깨와 주먹을 잇는 선보다 조금 아래에서 따라오고, 팔뚝이 주먹 쪽으로 올라감. 어깨선이 기우는 것과 궤도 · 타격점 · 박자는 그대로. 채택하신 '고른 것'에 이 팔꿈치를 넣어 배포본 1-2-3을 바꿈.",
+      "look": "프레임 82~102, 속도 0.25, '앞'과 '옆' 시점: 주먹이 나갈 때 팔꿈치가 어깨 위로 튀는지.",
+      "ask": "'고친 것'에 판정해 주세요. 더 낮추거나 조금 올리고 싶으시면 메모로.",
+      "focus": [80, 106],
+      "view": "front",
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "was", "label": "전", "note": "채택하신 고른 것", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/even/even_{f}.json", "splats": "git:3792a5a"},
+        {"id": "low", "label": "고친 것", "note": "팔꿈치가 주먹 아래, 지금 배포본", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08", "made": "node tools/motion/author.mjs public/splats/splats_{f}.json <out> 34 18,24 on 55 bounce-even 100 0 1 0 (swarmer: waist 45; outboxer: elbow 110, clear 0.8; boss: spread 0.45)"}
+      ],
+      "notes": [
+        "훅이 나가는 동안(닿기 8프레임 전 ~ 12프레임 뒤) 팔꿈치의 가장 높은 자리: 어깨보다 +17~22 cm → −0.5~−3.1 cm, 손목보다 +6~12 cm → −7~−11 cm. 맞는 순간 팔뚝이 팔꿈치에서 주먹으로 올라감.",
+        "어깨가 함께 들리는 것(어깨선 기울기, 앞서의 메모)은 그대로. 훅의 팔꿈치 각 100~104°(outboxer 110°), 주먹 최고 속도 15.5~18.9 m/s로 전과 같음.",
+        "규칙으로 넣음: 훅의 팔꿈치가 어깨나 손목보다 높으면 동작이 구워지지 않음.",
+        "배포본 1-2-3은 채택하신 '고른 것'으로 바뀜: 골반이 떨어지는 속도 0.94~0.97 g. 살 기준선도 앞서 승인하신 대로 이 동작의 수치로 다시 저장."
+      ]
+    },
+    {
+      "id": "fist",
+      "title": "글러브: 주먹을 쥔 둥근 모양",
+      "date": "2027-01-01",
+      "commit": "ab70d08",
+      "what": "메모 '주먹을 쥔 둥근 글러브로 보이도록.' 전의 것은 벙어리장갑 모양이었음. 원화를 다시 확대해 보고 네 덩어리로 다시 만듦: 둥근 손등과 주먹 앞, 손바닥 쪽으로 말려 접힌 손가락, 손바닥 뒤꿈치, 그 위에 얹힌 엄지. 덩어리가 만나는 골은 모양 자체가 파여 있고, 원화처럼 어둡게 칠함. outboxer와 swarmer의 글러브는 길이를 1.5 cm 줄여 더 둥글게 함.",
+      "look": "'확대' 시점의 가드(프레임 0~40)와 주먹이 나가는 61~91. 돌려 보시면 손바닥 쪽의 접힌 손가락과 엄지가 보임.",
+      "ask": "'주먹'에 판정해 주세요. 더 둥글게, 엄지를 크게/작게, 골을 진하게/연하게 등은 메모로.",
+      "focus": [56, 100],
+      "view": "close",
+      "com": false,
+      "aim": {"at": "chest", "off": [0, 0.05, 0], "wide": 1.1, "yaw": 35, "pitch": 0},
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "was", "label": "전", "note": "채택하신 글러브", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/even/even_{f}.json", "splats": "git:3792a5a"},
+        {"id": "fist", "label": "주먹", "note": "말아 쥔 손가락, 얹힌 엄지", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08"},
+        {"id": "lit", "label": "주먹 + 그림자", "note": "걷은 칠, 만화 그림자, 드리운 그림자", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08", "light": {"from": "git:ab70d08:paqgs-boxer/public/light", "own": true, "shade": "cel", "cast": true}}
+      ],
+      "notes": [
+        "원화에서 본 것: 손바닥 쪽에서 손가락이 말려 들어간 굴곡, 엄지가 손목에서 내려와 그 위에 얹힘, 만나는 자리의 어두운 골, 주먹 앞쪽 끝만 그늘짐. 이 배치를 다섯 명 모두에 씀.",
+        "크기는 원화에서 잰 값 그대로이고, 길쭉했던 둘만 길이를 줄임: outboxer 21 → 19.5 cm, swarmer 20.5 → 19 cm. 색도 그대로.",
+        "글러브 공의 반지름이 9.6~12.0 → 8.7~11.5 cm로 작아져, 동작을 모두 다시 구움. 1-2-3의 과녁 거리 91.6~97.9 cm.",
+        "boss는 글러브 안쪽이 두꺼워져 눈이 가려져서 가드를 더 벌림(두 눈이 다 보임).",
+        "QC: 동작 40개 물리 규칙 통과, 살 기준선 통과(늘어남 · 눌림이 다섯 모두 더 줄어듦), 구멍 0.0020~0.0086 %(문턱 0.01 %; swarmer가 0.0050 → 0.0086 %로 늘었고 커프 테두리의 흩어진 픽셀)."
+      ]
+    },
+    {
+      "id": "jaw",
+      "title": "턱선 QC: 턱뼈와 귀까지 머리에",
+      "date": "2027-01-01",
+      "commit": "ab70d08",
+      "what": "메모 '턱선 QC.' 모든 프레임에서 턱선을 재고 넘으면 멈추는 검사(chin_qc.py)를 만듦. 바로 걸린 것: 턱 끝은 맞았지만, 턱 모서리와 귓불의 살이 목과 섞여 고개를 돌리면 윤곽이 13~19 mm 밀렸음(지난번에 평균만 보고드려 드러나지 않았음). 살이 섞이는 자리를 턱 아래 목으로 내려 윤곽 밀림이 0 mm가 됨.",
+      "look": "'확대' 시점(처음 보이는 화면), 프레임 60~103: 턱 모서리에서 귀밑까지의 선이 얼굴과 함께 도는지. swarmer와 infighter에서 차이가 가장 큼.",
+      "ask": "'고친 것'의 턱선이 괜찮은지 판정해 주세요.",
+      "focus": [60, 104],
+      "view": "close",
+      "com": false,
+      "aim": {"at": "head", "off": [0, -0.03, 0], "wide": 0.45, "yaw": -35, "pitch": -12},
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "was", "label": "전", "note": "턱 모서리가 목과 섞임", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/even/even_{f}.json", "splats": "git:3792a5a"},
+        {"id": "jaw", "label": "고친 것", "note": "턱 전체가 머리에", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08"}
+      ],
+      "notes": [
+        "새 검사가 모든 프레임에서 재는 것(넘으면 멈춤): 아래 얼굴이 머리에서 벗어난 거리, 앞 · 45° · 옆 다섯 방향에서 본 턱 윤곽의 밀림(4 mm까지), 제 어깨 · 팔 · 글러브에 파묻힌 깊이(5 mm까지), 늘어나거나 눌린 넓이(2 %까지).",
+        "윤곽의 밀림: swarmer 13.0 → 0 mm, infighter 19.3 → 0 mm. 늘어나거나 눌린 넓이: 25 % → 0 %.",
+        "지난 보고의 정정: 그때 평균 2.6~3.7 mm라고 말씀드린 것은 맞지만, 가장 나쁜 자리(15~22 mm)를 함께 말씀드리지 않았음.",
+        "하나 더 걸린 것: outboxer는 크로스에서 턱이 제 오른쪽 어깨에 14.8 mm 파묻혔음. 어깨를 덜 내밀고 턱을 더 당기게 해 문턱 안으로 옴."
+      ]
+    },
+    {
       "id": "gloves",
       "title": "복싱 글러브: 원화의 모양과 색",
       "date": "2026-12-31",
@@ -32,7 +129,7 @@
       "id": "looks",
       "title": "칠과 빛을 배포본에: 세 가지 모습 + 드리운 그림자",
       "date": "2026-12-31",
-      "commit": "3792a5a",
+      "commit": "ab70d08",
       "what": "채택하신 걷어낸 칠과 만화 그림자를 배포본에 넣음(새 모델의 splat에 맞춰 다시 만듦). '지금 칠'도 채택으로 바꾸셨으므로 지우지 않고, 한 파일 묶음에서 언제든 바꿔 켜는 모습으로 만듦: 칠 그대로 / 걷은 칠 + 만화 그림자 / 거기에 드리운 그림자. 드리운 그림자는 이번에 새로 만든 것: 팔이 가슴에, 턱이 목에, 몸이 바닥에 그림자를 떨어뜨림.",
       "look": "\"확대\" 시점, 훅 전후(프레임 72~95): 오른쪽은 팔 밑의 가슴 · 배와 턱 밑의 목에 팔 · 머리 모양의 그늘이 지고, 가운데는 그늘이 몸의 굽은 모양만 따라감. '옆' 시점에서는 바닥의 그림자. '회색'으로 바꾸면 그림자 모양만 보임.",
       "ask": "게임의 기본 모습으로 쓸 하나에 '채택'을 눌러 주세요(나머지도 켤 수 있게 남겨 둡니다).",
@@ -42,9 +139,9 @@
       "aim": {"at": "chest", "off": [0, -0.02, 0], "wide": 1.15, "yaw": 25, "pitch": 4},
       "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
       "variants": [
-        {"id": "painted", "label": "칠 그대로", "note": "화가의 그늘이 칠에 있음, 빛 없음", "clip": "git:3792a5a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3792a5a"},
-        {"id": "cel", "label": "만화 그림자", "note": "걷은 칠, 두 단계 그늘", "clip": "git:3792a5a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3792a5a", "light": {"from": "git:3792a5a:paqgs-boxer/public/light", "own": true, "shade": "cel"}},
-        {"id": "cast", "label": "+ 드리운 그림자", "note": "팔 · 턱 · 몸이 떨어뜨리는 그림자까지", "clip": "git:3792a5a:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:3792a5a", "light": {"from": "git:3792a5a:paqgs-boxer/public/light", "own": true, "shade": "cel", "cast": true}}
+        {"id": "painted", "label": "칠 그대로", "note": "화가의 그늘이 칠에 있음, 빛 없음", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08"},
+        {"id": "cel", "label": "만화 그림자", "note": "걷은 칠, 두 단계 그늘", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08", "light": {"from": "git:ab70d08:paqgs-boxer/public/light", "own": true, "shade": "cel"}},
+        {"id": "cast", "label": "+ 드리운 그림자", "note": "팔 · 턱 · 몸이 떨어뜨리는 그림자까지", "clip": "git:ab70d08:paqgs-boxer/public/clips/1-2-3_new_{f}.json", "splats": "git:ab70d08", "light": {"from": "git:ab70d08:paqgs-boxer/public/light", "own": true, "shade": "cel", "cast": true}}
       ],
       "notes": [
         "세 모습은 같은 splat에 칠 그림 하나와 작은 곁 파일(한 명에 1.2~1.5 MB)을 더한 것. 게임 안에서 언제든 바꿀 수 있음(setLook). 붓질 그림자도 남아 있음.",
@@ -122,7 +219,7 @@
       "id": "blocks",
       "title": "막기: 커버 · 블록 · 바디 블록 · 패리",
       "date": "2026-12-31",
-      "commit": "3792a5a",
+      "commit": "ab70d08",
       "what": "새 문법으로 쓴 첫 막기 네 가지. 모두 바운스 위에서 하고, 발이 막 닿아 두 발로 선 때에 막는 자세가 완성됨. 커버: 두 글러브로 얼굴을 가리고 한 발 물러남. 블록: 훅을 관자놀이에서 한 손으로(왼쪽, 오른쪽). 바디 블록: 몸을 옆으로 굽혀 팔꿈치를 골반까지 내림(왼쪽, 오른쪽). 패리: 곧은 주먹을 글러브로 쳐 냄(뒷손, 앞손). 맞는 충격은 상대가 생기는 5단계에서 넣음.",
       "look": "'앞' 시점: 막는 순간(눈금에 이름이 있음) 글러브와 팔꿈치가 어디를 가리는지. 속도 0.25에서 자세로 들어가고 나오는 모양.",
       "ask": "동작마다 채택 · 보류 · 다시를 눌러 주세요. 손의 높이나 벌림을 바꾸고 싶으시면 메모로 알려 주세요.",
@@ -130,10 +227,10 @@
       "view": "front",
       "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
       "variants": [
-        {"id": "cover", "label": "커버", "note": "두 글러브로 얼굴을 가림", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/footwork/cover_{f}.json", "splats": "git:3792a5a"},
-        {"id": "block", "label": "블록", "note": "한 손으로 훅을", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/footwork/block_{f}.json", "splats": "git:3792a5a"},
-        {"id": "body", "label": "바디 블록", "note": "팔꿈치를 골반까지", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/footwork/block-body_{f}.json", "splats": "git:3792a5a"},
-        {"id": "parry", "label": "패리", "note": "곧은 주먹을 쳐 냄", "clip": "git:3792a5a:paqgs-boxer/catalog/clips/footwork/parry_{f}.json", "splats": "git:3792a5a"}
+        {"id": "cover", "label": "커버", "note": "두 글러브로 얼굴을 가림", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/cover_{f}.json", "splats": "git:ab70d08"},
+        {"id": "block", "label": "블록", "note": "한 손으로 훅을", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/block_{f}.json", "splats": "git:ab70d08"},
+        {"id": "body", "label": "바디 블록", "note": "팔꿈치를 골반까지", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/block-body_{f}.json", "splats": "git:ab70d08"},
+        {"id": "parry", "label": "패리", "note": "곧은 주먹을 쳐 냄", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/parry_{f}.json", "splats": "git:ab70d08"}
       ],
       "notes": [
         "막는 자세는 13프레임에 완성되고 12프레임 머묾. 패리는 6프레임에 나가 2프레임 뒤 돌아옴.",
