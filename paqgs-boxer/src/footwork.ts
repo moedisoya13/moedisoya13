@@ -149,7 +149,7 @@ export const FOOTWORK = {
   'step-inout': (F: Fighter, o = {}) => onBeats(F, 'step-inout', [L, R, ...SWING, ...SWING, L, R], [], o),
   'step-side': (F: Fighter, o = {}) => onBeats(F, 'step-side', [L, R, ...LEFT, L, ...RIGHT, R, ...LEFT, L, ...RIGHT, R], [], o),
   'step-chain': (F: Fighter, o = {}) => onBeats(F, 'step-chain', [L, R, ...go('L', [0, 0.24]), ...go('L', [0, 0.24]), L, ...go('R', [0, -0.24]), ...go('R', [0, -0.24]), R, ...go('L', [0.22, 0]), ...go('L', [0.22, 0]), L, ...go('R', [-0.22, 0]), ...go('R', [-0.22, 0]), R], [], o),
-  cover: (F: Fighter, o = {}) => onBeats(F, 'cover', [L, R, L, ...go('R', [0, -0.08]), R, L, R], [{ name: '커버', from: down(1) - 12, up: down(1) - 1, till: down(5) + 4, down: down(5) + 18, hold: HOLDS.cover }], o),
+  cover: (F: Fighter, o = {}) => onBeats(F, 'cover', [L, R, L, ...go('R', [0, -0.08]), R, L, R], [{ name: '커버', from: down(1) - 12, up: down(1) - 1, till: down(5) + 2, down: down(5) + 26, hold: HOLDS.cover }], o),
   block: (F: Fighter, o = {}) => onBeats(F, 'block', [L, R, L, R, L, R, L], [block('왼쪽 블록', HOLDS.sideL, 1), block('오른쪽 블록', HOLDS.sideR, 4)], o),
   'block-body': (F: Fighter, o = {}) => onBeats(F, 'block-body', [L, R, L, R, L, R, L], [block('왼쪽 바디 블록', HOLDS.ribsL, 1), block('오른쪽 바디 블록', HOLDS.ribsR, 4)], o),
   parry: (F: Fighter, o = {}) => onBeats(F, 'parry', [L, R, L, R, L, R], [tap('뒷손 패리', HOLDS.parryR, 1), tap('앞손 패리', HOLDS.parryL, 4)], o),

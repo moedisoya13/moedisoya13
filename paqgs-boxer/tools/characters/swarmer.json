@@ -6,7 +6,7 @@
   "levels": {},
   "glove": {
     "from": -0.008,
-    "long": 0.205,
+    "long": 0.19,
     "wide": 0.165,
     "thick": 0.15,
     "tones": { "lit": "#594d4b", "shade": "#3f3533", "bolt": "#e56d29" }

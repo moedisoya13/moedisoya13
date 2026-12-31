@@ -390,6 +390,21 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
       { name: 'hook', hand: 'L', starts: H - 9, lands: H, to: e.round, step: 2 }] };
 }
 
+/** The hook's elbow against the shoulder and the wrist (m, over them at most, from 8 frames before it lands to 12 after): it is not
+ *  thrown up over either */
+export function elbowHeld(F: Fighter, W: Written) {
+  const wrong: string[] = []; let shoulder = -Infinity, wrist = -Infinity;
+  for (const b of W.blows.filter(b => b.name === 'hook')) for (let t = b.lands - 8; t <= b.lands + 12; t++) {
+    const P = solve(F, W.at(t)).P, e = P[('fore' + b.hand) as 'foreL'][1];
+    shoulder = Math.max(shoulder, e - P[('upper' + b.hand) as 'upperL'][1]); wrist = Math.max(wrist, e - P[('hand' + b.hand) as 'handL'][1]);
+  }
+  if (shoulder > 0.01) wrong.push(`the hook's elbow is ${(shoulder * 100).toFixed(1)} cm over the shoulder`);
+  if (wrist > 0) wrong.push(`the hook's elbow is ${(wrist * 100).toFixed(1)} cm over the wrist`);
+  return { wrong, shoulder, wrist };
+}
+/** how high the elbow is carried in the hook (its pole's height: 0 level with the line from the shoulder to the fist): a little
+ *  under that line, the forearm rising to the fist */
+const HOOK_ELBOW = -0.15;
 /** The one-two and the lead hook as pixel-boxer throws them (its 1-2-3, 60 frames a second), with this grammar's fists.
  *  Kept from pixel-boxer (his frame numbers; lengths times the fighter's scale):
  *    feet    the rhythm bounce he throws out of and comes back to (half beats, a foot off the floor at a time); the
@@ -423,12 +438,12 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
  *    - his hit-stop (the frames he stands frozen as a blow is blocked) is left out: the body goes on through them.
  *  He stands still at the first frame and the last (the pendulum's rule), so the clip begins 22 frames before his
  *  frame 0 and ends 10 after his last. */
-export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: number; jab?: number; elbow?: number; even?: boolean } = {}): Written {
+export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: number; jab?: number; elbow?: number; even?: boolean; lift?: number; clear?: number } = {}): Written {
   // (`even`: the hips' rise and fall made less, and sunk ahead of where the legs would not reach (as src/footwork.ts does),
   // until his weight falls no faster than a dropped stone: `amp` of pixel-boxer's rise, `sunk` lower frame by frame)
   let amp = 1, sunk: number[] = [];
   // (`o`: his frame 0 is this clip's frame 22, for the stand and the bounce's first half beat before it)
-  const o = 22, J = o + 44, X = o + 55, H = o + 69, N = o + 166, fps = 60, k = F.k, waist = opts.waist ?? RANGE.waist;
+  const o = 22, J = o + 44, X = o + 55, H = o + 69, N = o + 166, fps = 60, k = F.k, waist = opts.waist ?? RANGE.waist, lift = opts.lift ?? HOOK_ELBOW, clear = 1 - (opts.clear ?? 0);
   const guard = { pelvis: -28, chest: -36, lean: 6, h: 0.9 };
   type Fit = { D: number; y: number; height: number; turn: number; ride: V3 | null; stood: [number, number]; long: number };
   // the feet (see above): two half beats of the bounce, the jab's short step, the front foot out to the left as the
@@ -457,8 +472,8 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     [93, 0.839], [99, 0.879], [106, 0.855], [116, 0.9], [127, 0.86], [139, 0.89], [149, 0.855], [158, 0.875], [165, 0.875]] as Key[]).map(([t, y]) => [o + t, guard.h + (y - 0.875) / SOURCE.leg] as Key));
   // the shoulder line: the punching shoulder up with a blow at the head
   const tilt = track([[J - 5, 0], [J, 5], [J + 4, 5], [X - 4, 0], [X, -7], [X + 3, -7], [H - 6, 0], [H, 4], [H + 6, 4], [H + 20, 0]]);
-  const shrugL = track([[J - 5, 0], [J, 8], [J + 3, 8], [J + 9, 0], [H - 6, 0], [H, 6], [H + 8, 6], [H + 20, 0]]), shrugR = track([[X - 5, 0], [X, 10], [X + 4, 10], [X + 12, 0]]);
-  const clavL = track([[J - 4, 0], [J, 12], [J + 3, 12], [J + 9, 0]]), clavR = track([[X - 5, 0], [X, 14], [X + 4, 14], [X + 12, 0]]);
+  const shrugL = track([[J - 5, 0], [J, 8], [J + 3, 8], [J + 9, 0], [H - 6, 0], [H, 6], [H + 8, 6], [H + 20, 0]]), shrugR = track([[X - 5, 0], [X, 10 * clear], [X + 4, 10 * clear], [X + 12, 0]]);
+  const clavL = track([[J - 4, 0], [J, 12], [J + 3, 12], [J + 9, 0]]), clavR = track([[X - 5, 0], [X, 14 * clear], [X + 4, 14 * clear], [X + 12, 0]]);
   // the fists: out fastest as they land, a little through, and back to the guard (the jab's hand is back at its guard as the
   // cross's leaves: later they meet, both crossing in front of his face; the cross's comes back under the hook); the hook's arm opens to its frame, is there three frames before it lands and stays in it until the chest has turned
   // through (it comes back to the guard as the chest comes back: before, the elbow is left behind the shoulder)
@@ -467,6 +482,9 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
   // (the guard opens as the jab's hand comes back and the cross's leaves: the lead glove's guard is carried across
   // his face by the chest's turn, into the cross's way, and comes back wide of it)
   const wide = track([[J + 3, 0], [J + 7, 0.45], [X - 1, 0.45], [X + 4, 0]]);
+  // (`clear`, 0 to 1: for a man whose shoulder comes up into his chin behind the cross (tools/mesh/chin_qc.py): so much less of the
+  // shoulder's own lift and push there, and the chin tucked up to 10 degrees more: it is the corner of the jaw that meets it)
+  const tuck = track([[X - 7, 0], [X - 1, 10 * (1 - clear)], [X + 9, 10 * (1 - clear)], [X + 18, 0]]);
   const outL = track([[J - 5, 0], [J, 0.75], [J + 9, 0], [H - 8, 0], [H - 4, 1.6], [H + 3, 1.6], [H + 20, 0]]), outR = track([[X - 5, 0], [X, 0.75], [X + 12, 0]]);
   // the feet turning on their balls: the rear one behind the cross, the front one under the hook and on through it
   const rearYaw = track([[X - 5, -48], [X, -12], [X + 3, -12], [H - 2, -48]]), rearHeel = track([[X - 5, 10], [X, 32], [X + 3, 32], [H - 2, 16], [H + 8, 22], [H + 24, 10]]);
@@ -509,9 +527,9 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
       const hooking = t > H - 8.5, oL = outL(t), oR = outR(t), i = Math.max(0, Math.min(N - 1, Math.round(t)));
       return {
         pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: guard.h + (rise(t) - guard.h) * amp - (sunk[i] ?? 0), over: C.com[i], press: C.press[i], foot: feet(t),
-        clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, spread: (opts.spread ?? 0) + wide(t),
+        clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, nod: tuck(t) * DEG, spread: (opts.spread ?? 0) + wide(t),
         glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: straight } },
-        pole: { L: oL > 1 ? [1.3, -1 + 2.4 * (oL - 1), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
+        pole: { L: oL > 1 ? [1.3, -1 + (1 + lift) * ((oL - 1) / 0.6), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
       };
     };
   };

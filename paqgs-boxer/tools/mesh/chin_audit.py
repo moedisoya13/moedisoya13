@@ -33,7 +33,7 @@ if __name__ == '__main__':
     zs = np.arange(tip - 0.06 * k, tip - 0.025 * k, 0.0025); front = float(np.median([V[(np.abs(V[:, 2] - z) < 0.003) & (np.abs(V[:, 0] - J['head'][0]) < 0.03 * k), 1].min() for z in zs]))   # (the neck's front)
     T = V[F]; fa = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; area = np.zeros(len(V)); np.add.at(area, F.ravel(), np.repeat(fa / 3, 3))
     face = (V[:, 1] < front - 0.01) & (np.abs(V[:, 0] - J['head'][0]) < 0.10 * k) & (V[:, 2] >= tip - 0.005) & (V[:, 2] < L['head'] + 0.03 * k)
-    low = face & (V[:, 2] < model.jawline(V, old) + 0.01)               # (the part of the face the old edge gave the neck)
+    low = face & (V[:, 2] < model.jawline(V, old, 0) + 0.01)               # (the part of the face the old edge gave the neck)
     dom = np.array(model.ALL)[idx[np.arange(len(V)), np.argmax(w, 1)]]; kf = np.isin(dom, ['head', 'neck', 'chest', 'spine2', 'abd', 'hips', 'clavL', 'clavR'])[F].all(1)
     nk = kf & (T[:, :, 2].min(1) > L['neck'] - 0.03) & (T[:, :, 2].max(1) < L['head'] + 0.10 * k)
     sets = {'shipped': (idx, w)}

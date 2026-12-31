@@ -271,9 +271,15 @@ def segments(J):
 
 ENDS = ('head', 'thumbL', 'thumbR', 'toeL', 'toeR') + tuple(FINGER(i, sd, 2) for sd in 'LR' for i in range(1, FINGERS + 1))
 
-def jawline(X, J):
-    """Height of the head's lower edge over each point: from the chin rising to 1 cm under the head's joint behind it."""
-    c = J['chin']; h = J['head']; t = np.clip((X[:, 1] - c[1]) / max(h[1] - c[1], 1e-3), 0, 1); return c[2] - 0.005 + t * (h[2] - 0.01 - c[2] + 0.005)
+JAW = dict(ear=0.034, nape=0.016)            # how far under that line the head's skin reaches, at the ear and at the nape (m at 1.8 m)
+def jawline(X, J, k):
+    """Height of the head's lower edge over each point: from the chin rising to 1 cm under the head's joint behind it, and lower
+    than that line from behind the chin on (`JAW`): under the jaw's corners and the ears' lobes. All of the jaw is the head's; where
+    the head's turn melts into the neck's is on the neck, under it. (On the line itself, until 2027-01-01, the melt ran along the
+    jaw's edge: up to 2 cm of it stayed behind with the neck.) k 0: the line itself."""
+    c = J['chin']; h = J['head']; t = np.clip((X[:, 1] - c[1]) / max(h[1] - c[1], 1e-3), 0, 1)
+    low = JAW['ear'] * sstep(-0.05, 0.35, t) + (JAW['nape'] - JAW['ear']) * sstep(0.02, 0.07, (X[:, 1] - h[1]) / max(k, 1e-9))
+    return c[2] - 0.005 + t * (h[2] - 0.01 - c[2] + 0.005) - k * low
 
 def labels(V, F, J):
     """Each vertex the bone nearest along the surface from where that bone's own
@@ -302,13 +308,13 @@ def labels(V, F, J):
         g = sp.coo_matrix((np.concatenate([ew, ew, Dall[sv, bi] + 1e-6]), (rows, cols)), (n + 1, n + 1)).tocsr()
         G[:, bi] = dijkstra(g, indices=src)[:n]
     lab = np.argmin(G, 1); lost = ~np.isfinite(G.min(1)); lab[lost] = np.argmin(Dall[lost], 1)
-    lab[V[:, 2] > jawline(V, J)] = bones.index('head')
+    lab[V[:, 2] > jawline(V, J, V[:, 2].max() / 1.8)] = bones.index('head')
     return lab, Dall
 
 def weights(V, F, J, keep=4, heat=rig.HEAT):
     """The skin weights: heat diffusion over the surface from each vertex's own bone, over every deform bone."""
     bones = ALL[1:]; n = len(V); lab, Dall = labels(V, F, J); d = Dall[np.arange(n), lab]; L, Mv = rig.cotan(V, F); Hh = heat / np.maximum(d, 0.01) ** 2
-    held = V[:, 2] > jawline(V, J) + 0.01; Hh[held] = 1e9 / np.maximum(Mv[held], 1e-12)
+    held = V[:, 2] > jawline(V, J, V[:, 2].max() / 1.8) + 0.01; Hh[held] = 1e9 / np.maximum(Mv[held], 1e-12)
     A = splu((L + sp.diags(Mv * Hh)).tocsc()); Wt = np.zeros((n, len(bones)))
     for bi in range(len(bones)):
         rhs = Mv * Hh * (lab == bi)
