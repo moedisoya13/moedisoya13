@@ -19,7 +19,7 @@
 | 개발을 멈춘 커밋 | `168d0b8`(12-19의 인물 · 클립은 `c142092`). 그 뒤: 점검에서 나온 QC · 도구 고침(`8c4b358`), 뼈 8개 형식(`a2440fe`), 원판 크기와 빈틈 채우기(`87fd28a`). **지금 배포본의 splat · 클립 · 빛은 `ab70d08`**(2027-01-01: 주먹 글러브, 턱선, 고른 1-2-3) |
 | HEAD | `git log -1`이 이 문서를 마지막으로 고친 커밋이거나 그 뒤 |
 | 미결 카탈로그 | **2026-12-31에 지워짐**(slug `28d48577-…`, 조회하면 없음). 답 30 / 30(제출 `s1798494420137`)은 `pixel-boxer/docs/pending.md`에 메모까지 있음. 질문의 원본은 `paqgs-boxer/catalog/open/open.json` |
-| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798765453-39f9`(2027-01-01 갱신), 항목 21개(맨 위부터 `upper` 발놀림의 상체 · `upper-side` 옆과 이어 밟기 · `steps` 발놀림 다시 · `elbow` 훅 팔꿈치 · `fist` 주먹 글러브 · `jaw` 턱선; `looks` 칠과 빛 · `blocks` 막기까지 **판정 대기**. `steps`는 대화로 상체 지적을 받아 `upper`로 이어짐; `gloves` · `rebuild` · `even`은 채택, `footwork`는 셋 '다시'); 그다음 `redo`, `light` …). 받은 판정 12개는 `pending.md`에(마지막: 12-31 00:10 `redo` 채택, `light`의 '지금 칠' 보류 → 채택). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
+| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798783985-b356`(2027-01-01 갱신), 항목 23개(맨 위부터 `sway` 더 흔들며 인 · 아웃 · `bounce` 탄력과 리듬: **판정 대기**; `elbow`의 '고친 것' · `looks` · `blocks`도 판정 대기이며 지금 모습을 가리킴. 채택: `upper-side`의 이어 밟기 + 슬립, `fist`, `jaw`, `gloves`, `rebuild`, `even`. '다시': `upper`, `steps`, `footwork`. 보류: `fist`의 그림자 판); 그다음 `redo`, `light` …). 받은 판정 12개는 `pending.md`에(마지막: 12-31 00:10 `redo` 채택, `light`의 '지금 칠' 보류 → 채택). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
 | `npm run typecheck` | 통과 |
 
 사용자의 다른 "미결 카탈로그 …" 아티팩트는 다른 프로젝트의 것이다. 건드리지 않는다.
@@ -58,7 +58,7 @@
 | 1 | 공용 리그, 리깅된 FBX 읽기 | 공용 리그(조종 22관절 + root, 변형 뼈 40)는 다섯 인물에서 동작. 리깅된 FBX는 아직 못 받음 |
 | 2 | 깨지지 않는 살 | twist · 손가락 · 견갑 뼈, 늘어나는 splat(형식 3, 뼈 여덟: 찢어짐이 다섯 모두 문턱 안), 어깨 리듬, 훅 길, 허리 장전까지 됨. 남은 것은 살의 늘어남 · 눌림(§5 `skin-next`) |
 | 3 | 칠 평탄화, 빛 | **배포본에 넣음(12-31)**: `public/light/`, 모습 넷(`LOOKS`: 칠 그대로 · 걷은 칠 · 만화 · 붓질)을 언제든 바꿔 켬, 드리운 그림자(`keyLight`). 기본 모습은 판정 대기(카탈로그 `looks`) |
-| 4 | 액션 문법, 새 동작 | 발놀림 셋을 원본의 박자로 다시 씀(2027-01-01, 판정 '다시' 뒤; 카탈로그 `steps` 판정 대기), 막기 넷은 그 박자 위에 다시 구움(`blocks` 판정 대기). `src/footwork.ts`, `catalog/clips/footwork/`, 다섯 명. Kinect식 관절 입력은 시작 전 |
+| 4 | 액션 문법, 새 동작 | 발놀림: 이어 밟기 + 슬립 채택(배포), 탄력 · 리듬 · 좌우 흔들림을 더한 엔진은 판정 대기(`bounce` · `sway`). 막기 넷은 그 엔진으로 다시 구움(`blocks` 판정 대기). `src/footwork.ts`, `catalog/clips/footwork/`, 다섯 명. Kinect식 관절 입력은 시작 전 |
 | 5 | 전신 동역학, 타격 카드, 반복 QC 한 줄 | 시작 전 |
 | 6 | 새 기반에서 다시 굽고 보고 | 시작 전 |
 
@@ -88,7 +88,7 @@
 1. 칠과 빛: **배포본에 넣음.** 남은 것은 기본 모습의 판정(`looks`). splat을 다시 구우면 `light.py <이름> public/light`를 꼭 다시(바이트가 다르면 스스로 멈춤).
 2. 모델: `rebuild` · `gloves` · `fist` · `jaw` **모두 채택**(주먹 글러브 `glove.py` `fist`, 턱선 `model.py` `JAW`, 검사 `chin_qc.py`). 그림자를 켠 주먹은 보류. 글러브나 가중치를 바꾸면 순서대로: `splats.py` → `public/splats` → 클립 모두 다시 굽기 → `light.py` → QC.
 3. 살 기준선: `even` 채택에 따라 배포본의 수치로 **다시 저장함(12-31 승인)**. 그 밖의 재저장은 다시 여쭐 것.
-4. 1-2-3: `even` 채택, 팔꿈치를 낮춤. `elbow`의 '전'에 '다시'와 새 상시 규칙("팔꿈치가 스윙 방향과 수평 이상의 각도로 들리지 않습니다."): `elbowHeld`가 모든 주먹을 봄. 걸린 것은 outboxer의 크로스(위팔 +2.1°)뿐이라 조준을 턱으로 내려 −3.0°.
+4. 1-2-3: `even` 채택, 팔꿈치를 낮춤. `elbow`의 '전'에 '다시'와 새 상시 규칙("팔꿈치가 스윙 방향과 수평 이상의 각도로 들리지 않습니다."): `elbowHeld`가 모든 주먹을 봄. 걸린 것은 outboxer의 크로스(위팔 +2.1°)뿐이라 그 크로스의 조준만 1.7 cm 내려 −1.7°(살 기준선을 지키려고 훅의 팔꿈치 각을 110 → 109.8°로).
 5. 발놀림: 이어 밟기 + 슬립 **채택**(배포 `public/clips/step-chain_new_*`). 메모 "탄력 & 리듬 강화." · "더 좌우로 흔들며 인, 아웃."에 따라 엔진을 다시 씀(판정 대기 `bounce` · `sway`), 막기도 그 위에 다시 구움(판정 대기 `blocks`). 그다음은 상대와 타격(5단계).
 8. 참고 저장소(사용자가 알려 줌): `marcohildebrandmh-ops/booca-all-sports`(공개; 코드 Apache 2.0, 데이터 CC BY 4.0). 복싱 동작 13개는 모두 글을 보고 손으로 만든 것("nachgebaut"), 기록(CMU 모션 캡처)은 축구 · 농구 · 가라테 등 185개에만 쓰임. 슬립 · 위빙(`bx_konter` · `pendeln`)과 기록된 옆걸음(`tw_seitschritt`, CMU 78_29)의 상체 크기와 순서만 쟀고 데이터나 코드는 가져오지 않음. 가져온다면 출처 표시가 필요함. 실제 복서의 기록은 CMU 보관소에 따로 있으나 이 환경에서는 접속되지 않음(이름을 찾지 못함): 쓰려면 사용자에게 파일을 요청.
 7. 알아 둘 것: outboxer의 묶은 머리 아래쪽은 메시가 등과 붙어 있어 살이 몸통에 붙음(고개를 돌리면 머리 뿌리와 끝이 따로 감). 고치려면 머리칼을 색으로 가려 머리뼈에 붙여야 함: 아직 안 함.
@@ -117,7 +117,7 @@ npm run typecheck
 python3 -I tools/mesh/model.py <이름> <out>                # GLB → 뼈대 · 가중치 · 무게 (카드: tools/characters/<이름>.json)
 python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 대조 QC
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
-node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 55 bounce-even 100 0 1 0   # 배포본 1-2-3(허리, 훅 팔꿈치 각, 가드 벌림, 걸음, 어깨 비키기; swarmer 허리 45 · outboxer 각 110, 비키기 0.8 · boss 벌림 0.45)
+node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 55 bounce-even 100 0 1 0   # 배포본 1-2-3(허리, 훅 팔꿈치 각, 가드 벌림, 걸음, 어깨 비키기; swarmer 허리 45 · outboxer 각 109.8, 비키기 0.8 · boss 벌림 0.45)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45 <동작> 100 0 1   # 발놀림 · 막기(src/footwork.ts FOOTWORK: step-inout step-side step-chain cover block block-body parry; boss 벌림 0.45, swarmer 걸음 0.8)
 python3 -I tools/mesh/chin_qc.py <이름> <clip.json> <out> [tag]   # 턱선 검사: 머리에서 벗어남 · 윤곽 밀림 · 제 어깨에 파묻힘 (넘으면 종료 코드 1)
