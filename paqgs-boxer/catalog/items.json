@@ -2,6 +2,53 @@
   "about": "변형 비교 카탈로그의 항목들 (tools/catalog/build.mjs가 읽음). 최신이 위. 변형의 clip · splats 출처: 'git:<커밋>:<경로>'(저장소 기록에서 꺼냄) 또는 paqgs-boxer 안의 경로; {f}는 인물 이름. splats 'git:<커밋>'은 그 커밋의 public/splats/splats_{f}.*. made: git 기록에 없는 클립을 만든 명령. light: 빛 시제품 파일({ from: 폴더 또는 'git:<커밋>:<폴더>', own: 걷어낸 칠, shade: 'cel' | 'brush' }). com: false면 무게 중심 표시를 끔. cut: [a, b]면 그 클립의 프레임 a~b만 0부터 다시 세어 보임(옆 변형과 프레임을 맞출 때).",
   "items": [
     {
+      "id": "upper",
+      "title": "발놀림의 상체: 앞뒤 스텝",
+      "date": "2027-01-01",
+      "commit": "10bb859",
+      "what": "'상체 협응과 움직임이 적어 어색합니다.'를 숫자로 재니 그대로였음: 앞뒤 스텝 내내 가슴은 6°, 어깨선은 3~4°, 머리는 옆으로 3 cm만 움직였음. 이제 한 발 디딜 때마다 아래에서 위로 이어짐: 골반이 디딘 발 쪽으로 돌고, 3프레임 뒤 가슴이 더 크게 돌고, 그쪽 어깨가 내려가며 반대 어깨가 앞으로 나오고, 머리가 그 발 위로 빠지고, 글러브가 얼굴을 따라 가장 늦게 옴. 들어갈 때는 앞손이 먼저 나감. 박자마다 크기가 조금씩 다름. 발은 바꾸지 않았음.",
+      "look": "'앞' 시점, 속도 0.5: 어깨선의 기울기와 머리가 좌우로 빠지는 것. 세 번째 창은 프레임 88~102(슬립), 190~222(위빙: 오른쪽으로 빠졌다가 숙여서 왼쪽으로 나옴).",
+      "ask": "'협응'과 '협응 + 슬립' 가운데 기본으로 쓸 것에 채택을 눌러 주세요(둘 다 채택하시면 평소에는 협응, 위협이 있을 때 슬립으로 씁니다). 더 크게 / 작게는 메모로.",
+      "focus": null,
+      "view": "front",
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "was", "label": "전", "note": "발만 움직이고 상체는 고정", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/step-inout_{f}.json", "splats": "git:ab70d08"},
+        {"id": "load", "label": "협응", "note": "박자마다 골반 → 가슴 → 어깨 → 머리 → 글러브", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/step-inout_{f}.json", "splats": "git:ab70d08", "made": "node tools/motion/author.mjs public/splats/splats_{f}.json <out> 34 18,24 on 45 step-inout 100 0 1 (boss: spread 0.45; swarmer: stride 0.85)"},
+        {"id": "slip", "label": "협응 + 슬립", "note": "가까이 들어간 때 슬립, 나올 때 위빙", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/slip-inout_{f}.json", "splats": "git:ab70d08", "made": "node tools/motion/author.mjs public/splats/splats_{f}.json <out> 34 18,24 on 45 slip-inout 100 0 1 (boss: spread 0.45; swarmer: stride 0.85)"}
+      ],
+      "notes": [
+        "상체가 움직이는 폭(다섯 명, 전 → 협응 → 협응 + 슬립): 가슴 회전 6° → 17~18° → 33°, 어깨선 기울기 3~4° → 14~18° → 27~33°, 머리의 좌우 3 → 9~12 → 19~25 cm, 앞 글러브의 위아래 2~3 → 5~8 → 7~8 cm.",
+        "기준이 된 값: 실제 사람의 옆걸음 기록은 가슴 18°, 골반 16°, 어깨선 12°, 머리 18 cm. 슬립 · 위빙은 가슴 24~26°, 어깨선 18~36°, 머리 18~26 cm.",
+        "참고한 자료: booca-all-sports(공개 저장소, 데이터 CC BY 4.0). 복싱 동작 13개는 모두 글을 보고 손으로 만든 것이라 기록으로 쓰지 않았고, 슬립 · 위빙 둘과 실제 사람을 기록한 옆걸음 하나에서 상체가 움직이는 순서와 크기만 쟀음. 동작 데이터나 코드는 가져오지 않음. 그쪽의 '알리 셔플'은 상체가 거의 움직이지 않아 참고하지 않음.",
+        "무게 중심의 길은 그대로 진자 법칙을 따름: 머리가 한쪽으로 빠지면 골반이 그 밑에서 반대로 들어와 균형을 맞춤.",
+        "QC: 동작 50개(발놀림 30, 막기 20) 모두 물리 규칙 통과, 턱선 검사(슬립 셋 · 이어 밟기 · 커버, 다섯 명) 통과. 몸을 낮추는 슬립에서는 골반과 허벅지의 살이 1-2-3보다 조금 더 눌림(가장 나쁜 프레임 2.8~4.1 %, 1-2-3은 2.5~3.3 %; 기준선은 1-2-3의 것이라 합격 기준은 아님)."
+      ]
+    },
+    {
+      "id": "upper-side",
+      "title": "발놀림의 상체: 옆 스텝과 이어 밟기",
+      "date": "2027-01-01",
+      "commit": "10bb859",
+      "what": "같은 협응을 옆 스텝과 이어 밟기에도 넣음. 옆으로 갈 때는 몸통이 가는 쪽으로 속도만큼 기울고, 멈춰 서는 발 위로 어깨가 내려앉음. '슬립' 판은 방향을 바꾸는 박자마다 머리를 디딘 발 위로 빼고, 마지막에는 위빙으로 나감.",
+      "look": "'앞' 시점, 속도 0.5. 옆 스텝은 프레임 88~160, 이어 밟기는 방향을 바꾸는 자리(눈금에 이름이 있음).",
+      "ask": "동작마다 채택 · 보류 · 다시를 눌러 주세요.",
+      "focus": null,
+      "view": "front",
+      "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
+      "variants": [
+        {"id": "side", "label": "옆", "note": "협응", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/step-side_{f}.json", "splats": "git:ab70d08"},
+        {"id": "side-slip", "label": "옆 + 슬립", "note": "멈추는 박자에 슬립, 끝에 위빙", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/slip-side_{f}.json", "splats": "git:ab70d08"},
+        {"id": "chain", "label": "이어 밟기", "note": "협응", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/step-chain_{f}.json", "splats": "git:ab70d08"},
+        {"id": "chain-slip", "label": "이어 밟기 + 슬립", "note": "방향을 바꿀 때 슬립", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/slip-chain_{f}.json", "splats": "git:ab70d08"}
+      ],
+      "notes": [
+        "상체가 움직이는 폭(다섯 명): 협응은 가슴 18~19°, 어깨선 17~25°, 머리 좌우 8~12 cm. 슬립 판은 가슴 33~34°, 어깨선 27~34°, 머리 19~26 cm.",
+        "막기 네 동작(항목 '막기')의 바운스에도 같은 협응을 넣음. 막는 순간에는 30 %로 줄여 자세가 흔들리지 않게 함.",
+        "QC: 동작 50개(발놀림 30, 막기 20) 모두 물리 규칙 통과, 턱선 검사(슬립 셋 · 이어 밟기 · 커버, 다섯 명) 통과. 몸을 낮추는 슬립에서는 골반과 허벅지의 살이 1-2-3보다 조금 더 눌림(가장 나쁜 프레임 2.8~4.1 %, 1-2-3은 2.5~3.3 %; 기준선은 1-2-3의 것이라 합격 기준은 아님)."
+      ]
+    },
+    {
       "id": "steps",
       "title": "발놀림 다시: 원본의 박자와 튕김",
       "date": "2027-01-01",
@@ -219,7 +266,7 @@
       "id": "blocks",
       "title": "막기: 커버 · 블록 · 바디 블록 · 패리",
       "date": "2026-12-31",
-      "commit": "ab70d08",
+      "commit": "10bb859",
       "what": "새 문법으로 쓴 첫 막기 네 가지. 모두 바운스 위에서 하고, 발이 막 닿아 두 발로 선 때에 막는 자세가 완성됨. 커버: 두 글러브로 얼굴을 가리고 한 발 물러남. 블록: 훅을 관자놀이에서 한 손으로(왼쪽, 오른쪽). 바디 블록: 몸을 옆으로 굽혀 팔꿈치를 골반까지 내림(왼쪽, 오른쪽). 패리: 곧은 주먹을 글러브로 쳐 냄(뒷손, 앞손). 맞는 충격은 상대가 생기는 5단계에서 넣음.",
       "look": "'앞' 시점: 막는 순간(눈금에 이름이 있음) 글러브와 팔꿈치가 어디를 가리는지. 속도 0.25에서 자세로 들어가고 나오는 모양.",
       "ask": "동작마다 채택 · 보류 · 다시를 눌러 주세요. 손의 높이나 벌림을 바꾸고 싶으시면 메모로 알려 주세요.",
@@ -227,10 +274,10 @@
       "view": "front",
       "fighters": ["boss", "slugger", "swarmer", "infighter", "outboxer"],
       "variants": [
-        {"id": "cover", "label": "커버", "note": "두 글러브로 얼굴을 가림", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/cover_{f}.json", "splats": "git:ab70d08"},
-        {"id": "block", "label": "블록", "note": "한 손으로 훅을", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/block_{f}.json", "splats": "git:ab70d08"},
-        {"id": "body", "label": "바디 블록", "note": "팔꿈치를 골반까지", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/block-body_{f}.json", "splats": "git:ab70d08"},
-        {"id": "parry", "label": "패리", "note": "곧은 주먹을 쳐 냄", "clip": "git:ab70d08:paqgs-boxer/catalog/clips/footwork/parry_{f}.json", "splats": "git:ab70d08"}
+        {"id": "cover", "label": "커버", "note": "두 글러브로 얼굴을 가림", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/cover_{f}.json", "splats": "git:ab70d08"},
+        {"id": "block", "label": "블록", "note": "한 손으로 훅을", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/block_{f}.json", "splats": "git:ab70d08"},
+        {"id": "body", "label": "바디 블록", "note": "팔꿈치를 골반까지", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/block-body_{f}.json", "splats": "git:ab70d08"},
+        {"id": "parry", "label": "패리", "note": "곧은 주먹을 쳐 냄", "clip": "git:10bb859:paqgs-boxer/catalog/clips/footwork/parry_{f}.json", "splats": "git:ab70d08"}
       ],
       "notes": [
         "막는 자세는 13프레임에 완성되고 12프레임 머묾. 패리는 6프레임에 나가 2프레임 뒤 돌아옴.",

@@ -19,7 +19,7 @@
 | 개발을 멈춘 커밋 | `168d0b8`(12-19의 인물 · 클립은 `c142092`). 그 뒤: 점검에서 나온 QC · 도구 고침(`8c4b358`), 뼈 8개 형식(`a2440fe`), 원판 크기와 빈틈 채우기(`87fd28a`). **지금 배포본의 splat · 클립 · 빛은 `ab70d08`**(2027-01-01: 주먹 글러브, 턱선, 고른 1-2-3) |
 | HEAD | `git log -1`이 이 문서를 마지막으로 고친 커밋이거나 그 뒤 |
 | 미결 카탈로그 | **2026-12-31에 지워짐**(slug `28d48577-…`, 조회하면 없음). 답 30 / 30(제출 `s1798494420137`)은 `pixel-boxer/docs/pending.md`에 메모까지 있음. 질문의 원본은 `paqgs-boxer/catalog/open/open.json` |
-| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798741842-da66`(2027-01-01 갱신), 항목 19개(맨 위부터 `steps` 발놀림 다시 · `elbow` 훅 팔꿈치 · `fist` 주먹 글러브 · `jaw` 턱선: **넷 모두 판정 대기**; `looks` 칠과 빛 · `blocks` 막기도 판정 대기이며 지금 모습(`ab70d08`)을 가리킴; `gloves` · `rebuild` · `even`은 채택, `footwork`는 셋 '다시'); 그다음 `redo`, `light` …). 받은 판정 12개는 `pending.md`에(마지막: 12-31 00:10 `redo` 채택, `light`의 '지금 칠' 보류 → 채택). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
+| 변형 비교 카탈로그 (이전) | "변형 비교 카탈로그", slug `c7c752d1-d898-4318-aa1a-a6da23112abc`, https://claude.ai/artifact/RfqFFEqQ4DrJzJJA91gejm , 판 `1798765453-39f9`(2027-01-01 갱신), 항목 21개(맨 위부터 `upper` 발놀림의 상체 · `upper-side` 옆과 이어 밟기 · `steps` 발놀림 다시 · `elbow` 훅 팔꿈치 · `fist` 주먹 글러브 · `jaw` 턱선; `looks` 칠과 빛 · `blocks` 막기까지 **판정 대기**. `steps`는 대화로 상체 지적을 받아 `upper`로 이어짐; `gloves` · `rebuild` · `even`은 채택, `footwork`는 셋 '다시'); 그다음 `redo`, `light` …). 받은 판정 12개는 `pending.md`에(마지막: 12-31 00:10 `redo` 채택, `light`의 '지금 칠' 보류 → 채택). 저장소 `db`의 `verdicts`. 12-28 갱신 직전까지 판정 0, 댓글 0 |
 | `npm run typecheck` | 통과 |
 
 사용자의 다른 "미결 카탈로그 …" 아티팩트는 다른 프로젝트의 것이다. 건드리지 않는다.
