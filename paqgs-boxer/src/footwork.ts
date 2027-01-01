@@ -31,6 +31,7 @@ const BOB = 0.04, BENT = 8;
 const TIP = { ahead: 11, aside: 12 };
 /** the trunk over the foot he stands on: degrees to either side, and how many frames after the feet */
 const LOAD = { pelvis: [6, 0], chest: [10, 3], tilt: [7, 4], shrug: [3.5, 5], clav: [5, 5], glove: [0.11, 6] } as const;
+const MOST = 20;
 const UNEVEN = [1, 0.86, 1.1, 0.93, 1.06, 0.84, 1.04];
 
 /** one foot off the floor and down again, `d` (x, z; pixel-boxer's size, metres) from where it was */
@@ -135,14 +136,16 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], held: Held[] = 
     return (t: number): Controls => {
       const i = Math.max(0, Math.min(N - 1, Math.round(t))), pole: V3 = [0.3, -1, -0.25], free = 1 - 0.7 * Math.min(1, W.reduce((a, q) => a + (q.hold.L || q.hold.R ? q.w(t) : 0), 0));
       const by = (q: keyof typeof LOAD, more = 0) => free * LOAD[q][0] * loaded(t, LOAD[q][1] + more);
-      const tipped = (t: number) => -TIP.aside * v(t - 2, 0) + free * LOAD.tilt[0] * loaded(t, LOAD.tilt[1]) + sum(t, h => h.tilt);
+      // (the three that tip him, his way, the beat and a slip, together no further than `MOST`, evenly; a block's own bend on top)
+      const slips = (t: number) => W.reduce((a, q) => a + (q.hold.L || q.hold.R ? 0 : q.w(t) * (q.hold.tilt ?? 0)), 0), bent = (t: number) => sum(t, h => h.tilt) - slips(t);
+      const tipped = (t: number) => bent(t) + MOST * Math.tanh((-TIP.aside * v(t - 2, 0) + free * LOAD.tilt[0] * loaded(t, LOAD.tilt[1]) + slips(t)) / MOST), eased = 1 - 0.75 * Math.min(1, Math.abs(slips(t)) / 15);
       // (the gloves a little late behind the head as it goes up and down and from side to side: half of where it was 3 frames before)
       const late = ((rise(t - 4) - rise(t)) * legs) / far, side = (0.5 * 0.45 * k * Math.sin((tipped(t) - tipped(t - 3)) * DEG)) / far, g = by('glove');
       const hold = (s: Side): V3 => { const h = mixed(t, GUARD[s], q => q[s]), a = s === 'L' ? 1 : -1; return [h[0] + side, h[1] + late * 0.9 + a * g, h[2] + a * g * 1.2 + (s === 'L' ? 0.28 * upper * free * reach(t) : 0)]; };
       return {
         pelvis: (guard.pelvis - by('pelvis') + 0.35 * sum(t, h => (h.L || h.R ? 0 : h.turn))) * DEG, chest: (guard.chest - by('chest') + sum(t, h => h.turn)) * DEG, h: rise(t) - sum(t, h => h.crouch) - (sunk[i] ?? 0),
         lean: (guard.lean + BENT * on_(t) + TIP.ahead * v(t - 2, 1) + sum(t, h => h.lean)) * DEG, tilt: tipped(t) * DEG, roll: (0.3 * (tipped(t) - sum(t, h => h.tilt)) + sum(t, h => h.roll)) * DEG, nod: sum(t, h => h.nod) * DEG,
-        over: C.com[i], press: C.press[i], foot: feet(t), clav: { L: by('clav') * DEG, R: -by('clav') * DEG }, shrug: { L: by('shrug') * DEG, R: -by('shrug') * DEG }, spread: (opts.spread ?? 0) * (1 - Math.min(1, W.reduce((a, q) => a + (q.hold.L || q.hold.R ? q.w(t) : 0), 0))),
+        over: C.com[i], press: C.press[i], foot: feet(t), clav: { L: eased * by('clav') * DEG, R: -eased * by('clav') * DEG }, shrug: { L: eased * by('shrug') * DEG, R: -eased * by('shrug') * DEG }, spread: (opts.spread ?? 0) * (1 - Math.min(1, W.reduce((a, q) => a + (q.hold.L || q.hold.R ? q.w(t) : 0), 0))),
         glove: { L: { s: 0, to: null }, R: { s: 0, to: null } }, hold: apart(hold('L'), hold('R')), pole: { L: mixed(t, pole, q => q.poleL), R: mixed(t, pole, q => q.poleR) },
       };
     };
