@@ -164,9 +164,10 @@ export function onBeats(F: Fighter, name: string, beats: Beat[], plans: Plan[] =
       // (the three that tip him, his way, the beat and a slip, together no further than `MOST`, evenly; a block's own bend on top)
       const slips = (t: number) => W.reduce((a, q) => a + (q.hold.L || q.hold.R ? 0 : q.w(t) * (q.hold.tilt ?? 0)), 0), bent = (t: number) => sum(t, h => h.tilt) - slips(t);
       const tipped = (t: number) => bent(t) + most * Math.tanh((-TIP.aside * v(t - 2, 0) + free * sway * LOAD.tilt[0] * loaded(t, LOAD.tilt[1]) + slips(t)) / most), eased = 1 - 0.75 * Math.min(1, Math.abs(slips(t)) / 15);
-      // (the gloves a little late behind the head as it goes up and down and from side to side: half of where it was 3 frames before)
+      // (the gloves a little late behind the head as it goes up and down and from side to side: half of where it was 3 frames before;
+      // but never into the face: the one he goes toward goes with him, and neither comes back at it)
       const late = ((rise(t - 4) - rise(t)) * legs) / far, sunkIn = free * caught(t - 3), side = (0.5 * 0.45 * k * Math.sin((tipped(t) - tipped(t - 3)) * DEG)) / far, g = by('glove');
-      const hold = (s: Side): V3 => { const h = mixed(t, GUARD[s], q => q[s]), a = s === 'L' ? 1 : -1; return [h[0] + side, h[1] + late - 0.06 * sunkIn + a * g, h[2] + a * g * 1.2 + (s === 'L' ? 0.28 * upper * free * reach(t) : 0)]; };
+      const hold = (s: Side): V3 => { const h = mixed(t, GUARD[s], q => q[s]), a = s === 'L' ? 1 : -1; return [h[0] + (s === 'L' ? Math.max(0, side) : Math.min(0, side)), h[1] + late - 0.06 * sunkIn + a * g, h[2] + Math.max(-0.05, a * g * 1.2) + (s === 'L' ? 0.28 * upper * free * reach(t) : 0)]; };
       return {
         pelvis: (guard.pelvis - by('pelvis') + 0.35 * sum(t, h => (h.L || h.R ? 0 : h.turn))) * DEG, chest: (guard.chest - by('chest') + sum(t, h => h.turn)) * DEG, h: rise(t) - sum(t, h => h.crouch) - (sunk[i] ?? 0),
         lean: (guard.lean + BENT * on_(t) + GIVE * caught(t - 2) + TIP.ahead * v(t - 2, 1) + sum(t, h => h.lean)) * DEG, tilt: tipped(t) * DEG, roll: (0.3 * (tipped(t) - sum(t, h => h.tilt)) + sum(t, h => h.roll)) * DEG, nod: sum(t, h => h.nod) * DEG,

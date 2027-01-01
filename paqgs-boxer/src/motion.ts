@@ -524,7 +524,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     const lean = track([[J - 5, guard.lean], [J, 9], [X - 5, 9], [X, 20], [H - 8, 14], [H, 12], [H + 6, 10], [H + 24, guard.lean]]);
     // (the lead shoulder pushed forward behind the hook: not, for a man who hooks long)
     const pushL = track([[H - 5, 0], [H, 14 * (1 - p.long)], [H + 8, 14 * (1 - p.long)], [H + 20, 0]]);
-    const { straight } = ends(p), C = carry(pressed(p.stood[0], p.stood[1]), fps, p.height, [o - 11, o + 154]);
+    const { straight, rear } = ends(p), C = carry(pressed(p.stood[0], p.stood[1]), fps, p.height, [o - 11, o + 154]);
     // the trunk: the pelvis 33 degrees behind the chest as the cross lands; the chest goes on through it (12 degrees,
     // to 80 at most) while the pelvis is already coming back for the hook, as far as twists the waist `waist`: that
     // is the hook's load. Then both unwind into the hook, fastest as it lands, and on through it
@@ -536,18 +536,19 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
       return {
         pelvis: pelvis(t) * DEG, chest: chest(t) * DEG, lean: lean(t) * DEG, h: guard.h + (rise(t) - guard.h) * amp - (sunk[i] ?? 0), over: C.com[i], press: C.press[i], foot: feet(t),
         clav: { L: (clavL(t) + pushL(t)) * DEG, R: clavR(t) * DEG }, tilt: tilt(t) * DEG, shrug: { L: shrugL(t) * DEG, R: shrugR(t) * DEG }, nod: tuck(t) * DEG, spread: (opts.spread ?? 0) + wide(t),
-        glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: straight } },
+        glove: { L: hooking ? { s: hook(t), to: null, ride: p.ride } : { s: jab(t), to: straight }, R: { s: cross_(t), to: rear } },
         pole: { L: oL > 1 ? [1.3, -1 + (1 + lift) * ((oL - 1) / 0.6), -0.25 + 0.6 * (oL - 1)] : [0.3 + oL, -1, -0.25], R: [0.3 + oR, -1, -0.25] },
       };
     };
   };
   // where a fist lands (as oneTwoHook's): a straight punch on the front of the other man's head, the hook on his cheek
   const far_ = (F.head.r + F.glove) * 0.8;
-  const ends = (q: { D: number; y: number }) => ({ straight: [0, q.y, q.D - far_] as V3, round: [far_ * 0.76, q.y - 0.02, q.D - far_ * 0.65] as V3 });
+  // (`clear`: the cross at the chin rather than the mouth, his shoulder being lower behind it: the upper arm not over the level)
+  const LOW = 0.017, ends = (q: { D: number; y: number }) => ({ straight: [0, q.y, q.D - far_] as V3, rear: [0, q.y - LOW * (1 - clear) * k, q.D - far_] as V3, round: [far_ * 0.76, q.y - 0.02, q.D - far_ * 0.65] as V3 });
   const A = F.arm;
   let p: Fit = { D: 0.9 * k, y: 0, height: 1, turn: 43, ride: null, stood: stood(1), long: 0 };
   const g0 = solve(F, write(p)(0));
-  p.y = g0.P.head[1] - (0.03 + 0.04 * (1 - clear)) * k; p.height = g0.com[1]; p.stood = stood(p.height);   // (`clear`: at the chin rather than the mouth, his shoulder being lower behind it: the arm not over the level)
+  p.y = g0.P.head[1] - 0.03 * k; p.height = g0.com[1]; p.stood = stood(p.height);
   // how far the other man is: as far as the jab lands with the arm `stretch` of its length; how far the chest turns
   // through behind the cross, for it to land 0.92 stretched (65 degrees at most: more stretched then); the hook's
   // arm: where the fist is from the lead shoulder, in the chest's frame, with the glove on his cheek as the hook lands
@@ -556,7 +557,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
     let q = { ...p, long };
     { const s = solve(F, write(q)(J)), S = s.P.upperL, L = (A.L.l1 + A.L.l2) * stretch, dx = -S[0], dy = q.y - S[1]; q.D = S[2] + Math.sqrt(Math.max(0, L * L - dx * dx - dy * dy)) + far_; }
     { let lo = 10, hi = 72;
-      for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2, s = solve(F, write({ ...q, turn: mid })(X)); if (len(sub(ends(q).straight, s.P.upperR)) / (A.R.l1 + A.R.l2) > 0.92) lo = mid; else hi = mid; }
+      for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2, s = solve(F, write({ ...q, turn: mid })(X)); if (len(sub(ends(q).rear, s.P.upperR)) / (A.R.l1 + A.R.l2) > 0.92) lo = mid; else hi = mid; }
       q = { ...q, turn: (lo + hi) / 2 }; }
     for (let i = 0; i < 3; i++) {
       const c = write(q)(H), s = solve(F, { ...c, glove: { ...c.glove, L: { s: 1, to: ends(q).round } } });
@@ -596,7 +597,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
   return { name: '1-2-3', frames: N, fps, steps, target: [0, p.y, p.D], at,
     said: { ...(opts.even ? { amp } : {}), distance: p.D, height: p.y, stepJab: steps[2].d[1], stepCross: Math.hypot(...steps[3].d), stepHook: Math.hypot(...steps[3].d), stepHookAngle: Math.atan2(steps[3].d[0], steps[3].d[1]) / DEG, sharedStep: 1, turnCross: p.turn,
       centreHeight: p.height, wind: Math.min(p.turn + 12, 80) - p.turn, waist: most, elbowHook: sH.elbow.L, stretchJab: stretch, longHook: p.long, stoodFirst: p.stood[0], stoodLast: p.stood[1] },
-    blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 2 }, { name: 'cross', hand: 'R', starts: X - 5, lands: X, to: e.straight, step: 3 },
+    blows: [{ name: 'jab', hand: 'L', starts: J - 5, lands: J, to: e.straight, step: 2 }, { name: 'cross', hand: 'R', starts: X - 5, lands: X, to: e.rear, step: 3 },
       { name: 'hook', hand: 'L', starts: H - 8, lands: H, to: e.round, step: 3 }] };
 }
 
