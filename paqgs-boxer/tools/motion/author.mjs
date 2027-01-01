@@ -22,7 +22,7 @@ const meta = JSON.parse(readFileSync(metaAt, 'utf8')), F = fighter(meta, { rhyth
 // is not baked)
 const P = pendulumHeld(F, W), G = rangesHeld(F, W, { waist: +waist });
 const wrong = [...steppedBlows(W).map(x => 'step: ' + x), ...P.wrong.map(x => 'pendulum: ' + x), ...G.wrong.map(x => 'range: ' + x)];
-const E = as.startsWith('bounce') ? elbowHeld(F, W) : null; if (E) wrong.push(...E.wrong.map(x => 'elbow: ' + x));   // (the hook's elbow is not thrown up over the shoulder or the wrist)
+const E = as.startsWith('bounce') ? elbowHeld(F, W) : null; if (E) wrong.push(...E.wrong.map(x => 'elbow: ' + x));   // (no punch's elbow is raised over the level or over the way its fist goes)
 const S = [], C = [];
 for (let t = 0; t < W.frames; t++) { C.push(W.at(t)); S.push(solve(F, C[t])); }
 // (and the body solved puts his centre of mass where the pendulum has it)
@@ -52,4 +52,4 @@ console.log(`  ranges: the upper arms at most ${G.arm.L[0].toFixed(0)} (left, fr
 console.log(`  pendulum: the pressure at least ${(P.room * 100).toFixed(1)} cm inside the soles that are down; the body's centre of mass within ${(off * 1000).toFixed(2)} mm of the pendulum's; it falls at most at ${fall[0].toFixed(2)} g (frame ${fall[1]})`);
 for (const b of blows) console.log(`  ${b.name.padEnd(5)} ${b.hand} frames ${b.from}-${b.lands}: misses by ${(b.miss * 100).toFixed(1)} cm, arm ${b.reach.toFixed(2)} of its length, elbow ${b.elbow.toFixed(0)} deg, ` +
   `fist goes ${(b.travel * 100).toFixed(0)} cm along ${(b.path * 100).toFixed(0)} cm, at most ${b.fastest.toFixed(1)} m/s`);
-if (E) console.log(`  the hook's elbow at most ${(E.shoulder * 100).toFixed(1)} cm over the shoulder, ${(E.wrist * 100).toFixed(1)} cm over the wrist`);
+if (E) console.log(`  the elbows: the upper arm at most ${E.arm.toFixed(1)} deg over the level, the elbow ${E.swing.toFixed(1)} deg over the way the fist goes (less than 0: under)`);

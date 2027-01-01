@@ -391,17 +391,24 @@ export function oneTwoHook(F: Fighter, first = 34, gaps: [number, number] = [18,
       { name: 'hook', hand: 'L', starts: H - 9, lands: H, to: e.round, step: 2 }] };
 }
 
-/** The hook's elbow against the shoulder and the wrist (m, over them at most, from 8 frames before it lands to 12 after): it is not
- *  thrown up over either */
+/** The elbow in a punch (a standing rule, 2027-01-01): never raised over the level, nor over the way the fist swings. For every
+ *  blow, from its start to 14 frames after it lands, in degrees (at most; less than 0: under):
+ *    arm    the upper arm over the level (the elbow higher than the shoulder)
+ *    swing  the elbow over the plane the fist goes in (its way, and the level across it), while it goes faster than 1.5 m/s */
 export function elbowHeld(F: Fighter, W: Written) {
-  const wrong: string[] = []; let shoulder = -Infinity, wrist = -Infinity;
-  for (const b of W.blows.filter(b => b.name === 'hook')) for (let t = b.lands - 8; t <= b.lands + 12; t++) {
-    const P = solve(F, W.at(t)).P, e = P[('fore' + b.hand) as 'foreL'][1];
-    shoulder = Math.max(shoulder, e - P[('upper' + b.hand) as 'upperL'][1]); wrist = Math.max(wrist, e - P[('hand' + b.hand) as 'handL'][1]);
+  const wrong: string[] = []; let arm = -90, swing = -90;
+  for (const b of W.blows) {
+    const S = Array.from({ length: b.lands + 17 - b.starts }, (_, i) => solve(F, W.at(Math.min(W.frames - 1, b.starts - 1 + i)))); let a = -90, w = -90;
+    for (let i = 1; i < S.length - 1; i++) {
+      const P = S[i].P, up = P[('upper' + b.hand) as 'upperL'], e = P[('fore' + b.hand) as 'foreL'], v = sub(S[i + 1].glove[b.hand], S[i - 1].glove[b.hand]), flat = Math.hypot(v[0], v[2]), l = sub(e, S[i].glove[b.hand]);
+      a = Math.max(a, Math.atan2(e[1] - up[1], Math.hypot(e[0] - up[0], e[2] - up[2])) / DEG);
+      if (len(v) * W.fps / 2 > 1.5 && flat > 1e-6) { const n: V3 = [-v[1] * v[0] / flat, flat, -v[1] * v[2] / flat]; w = Math.max(w, Math.asin(Math.max(-1, Math.min(1, dot(l, n) / (len(l) * len(n))))) / DEG); }
+    }
+    if (a > 0) wrong.push(`the ${b.name}'s upper arm is raised ${a.toFixed(1)} deg over the level`);
+    if (w > 0) wrong.push(`the ${b.name}'s elbow is ${w.toFixed(1)} deg over the way the fist goes`);
+    arm = Math.max(arm, a); swing = Math.max(swing, w);
   }
-  if (shoulder > 0.01) wrong.push(`the hook's elbow is ${(shoulder * 100).toFixed(1)} cm over the shoulder`);
-  if (wrist > 0) wrong.push(`the hook's elbow is ${(wrist * 100).toFixed(1)} cm over the wrist`);
-  return { wrong, shoulder, wrist };
+  return { wrong, arm, swing };
 }
 /** how high the elbow is carried in the hook (its pole's height: 0 level with the line from the shoulder to the fist): a little
  *  under that line, the forearm rising to the fist */
@@ -540,7 +547,7 @@ export function oneTwoHookBounce(F: Fighter, opts: { waist?: number; spread?: nu
   const A = F.arm;
   let p: Fit = { D: 0.9 * k, y: 0, height: 1, turn: 43, ride: null, stood: stood(1), long: 0 };
   const g0 = solve(F, write(p)(0));
-  p.y = g0.P.head[1] - 0.03 * k; p.height = g0.com[1]; p.stood = stood(p.height);
+  p.y = g0.P.head[1] - (0.03 + 0.04 * (1 - clear)) * k; p.height = g0.com[1]; p.stood = stood(p.height);   // (`clear`: at the chin rather than the mouth, his shoulder being lower behind it: the arm not over the level)
   // how far the other man is: as far as the jab lands with the arm `stretch` of its length; how far the chest turns
   // through behind the cross, for it to land 0.92 stretched (65 degrees at most: more stretched then); the hook's
   // arm: where the fist is from the lead shoulder, in the chest's frame, with the glove on his cheek as the hook lands

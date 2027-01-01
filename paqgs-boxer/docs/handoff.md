@@ -86,10 +86,10 @@
 
 답과 판정에서 나온 작업(2027-01-01 현재):
 1. 칠과 빛: **배포본에 넣음.** 남은 것은 기본 모습의 판정(`looks`). splat을 다시 구우면 `light.py <이름> public/light`를 꼭 다시(바이트가 다르면 스스로 멈춤).
-2. 모델: `rebuild` · `gloves` 채택(메모 "턱선 QC." · "주먹을 쥔 둥근 글러브로 보이도록."). 글러브를 주먹 모양으로 다시 만듦(`glove.py` `fist`; 판정 대기 `fist`), 턱선을 턱 모서리 · 귓불 아래로 내림(`model.py` `JAW`; 판정 대기 `jaw`), 턱선 검사 `chin_qc.py`를 QC에 넣음. 글러브나 가중치를 바꾸면 순서대로: `splats.py` → `public/splats` → 클립 40개 다시 굽기 → `light.py` → QC.
+2. 모델: `rebuild` · `gloves` · `fist` · `jaw` **모두 채택**(주먹 글러브 `glove.py` `fist`, 턱선 `model.py` `JAW`, 검사 `chin_qc.py`). 그림자를 켠 주먹은 보류. 글러브나 가중치를 바꾸면 순서대로: `splats.py` → `public/splats` → 클립 모두 다시 굽기 → `light.py` → QC.
 3. 살 기준선: `even` 채택에 따라 배포본의 수치로 **다시 저장함(12-31 승인)**. 그 밖의 재저장은 다시 여쭐 것.
-4. 1-2-3: `even` 채택(메모 "훅 시 팔꿈치가 너무 들립니다.") → 팔꿈치를 낮춰 배포(판정 대기 `elbow`).
-5. 다음 동작: 발놀림을 다시 쓰고(`steps`), 지적("상체 협응과 움직임이 적어 어색합니다.")에 따라 상체를 씀(판정 대기 `upper` · `upper-side`; 슬립 · 위빙이 든 판 `slip-*`도 있음), 막기(판정 대기 `blocks`). 그다음은 상대와 타격(5단계). 사용자가 보낼 영상이 오면 박자를 맞춤.
+4. 1-2-3: `even` 채택, 팔꿈치를 낮춤. `elbow`의 '전'에 '다시'와 새 상시 규칙("팔꿈치가 스윙 방향과 수평 이상의 각도로 들리지 않습니다."): `elbowHeld`가 모든 주먹을 봄. 걸린 것은 outboxer의 크로스(위팔 +2.1°)뿐이라 조준을 턱으로 내려 −3.0°.
+5. 발놀림: 이어 밟기 + 슬립 **채택**(배포 `public/clips/step-chain_new_*`). 메모 "탄력 & 리듬 강화." · "더 좌우로 흔들며 인, 아웃."에 따라 엔진을 다시 씀(판정 대기 `bounce` · `sway`), 막기도 그 위에 다시 구움(판정 대기 `blocks`). 그다음은 상대와 타격(5단계).
 8. 참고 저장소(사용자가 알려 줌): `marcohildebrandmh-ops/booca-all-sports`(공개; 코드 Apache 2.0, 데이터 CC BY 4.0). 복싱 동작 13개는 모두 글을 보고 손으로 만든 것("nachgebaut"), 기록(CMU 모션 캡처)은 축구 · 농구 · 가라테 등 185개에만 쓰임. 슬립 · 위빙(`bx_konter` · `pendeln`)과 기록된 옆걸음(`tw_seitschritt`, CMU 78_29)의 상체 크기와 순서만 쟀고 데이터나 코드는 가져오지 않음. 가져온다면 출처 표시가 필요함. 실제 복서의 기록은 CMU 보관소에 따로 있으나 이 환경에서는 접속되지 않음(이름을 찾지 못함): 쓰려면 사용자에게 파일을 요청.
 7. 알아 둘 것: outboxer의 묶은 머리 아래쪽은 메시가 등과 붙어 있어 살이 몸통에 붙음(고개를 돌리면 머리 뿌리와 끝이 따로 감). 고치려면 머리칼을 색으로 가려 머리뼈에 붙여야 함: 아직 안 함.
 6. 지울 목록 가 · 나: **지움(12-31 승인)**. 옛 석상 경로와 원화 splat의 도구 · FBX 네 개 · `src/splatData.ts` · 옛 벤치가 없어짐. 마지막으로 있던 커밋 `f3e718a`. 목록에 없어 남긴 것: `tools/mesh/compare.py`(지운 `paint.py`를 불러 이제 돌지 않음), `bench/index.html`(지운 `check.ts`를 부름): **지울지 여쭙는 중**.
@@ -119,7 +119,7 @@ python3 -I tools/mesh/splats.py <이름> <out>               # splat과 메시 �
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45    # 문법으로 굽기(마지막은 허리 각)
 node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 55 bounce-even 100 0 1 0   # 배포본 1-2-3(허리, 훅 팔꿈치 각, 가드 벌림, 걸음, 어깨 비키기; swarmer 허리 45 · outboxer 각 110, 비키기 0.8 · boss 벌림 0.45)
 python3 -I tools/motion/clip_qc.py <이름> <clip.json> - <out>      # 발 · 무게 중심 · 글러브 (문법 클립은 원본 자리에 `-`)
-node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45 <동작> 100 0 1   # 발놀림 · 막기(src/footwork.ts FOOTWORK: step-inout step-side step-chain cover block block-body parry; boss 벌림 0.45, swarmer 걸음 0.85)
+node tools/motion/author.mjs public/splats/splats_<이름>.json <out.json> 34 18,24 on 45 <동작> 100 0 1   # 발놀림 · 막기(src/footwork.ts FOOTWORK: step-inout step-side step-chain cover block block-body parry; boss 벌림 0.45, swarmer 걸음 0.8)
 python3 -I tools/mesh/chin_qc.py <이름> <clip.json> <out> [tag]   # 턱선 검사: 머리에서 벗어남 · 윤곽 밀림 · 제 어깨에 파묻힘 (넘으면 종료 코드 1)
 python3 -I tools/mesh/chin_audit.py <이름> <clip.json> <out> [was]   # 머리가 돌 때 아래 얼굴이 머리에서 벗어나는 거리 (문턱 없음; was: 12-31 전의 턱선으로 가중치를 다시 만들어 비교)
 python3 -I tools/motion/blow_audit.py public/splats/splats_<이름>.json <clip.json>   # 주먹마다: 주먹 속도, 골반 · 가슴 회전과 시점, 몸통이 실어 준 몫, 운동량 (문턱 없음, 읽는 수치)
