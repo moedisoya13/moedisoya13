@@ -69,6 +69,7 @@ export interface Controls {
   shrug?: Record<Side, number>;                      // the shoulder raised (on top of the shoulder's rhythm)
   spread?: number;                                   // the guard's gloves each moved apart, in (head's radius + glove's)
   hold?: Partial<Record<Side, V3>>;                  // the guard's glove held elsewhere: from the head's middle, as GUARD's
+  roll?: number;                                     // the head and neck tipped to the side with the trunk (left ear up, as `tilt`)
   nod?: number;                                      // the chin tucked (the head tipped forward, on top of its own)
 }
 export interface Solved {
@@ -117,7 +118,7 @@ export function solve(F: Fighter, c: Controls): Solved {
   const tl = c.tilt ?? 0;
   R.hips = mul(ry(c.pelvis), rx(c.lean * 0.25)); R.abd = mul(mul(ry(c.pelvis + d * 0.3), rz(tl * 0.3)), rx(c.lean * 0.5));
   R.spine2 = mul(mul(ry(c.pelvis + d * 0.65), rz(tl * 0.65)), rx(c.lean * 0.8)); R.chest = mul(mul(ry(c.chest), rz(tl)), rx(c.lean));
-  R.neck = mul(ry(c.chest * 0.6 + hy * 0.4), rx(c.lean * 0.6 + 0.07)); R.head = mul(ry(hy), rx(0.14 + (c.nod ?? 0)));
+  R.neck = mul(mul(ry(c.chest * 0.6 + hy * 0.4), rz(c.roll ?? 0)), rx(c.lean * 0.6 + 0.07)); R.head = mul(mul(ry(hy), rz((c.roll ?? 0) * 0.6)), rx(0.14 + (c.nod ?? 0)));
   // (the clavicle: the punch's push forward, and the shoulder's rhythm once the arm is known; see the gloves below)
   const girdle = (s: Side, yaw: number, lift: number) => { const sd = s === 'L' ? 1 : -1; R['clav' + s] = mul(R.chest, mul(ry(-sd * yaw), rz(sd * lift))); };
   const over: V3 = [c.over[0], 0, c.over[1]];
